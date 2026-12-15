@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Danh sách nhân viên (app Nhân viên chuẩn) -->
+    <record id="action_hutieu_employees" model="ir.actions.act_window">
+        <field name="name">Nhân viên</field>
+        <field name="res_model">hr.employee</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Thêm nhân viên đầu tiên</p>
+            <p>Mỗi nhân viên có mã PIN (tab Cài đặt HR) để đăng nhập máy bán hàng và chấm công.</p>
+        </field>
+    </record>
+
+    <!-- Chấm công: danh sách giờ vào / ra -->
+    <record id="hutieu_attendance_view_list" model="ir.ui.view">
+        <field name="name">hr.attendance.list.hutieu</field>
+        <field name="model">hr.attendance</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list string="Chấm công" editable="bottom">
+                <field name="employee_id"/>
+                <field name="check_in" string="Giờ vào"/>
+                <field name="check_out" string="Giờ ra"/>
+                <field name="worked_hours" string="Số giờ" widget="float_time" sum="Tổng"/>
+            </list>
+        </field>
+    </record>
+    <record id="action_hutieu_attendance" model="ir.actions.act_window">
+        <field name="name">Chấm công</field>
+        <field name="res_model">hr.attendance</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="hutieu_attendance_view_list"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Chưa có lượt chấm công</p>
+            <p>Mở "Máy chấm công" trên máy tính bảng ở quán: nhân viên chọn tên, nhập PIN để vào ca / ra ca.</p>
+        </field>
+    </record>
+
+    <!-- Bảng giờ làm: tổng giờ theo nhân viên x ngày -->
+    <record id="hutieu_attendance_view_pivot" model="ir.ui.view">
+        <field name="name">hr.attendance.pivot.hutieu</field>
+        <field name="model">hr.attendance</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <pivot string="Bảng giờ làm" sample="1">
+                <field name="employee_id" type="row"/>
+                <field name="check_in" interval="day" type="col"/>
+                <field name="worked_hours" type="measure" widget="float_time"/>
+            </pivot>
+        </field>
+    </record>
+    <record id="action_hutieu_attendance_report" model="ir.actions.act_window">
+        <field name="name">Bảng giờ làm</field>
+        <field name="res_model">hr.attendance</field>
+        <field name="view_mode">pivot,list</field>
+        <field name="view_ids" eval="[Command.clear(),
+            Command.create({'view_mode': 'pivot', 'view_id': ref('hutieu_attendance_view_pivot')}),
+            Command.create({'view_mode': 'list', 'view_id': ref('hutieu_attendance_view_list')})]"/>
+    </record>
+
+    <!-- Máy chấm công (kiosk): mở trang chấm công bằng PIN trong tab mới, để trên máy tính bảng ở quán -->
+    <record id="action_hutieu_open_kiosk" model="ir.actions.server">
+        <field name="name">Mở máy chấm công</field>
+        <field name="model_id" ref="hr.model_hr_employee"/>
+        <field name="state">code</field>
+        <field name="code">action = {"type": "ir.actions.act_url", "url": env.company.sudo().attendance_kiosk_url, "target": "new"}</field>
+    </record>
+</odoo>

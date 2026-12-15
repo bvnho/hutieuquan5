@@ -1,0 +1,13 @@
+#!/bin/bash
+# Thay cho lệnh "odoo" của image: chạy Odoo từ mã nguồn /opt/odoo-src (thư mục hutieu/odoo trên máy).
+# Khi ODOO_DEBUGPY=1 và đây là lệnh chạy server (không phải shell/scaffold...), bật debugpy ở cổng 5678
+# để VS Code gắn debugger vào.
+SRC=/opt/odoo-src/odoo-bin
+if [ ! -f "$SRC" ]; then
+    # chưa có mã nguồn -> dùng Odoo cài sẵn trong image
+    PYTHONPATH=/opt/odoo-image exec python3 -c 'import sys, odoo.cli; sys.argv[0] = "odoo"; odoo.cli.main()' "$@"
+fi
+if [ "$ODOO_DEBUGPY" = "1" ] && { [ $# -eq 0 ] || [[ "$1" == -* ]]; }; then
+    exec python3 -m debugpy --listen 0.0.0.0:5678 "$SRC" "$@"
+fi
+exec python3 "$SRC" "$@"

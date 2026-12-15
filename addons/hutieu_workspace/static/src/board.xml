@@ -1,0 +1,79 @@
+<templates xml:space="preserve">
+    <t t-name="hutieu_workspace.Board">
+        <div class="o_action ht_work ht_workspace">
+            <main class="ht_body">
+                <h2 class="mb-3">Không gian nội bộ</h2>
+                <div class="ht_workspace_tabs" aria-label="Chọn chức năng">
+                    <button t-foreach="state.tabs" t-as="tab" t-key="tab.key" type="button"
+                        t-att-class="tab.key === state.key ? 'selected' : ''"
+                        t-att-disabled="state.busy" t-on-click="() => this.change(tab.key)" t-esc="tab.title"/>
+                </div>
+                <div class="alert alert-danger mt-3" role="alert" t-if="state.error" t-esc="state.error"/>
+                <p class="mt-2" role="status" t-if="state.busy">Đang tải…</p>
+                <t t-if="state.editor">
+                    <form class="ht_card mt-3" t-on-submit="save">
+                        <div class="d-flex align-items-center gap-3 mb-3">
+                            <button type="button" class="btn" t-att-disabled="state.busy" t-on-click="() => { state.editor = null; state.error = ''; }">Quay lại</button>
+                            <strong t-esc="state.editor.title"/>
+                            <span t-if="state.editor.state" class="selected ms-auto" t-esc="state.editor.state"/>
+                        </div>
+                        <fieldset t-att-disabled="state.busy">
+                            <label t-foreach="state.editor.fields" t-as="field" t-key="field.key" class="ht_workspace_field">
+                                <b t-esc="field.label"/>
+                                <t t-if="field.kind === 'file'">
+                                    <input t-if="field.edit" type="file" class="form-control" t-on-change="attach"
+                                        accept=".pdf,.txt,.png,.jpg,.jpeg,.docx,.xlsx,.pptx"/>
+                                    <small t-if="state.changes.filename" t-esc="state.changes.filename"/>
+                                    <button t-elif="state.editor.values[field.key]" type="button" class="btn" t-on-click="download">
+                                        Tải tệp · <t t-esc="state.editor.values[field.key]"/>
+                                    </button>
+                                </t>
+                                <t t-elif="field.edit">
+                                    <textarea t-if="field.kind === 'long'" class="form-control" rows="4" t-model="state.changes[field.key]" t-att-required="field.required"/>
+                                    <select t-elif="field.options" class="form-select" t-model="state.changes[field.key]" t-att-required="field.required">
+                                        <option value="">Chọn</option>
+                                        <option t-foreach="Object.keys(field.options)" t-as="option" t-key="option" t-att-value="option"
+                                            t-esc="field.options[option]"/>
+                                    </select>
+                                    <input t-else="" class="form-control"
+                                        t-att-type="field.kind === 'datetime' ? 'datetime-local' : (field.kind === 'date' ? 'date' : 'text')"
+                                        t-att-maxlength="field.key === 'name' ? 180 : undefined" t-model="state.changes[field.key]" t-att-required="field.required"/>
+                                </t>
+                                <div t-else="" class="ht_workspace_value" t-esc="state.editor.values[field.key] || '—'"/>
+                            </label>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button t-if="state.editor.edit" type="submit" class="ht_add">Lưu</button>
+                                <a t-foreach="state.editor.links || []" t-as="link" t-key="link.url"
+                                   class="btn btn-outline-secondary" t-att-href="link.url" target="_blank"
+                                   rel="noopener noreferrer" t-esc="link.label"/>
+                                <button t-foreach="state.editor.actions" t-as="act" t-key="act.key" type="button"
+                                    class="btn btn-outline-secondary" t-att-disabled="!!state.changes.filename || state.editor.fields.some(f => f.edit &amp;&amp; f.kind !== 'file' &amp;&amp; state.changes[f.key] !== (state.editor.values[f.key] || ''))"
+                                    t-on-click="() => this.apply(act)" t-esc="act.label"/>
+                            </div>
+                        </fieldset>
+                    </form>
+                </t>
+                <t t-elif="state.key">
+                    <form class="d-flex align-items-center gap-2 mt-3" t-on-submit="search">
+                        <input class="form-control" type="search" placeholder="Tìm theo tên" aria-label="Tìm theo tên" t-model="state.query"/>
+                        <button class="btn" type="submit" t-att-disabled="state.busy">Tìm</button>
+                        <button class="btn text-nowrap" type="button" t-att-disabled="state.busy" t-on-click="() => this.run(() => this.load())">Tải lại</button>
+                        <button t-if="state.create" class="ht_add" type="button" t-att-disabled="state.busy" t-on-click="() => this.open(false)">Mới</button>
+                    </form>
+                    <p class="py-4 text-center" t-if="!state.busy &amp;&amp; !state.rows.length">Chưa có mục nào.</p>
+                    <div class="ht_cards mt-3">
+                        <button t-foreach="state.rows" t-as="row" t-key="row.id" type="button"
+                            t-att-disabled="state.busy" class="ht_card ht_workspace_row" t-on-click="() => this.open(row.id)">
+                            <strong t-esc="row.name"/>
+                            <span class="selected" t-esc="row.state"/>
+                        </button>
+                    </div>
+                    <div class="d-flex gap-2 mt-3">
+                        <button t-if="state.offset" class="btn" t-att-disabled="state.busy" t-on-click="() => this.move(-1)">Trang trước</button>
+                        <button t-if="state.more" class="btn" t-att-disabled="state.busy" t-on-click="() => this.move(1)">Trang sau</button>
+                    </div>
+                </t>
+            </main>
+        </div>
+    </t>
+</templates>

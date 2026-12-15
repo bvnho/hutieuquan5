@@ -1,0 +1,9 @@
+<odoo>
+    <record id="workspace_action" model="ir.actions.client">
+        <field name="name">Không gian nội bộ</field>
+        <field name="tag">hutieu_workspace.board</field>
+    </record>
+    <menuitem id="workspace_menu" name="Không gian nội bộ"
+              parent="hutieu_shop.menu_hutieu_root" action="workspace_action"
+              sequence="17" groups="hutieu_shop.group_hutieu_cashier,hutieu_shop.group_hutieu_kitchen"/>
+</odoo>

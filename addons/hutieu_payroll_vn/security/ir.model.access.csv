@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_hutieu_payroll_config_user,hutieu.payroll.config user,model_hutieu_payroll_config,base.group_user,1,0,0,0
+access_hutieu_payroll_config_manager,hutieu.payroll.config manager,model_hutieu_payroll_config,hutieu_shop.group_hutieu_manager,1,1,1,0
+access_hutieu_pit_bracket_user,hutieu.pit.bracket user,model_hutieu_pit_bracket,base.group_user,1,0,0,0
+access_hutieu_pit_bracket_manager,hutieu.pit.bracket manager,model_hutieu_pit_bracket,hutieu_shop.group_hutieu_manager,1,1,1,1

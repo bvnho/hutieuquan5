@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Ai thấy menu nào: Thu ngân = POS; Bếp = nồi nước lèo + kho; Quản lý = tất cả -->
+    <menuitem id="menu_hutieu_root" name="Quán hủ tiếu" web_icon="hutieu_shop,static/description/icon.png" sequence="5"
+              groups="group_hutieu_cashier,group_hutieu_kitchen"/>
+
+    <menuitem id="menu_hutieu_operations" name="Vận hành" parent="menu_hutieu_root" sequence="10"/>
+    <menuitem id="menu_hutieu_pos" name="Bán hàng (POS)" parent="menu_hutieu_operations" action="point_of_sale.action_pos_config_kanban" sequence="10"
+              groups="group_hutieu_cashier"/>
+    <menuitem id="menu_hutieu_broth" name="Nồi nước lèo" parent="menu_hutieu_operations" action="action_hutieu_broth_batch" sequence="20"
+              groups="group_hutieu_kitchen"/>
+    <menuitem id="menu_hutieu_purchase" name="Nhập nguyên liệu" parent="menu_hutieu_operations" action="purchase.purchase_rfq" sequence="30"
+              groups="group_hutieu_manager"/>
+
+    <menuitem id="menu_hutieu_catalog" name="Thực đơn" parent="menu_hutieu_root" sequence="20" groups="group_hutieu_manager"/>
+    <menuitem id="menu_hutieu_menu_items" name="Món, topping, đồ uống" parent="menu_hutieu_catalog" action="action_hutieu_menu_items" sequence="10"/>
+    <menuitem id="menu_hutieu_bom" name="Định lượng món" parent="menu_hutieu_catalog" action="action_hutieu_bom" sequence="20"/>
+
+    <menuitem id="menu_hutieu_inventory" name="Kho" parent="menu_hutieu_root" sequence="30" groups="group_hutieu_kitchen"/>
+    <menuitem id="menu_hutieu_ingredients" name="Nguyên liệu" parent="menu_hutieu_inventory" action="action_hutieu_ingredients" sequence="10"/>
+    <menuitem id="menu_hutieu_stock" name="Tồn kho nguyên liệu" parent="menu_hutieu_inventory" action="action_hutieu_stock" sequence="20"/>
+
+    <menuitem id="menu_hutieu_staff" name="Nhân viên" parent="menu_hutieu_root" sequence="35" groups="group_hutieu_manager"/>
+    <menuitem id="menu_hutieu_employees" name="Danh sách nhân viên" parent="menu_hutieu_staff" action="action_hutieu_employees" sequence="10"/>
+    <menuitem id="menu_hutieu_attendance" name="Chấm công" parent="menu_hutieu_staff" action="action_hutieu_attendance" sequence="20"/>
+    <menuitem id="menu_hutieu_attendance_report" name="Bảng giờ làm" parent="menu_hutieu_staff" action="action_hutieu_attendance_report" sequence="30"/>
+    <menuitem id="menu_hutieu_kiosk" name="Mở máy chấm công" parent="menu_hutieu_staff" action="action_hutieu_open_kiosk" sequence="40"/>
+
+    <menuitem id="menu_hutieu_reporting" name="Báo cáo" parent="menu_hutieu_root" sequence="40" groups="group_hutieu_manager"/>
+    <menuitem id="menu_hutieu_sale_report" name="Doanh số theo món" parent="menu_hutieu_reporting" action="hutieu_sale_report_action" sequence="10"/>
+</odoo>

@@ -1,0 +1,3 @@
+# Build image chỉ cần thư mục docker/ (tránh gửi cả mã nguồn Odoo vào build context)
+*
+!docker/

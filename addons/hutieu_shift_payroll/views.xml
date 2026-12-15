@@ -1,0 +1,42 @@
+<odoo>
+    <record id="shift_pay_form" model="ir.ui.view">
+        <field name="name">hutieu.shift.pay.form</field>
+        <field name="model">hutieu.shift</field>
+        <field name="inherit_id" ref="hutieu_operations.shift_form"/>
+        <field name="arch" type="xml">
+            <field name="end_at" position="after">
+                <field name="pay_mode"/>
+                <field name="pay_rate" invisible="pay_mode == 'monthly'"/>
+                <field name="attendance_summary" readonly="1"/>
+            </field>
+        </field>
+    </record>
+    <record id="shift_pay_list" model="ir.ui.view">
+        <field name="name">hutieu.shift.pay.list</field>
+        <field name="model">hutieu.shift</field>
+        <field name="inherit_id" ref="hutieu_operations.shift_list"/>
+        <field name="arch" type="xml">
+            <field name="end_at" position="after">
+                <field name="pay_mode"/>
+                <field name="attendance_summary"/>
+                <field name="shift_amount" sum="Lương ca"/>
+            </field>
+        </field>
+    </record>
+    <record id="payslip_shift_form" model="ir.ui.view">
+        <field name="name">hr.payslip.shift.form</field>
+        <field name="model">hr.payslip</field>
+        <field name="inherit_id" ref="payroll.hr_payslip_view_form"/>
+        <field name="arch" type="xml">
+            <field name="number" position="after">
+                <field name="by_shift" invisible="not by_shift"/>
+                <field name="shift_basic" invisible="not by_shift"/>
+            </field>
+            <xpath expr="//page[@name='input']" position="before">
+                <page string="Bảng công theo ca" invisible="not by_shift">
+                    <field name="shift_report" nolabel="1"/>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

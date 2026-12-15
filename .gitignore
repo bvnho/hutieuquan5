@@ -1,0 +1,27 @@
+# Mật khẩu và cấu hình sinh từ .env
+.env
+config/*.conf
+# File truy cập cụm Kubernetes (có token)
+*kubeconfig*
+*.kubeconfig
+kubeconfig*.yaml
+# Lõi Odoo Community: tải bằng git clone (xem README), không commit chung với code của mình
+/odoo/
+__pycache__/
+*.pyc
+# Module bên thứ ba tải bằng git clone (xem README)
+/third_party/odoomates/
+/third_party/oca-payroll/
+# Bản sao lưu database (có dữ liệu thật)
+/backups/
+# Log và file build
+*.log
+mobile/build/
+mobile/.dart_tool/
+mobile/android/local.properties
+mobile/.flutter-plugins-dependencies
+*.iml
+mobile/ios/Flutter/Generated.xcconfig
+mobile/ios/Flutter/flutter_export_environment.sh
+# Bản sao lưu database
+/backups/

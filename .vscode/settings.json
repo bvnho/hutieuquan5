@@ -1,0 +1,6 @@
+{
+    // Cho Pylance hiểu import "odoo" và các module Odoo khi đọc/sửa code
+    "python.analysis.extraPaths": ["./odoo", "./odoo/addons", "./addons"],
+    "files.exclude": { "**/__pycache__": true },
+    "search.exclude": { "odoo/**/i18n/**": true, "odoo/**/static/lib/**": true }
+}

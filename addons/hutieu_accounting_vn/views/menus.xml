@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_open_b01" model="ir.actions.server">
+        <field name="name">Bảng cân đối kế toán (B01-DN)</field>
+        <field name="model_id" ref="accounting_pdf_reports.model_account_financial_report"/>
+        <field name="state">code</field>
+        <field name="code">action = model.hutieu_open_vn_report("hutieu_accounting_vn.b01")</field>
+    </record>
+    <record id="action_open_b02" model="ir.actions.server">
+        <field name="name">Kết quả hoạt động kinh doanh (B02-DN)</field>
+        <field name="model_id" ref="accounting_pdf_reports.model_account_financial_report"/>
+        <field name="state">code</field>
+        <field name="code">action = model.hutieu_open_vn_report("hutieu_accounting_vn.b02")</field>
+    </record>
+    <record id="action_refresh_vn_accounts" model="ir.actions.server">
+        <field name="name">Cập nhật tài khoản cho B01/B02</field>
+        <field name="model_id" ref="accounting_pdf_reports.model_account_financial_report"/>
+        <field name="state">code</field>
+        <field name="code">model._hutieu_refresh_accounts()</field>
+    </record>
+
+    <!-- Mục Kế toán trong app Quán hủ tiếu (chỉ Quản lý). App "Kế toán" đầy đủ vẫn có ở màn hình chính. -->
+    <menuitem id="menu_hutieu_accounting" name="Kế toán" parent="hutieu_shop.menu_hutieu_root" sequence="38"
+              groups="hutieu_shop.group_hutieu_manager,account.group_account_manager"/>
+    <menuitem id="menu_hutieu_b01" name="Bảng cân đối kế toán (B01-DN)" parent="menu_hutieu_accounting" action="action_open_b01" sequence="10"/>
+    <menuitem id="menu_hutieu_b02" name="Kết quả kinh doanh (B02-DN)" parent="menu_hutieu_accounting" action="action_open_b02" sequence="20"/>
+    <menuitem id="menu_hutieu_gl" name="Sổ cái" parent="menu_hutieu_accounting" action="accounting_pdf_reports.action_account_general_ledger_menu" sequence="30"/>
+    <menuitem id="menu_hutieu_tb" name="Bảng cân đối số phát sinh" parent="menu_hutieu_accounting" action="accounting_pdf_reports.action_account_balance_menu" sequence="40"/>
+    <menuitem id="menu_hutieu_moves" name="Bút toán" parent="menu_hutieu_accounting" action="account.action_move_journal_line" sequence="50"/>
+    <menuitem id="menu_hutieu_refresh" name="Cập nhật tài khoản cho B01/B02" parent="menu_hutieu_accounting" action="action_refresh_vn_accounts" sequence="90"/>
+</odoo>

@@ -1,0 +1,18 @@
+{
+    // Gắn debugger vào Odoo đang chạy trong Docker (docker compose up -d).
+    // Đặt breakpoint trong addons/hutieu_shop/... hoặc odoo/... rồi bấm F5 chọn "Odoo: gắn debugger".
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Odoo: gắn debugger (Docker)",
+            "type": "debugpy",
+            "request": "attach",
+            "connect": { "host": "127.0.0.1", "port": 5678 },
+            "pathMappings": [
+                { "localRoot": "${workspaceFolder}/odoo", "remoteRoot": "/opt/odoo-src" },
+                { "localRoot": "${workspaceFolder}/addons", "remoteRoot": "/mnt/extra-addons" }
+            ],
+            "justMyCode": false
+        }
+    ]
+}

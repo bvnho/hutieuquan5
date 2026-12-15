@@ -1,0 +1,60 @@
+<templates xml:space="preserve">
+    <t t-name="hutieu_operations.WorkBoard">
+        <div class="o_action ht_work">
+            <div class="ht_body">
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <h2 class="me-auto mb-0">Công việc</h2>
+                    <button class="btn" title="Tải lại" t-on-click="() => this.load()"><i class="fa fa-refresh"/></button>
+                    <t t-if="state.options">
+                        <button class="btn" t-if="state.tab !== 'ticket'" t-on-click="toggleWeek" t-esc="state.weekly ? 'Lịch ngày' : 'Lịch tuần'"/>
+                        <button class="btn" t-on-click="more"><t t-esc="state.tab === 'ticket' ? 'Bảng' : 'Lịch chi tiết'"/></button>
+                        <button t-if="editable" class="btn ht_add" t-on-click="() => this.edit()"><i class="fa fa-plus me-2"/>Mới</button>
+                    </t>
+                </div>
+                <t t-if="state.options">
+                    <div class="ht_tabs">
+                        <button t-foreach="Object.keys(state.options.tabs)" t-as="key" t-key="key"
+                            t-att-class="key === state.tab ? 'selected' : ''"
+                            t-on-click="() => this.changeTab(key)">
+                            <t t-esc="state.options.tabs[key].title"/>
+                        </button>
+                    </div>
+                    <div t-if="state.tab !== 'ticket'" class="d-flex align-items-center justify-content-between mt-2">
+                        <button class="btn" title="Ngày trước" t-on-click="() => this.changeDay(-1)"><i class="fa fa-chevron-left"/></button>
+                        <label class="ht_date">
+                            <i class="fa fa-calendar me-2"/><t t-esc="dateLabel"/>
+                            <input type="date" aria-label="Ngày" t-att-value="state.date" t-on-change="pickDay"/>
+                        </label>
+                        <button class="btn" title="Ngày sau" t-on-click="() => this.changeDay(1)"><i class="fa fa-chevron-right"/></button>
+                    </div>
+                    <label class="ht_search">
+                        <i class="fa fa-search"/>
+                        <input type="search" t-model="state.query" t-att-placeholder="'Tìm trong ' + state.options.tabs[state.tab].title"/>
+                    </label>
+                </t>
+                <div t-if="state.error" class="alert alert-danger" t-esc="state.error"/>
+                <div t-elif="state.loading" class="text-center p-4">Đang tải…</div>
+                <div t-elif="!visible.length" class="text-center p-4">Chưa có dữ liệu phù hợp.</div>
+                <div t-else="" class="ht_cards">
+                    <div t-foreach="visible" t-as="row" t-key="row.id" class="ht_card">
+                        <button class="w-100 text-start p-0" t-on-click="() => this.edit(row)">
+                        <div class="d-flex align-items-start gap-2 mb-2">
+                            <strong class="me-auto" t-esc="row.name"/>
+                            <span t-att-style="badge(row)" t-esc="state.options.tabs[state.tab].states[row.state]"/>
+                        </div>
+                        <div t-esc="detail(row)"/>
+                        <div class="ht_notes" t-if="row.notes" t-esc="row.notes"/>
+                        <div t-if="row.attendance_summary" class="mt-2" t-esc="row.attendance_summary"/>
+                        </button>
+                        <button t-if="row.pay_mode" class="btn px-0 mt-1 fw-bold" t-on-click="() => this.preview(row)">
+                            <i class="fa fa-clock-o me-1"/> Bảng công tháng
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>
+
+
+

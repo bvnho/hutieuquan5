@@ -1,0 +1,276 @@
+from datetime import datetime, time
+from math import isfinite
+
+import pytz
+
+from odoo import Command, api, fields, models
+from odoo.exceptions import AccessError, UserError, ValidationError
+
+MANAGER = "hutieu_shop.group_hutieu_manager"
+
+
+class HutieuBrothBatch(models.Model):
+    """Một lần nấu nồi nước lèo tại một chi nhánh.
+
+    Khi hoàn tất, tạo và hoàn thành một lệnh sản xuất (mrp.production):
+    trừ kho nguyên liệu thực dùng, nhập kho số lít nước lèo nấu được.
+    Các tô hủ tiếu bán qua POS là "kit" có dòng nước lèo, nên bán tô nào
+    sẽ trừ nước lèo trong kho tô đó.
+    """
+
+    _name = "hutieu.broth.batch"
+    _description = "Nồi nước lèo"
+    _inherit = ["mail.thread"]
+    _order = "date desc, id desc"
+    _check_company_auto = True
+
+    name = fields.Char("Mã nồi", default="Mới", readonly=True, copy=False)
+    date = fields.Date("Ngày nấu", required=True, default=fields.Date.context_today, tracking=True)
+    company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company)
+    warehouse_id = fields.Many2one(
+        "stock.warehouse", "Chi nhánh", required=True, tracking=True, check_company=True,
+        default=lambda self: self.env["stock.warehouse"].search([("company_id", "=", self.env.company.id)], limit=1),
+    )
+    user_id = fields.Many2one("res.users", "Người nấu", default=lambda self: self.env.user, tracking=True)
+    product_id = fields.Many2one(
+        "product.product", "Nước lèo", required=True, check_company=True,
+        domain=[("hutieu_type", "=", "broth")],
+        default=lambda self: self.env["product.product"].search([("hutieu_type", "=", "broth")], limit=1),
+    )
+    uom_id = fields.Many2one(related="product_id.uom_id", string="Đơn vị")
+    bom_id = fields.Many2one(
+        "mrp.bom", "Công thức",
+        domain="[('product_tmpl_id', '=', product_tmpl_id), ('type', '=', 'normal')]",
+        compute="_compute_bom_id", store=True, readonly=False, check_company=True,
+    )
+    product_tmpl_id = fields.Many2one(related="product_id.product_tmpl_id")
+    qty_planned = fields.Float("Số lít dự kiến", digits="Product Unit", default=50.0)
+    qty_cooked = fields.Float("Số lít nấu được", digits="Product Unit", tracking=True)
+    line_ids = fields.One2many("hutieu.broth.batch.line", "batch_id", "Nguyên liệu đã dùng", copy=True)
+    production_id = fields.Many2one("mrp.production", "Lệnh sản xuất", readonly=True, copy=False)
+    state = fields.Selection(
+        [("draft", "Đang chuẩn bị"), ("done", "Đã nấu xong"), ("cancel", "Đã hủy")],
+        "Trạng thái", default="draft", required=True, tracking=True, copy=False,
+    )
+    currency_id = fields.Many2one(related="company_id.currency_id")
+    cost_total = fields.Monetary("Tổng chi phí nguyên liệu", compute="_compute_cost", store=True, groups=MANAGER)
+    cost_per_unit = fields.Monetary("Chi phí / lít", compute="_compute_cost", store=True, groups=MANAGER)
+    qty_sold_day = fields.Float(
+        "Lít đã bán trong ngày", digits="Product Unit", compute="_compute_qty_sold_day",
+        help="Tổng nước lèo đã xuất cho khách (qua các tô bán ở POS) trong ngày nấu, tại chi nhánh này.",
+    )
+    qty_left_day = fields.Float(
+        "Còn lại / hao hụt", digits="Product Unit", compute="_compute_qty_sold_day",
+        help="Số lít nấu được trừ số lít đã bán trong ngày. Nếu trong ngày nấu nhiều nồi, "
+             "số đã bán được tính chung cho cả ngày.",
+    )
+    note = fields.Text("Ghi chú")
+
+    @api.depends("product_id", "company_id", "warehouse_id")
+    def _compute_bom_id(self):
+        for batch in self:
+            batch.bom_id = self.env["mrp.bom"]._bom_find(
+                batch.product_id, picking_type=batch.warehouse_id.manu_type_id,
+                company_id=batch.company_id.id, bom_type="normal",
+            )[batch.product_id] if batch.product_id else False
+
+    @api.depends("line_ids.cost", "qty_cooked")
+    def _compute_cost(self):
+        for batch in self:
+            batch.cost_total = sum(batch.line_ids.mapped("cost"))
+            batch.cost_per_unit = batch.cost_total / batch.qty_cooked if batch.qty_cooked else 0.0
+
+    def _day_bounds_utc(self):
+        tz = pytz.timezone(self.env.user.tz or "Asia/Ho_Chi_Minh")
+        start = tz.localize(datetime.combine(self.date, time.min)).astimezone(pytz.utc).replace(tzinfo=None)
+        end = tz.localize(datetime.combine(self.date, time.max)).astimezone(pytz.utc).replace(tzinfo=None)
+        return start, end
+
+    @api.depends("date", "warehouse_id", "product_id", "qty_cooked")
+    def _compute_qty_sold_day(self):
+        Move = self.env["stock.move"]
+        for batch in self:
+            sold = 0.0
+            if batch.date and batch.warehouse_id and batch.product_id:
+                start, end = batch._day_bounds_utc()
+                moves = Move.search([
+                    ("product_id", "=", batch.product_id.id),
+                    ("state", "=", "done"),
+                    ("date", ">=", start), ("date", "<=", end),
+                    ("location_id", "child_of", batch.warehouse_id.view_location_id.id),
+                    ("location_dest_id.usage", "=", "customer"),
+                ])
+                sold = sum(m.product_uom._compute_quantity(m.quantity, batch.uom_id) for m in moves)
+            batch.qty_sold_day = sold
+            batch.qty_left_day = batch.qty_cooked - sold
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if vals.get("state", "draft") != "draft" or vals.get("production_id"):
+                raise AccessError("Nồi mới phải ở trạng thái đang chuẩn bị.")
+            vals.update(state="draft", production_id=False)
+            if vals.get("name", "Mới") == "Mới":
+                vals["name"] = self.env["ir.sequence"].next_by_code("hutieu.broth.batch") or "Mới"
+        return super().create(vals_list)
+
+    @api.constrains("qty_cooked", "qty_planned")
+    def _check_volume(self):
+        if any(not isfinite(q) or q < 0 for b in self for q in (b.qty_cooked, b.qty_planned)):
+            raise ValidationError("Số lít phải là số không âm.")
+
+    def _lock_batch(self):
+        self.check_access("write")
+        self.lock_for_update()
+        self.invalidate_recordset(["state"])
+
+    def _check_open_batch(self):
+        self._lock_batch()
+        if any(batch.state != "draft" for batch in self):
+            raise UserError("Chỉ sửa số lượng và nguyên liệu khi nồi đang chuẩn bị.")
+
+    def write(self, values):
+        if {"state", "production_id"} & values.keys():
+            raise AccessError("Dùng nút Hoàn tất nấu hoặc Hủy để đổi trạng thái.")
+        if {"warehouse_id", "company_id", "product_id", "bom_id", "date",
+            "qty_cooked", "qty_planned", "line_ids"} & values.keys():
+            self._check_open_batch()
+        return super().write(values)
+
+    @api.ondelete(at_uninstall=False)
+    def _prevent_done_unlink(self):
+        if any(batch.state == "done" for batch in self):
+            raise UserError("Không xóa nồi đã nhập kho.")
+
+    def action_load_bom(self):
+        """Điền nguyên liệu theo công thức, nhân theo số lít dự kiến."""
+        self._check_open_batch()
+        for batch in self:
+            if batch.state != "draft":
+                raise UserError("Chỉ điền công thức khi nồi đang chuẩn bị.")
+            if not batch.bom_id:
+                raise UserError("Chưa có công thức (BOM) cho %s." % batch.product_id.display_name)
+            bom = batch.bom_id
+            bom_qty = bom.product_uom_id._compute_quantity(bom.product_qty, batch.uom_id)
+            factor = (batch.qty_planned or bom_qty) / bom_qty
+            batch.line_ids = [Command.clear()] + [
+                Command.create({
+                    "product_id": line.product_id.id,
+                    "qty": line.product_uom_id._compute_quantity(line.product_qty * factor, line.product_id.uom_id),
+                })
+                for line in bom.bom_line_ids
+            ]
+            if not batch.qty_cooked:
+                batch.qty_cooked = batch.qty_planned
+
+    def action_done(self):
+        self._lock_batch()
+        for batch in self:
+            if batch.state != "draft":
+                continue
+            if batch.qty_cooked <= 0:
+                raise UserError("Nhập số lít nấu được trước khi hoàn tất.")
+            if not any(line.qty > 0 for line in batch.line_ids):
+                raise UserError("Chưa có nguyên liệu. Bấm \"Lấy theo công thức\" hoặc thêm dòng.")
+            production = batch.sudo()._create_production()
+            super(HutieuBrothBatch, batch).write({"production_id": production.id, "state": "done"})
+            # Giá vốn nước lèo = chi phí thực / lít của nồi vừa nấu, rồi tính lại giá vốn các món
+            batch.product_id.sudo().with_company(batch.company_id).standard_price = batch.sudo().cost_per_unit
+            self.env["product.template"].sudo()._hutieu_update_kit_costs(include_broth=False)
+        return True
+
+    def _create_production(self):
+        self.ensure_one()
+        Production = self.env["mrp.production"].with_context(skip_compute_move_raw_ids=True)
+        picking_type = self.warehouse_id.manu_type_id
+        if not picking_type:
+            raise UserError("Chi nhánh %s chưa có loại thao tác Sản xuất." % self.warehouse_id.name)
+        production = Production.create({
+            "product_id": self.product_id.id,
+            "product_qty": self.qty_cooked,
+            "product_uom_id": self.uom_id.id,
+            "bom_id": False,
+            "picking_type_id": picking_type.id,
+            "company_id": self.company_id.id,
+            "origin": self.name,
+        })
+        production.move_raw_ids = [
+            Command.create({
+                "product_id": line.product_id.id,
+                "product_uom_qty": line.qty,
+                "product_uom": line.uom_id.id,
+                "location_id": production.location_src_id.id,
+                "location_dest_id": production.production_location_id.id,
+                "company_id": production.company_id.id,
+                "raw_material_production_id": production.id,
+                "picking_type_id": picking_type.id,
+            })
+            for line in self.line_ids if line.qty > 0
+        ]
+        production.action_confirm()
+        production.qty_producing = production.product_qty
+        production._set_qty_producing()
+        for move in production.move_raw_ids:
+            move.quantity = move.product_uom_qty
+        (production.move_raw_ids | production.move_finished_ids).picked = True
+        res = production.with_context(skip_redirection=True, skip_consumption=True, skip_backorder=True).button_mark_done()
+        if production.state != "done":
+            raise UserError("Không hoàn tất được lệnh sản xuất %s (%s)." % (production.name, res))
+        return production
+
+    def action_cancel(self):
+        self._lock_batch()
+        for batch in self:
+            if batch.state == "done":
+                raise UserError("Nồi đã nấu xong (đã trừ kho), không hủy được. Hãy điều chỉnh tồn kho nếu cần.")
+            super(HutieuBrothBatch, batch).write({"state": "cancel"})
+
+    def action_view_production(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "res_model": "mrp.production",
+            "res_id": self.production_id.id,
+            "view_mode": "form",
+        }
+
+
+class HutieuBrothBatchLine(models.Model):
+    _name = "hutieu.broth.batch.line"
+    _description = "Nguyên liệu nấu nước lèo"
+
+    batch_id = fields.Many2one("hutieu.broth.batch", required=True, ondelete="cascade", index=True)
+    product_id = fields.Many2one(
+        "product.product", "Nguyên liệu", required=True, domain=[("hutieu_type", "=", "ingredient")]
+    )
+    qty = fields.Float("Số lượng", digits="Product Unit", required=True, default=1.0)
+    uom_id = fields.Many2one(related="product_id.uom_id", string="Đơn vị")
+    currency_id = fields.Many2one(related="batch_id.currency_id")
+    cost = fields.Monetary("Chi phí", compute="_compute_cost", store=True, groups=MANAGER)
+
+    @api.constrains("qty")
+    def _check_quantity(self):
+        if any(not isfinite(line.qty) or line.qty < 0 for line in self):
+            raise ValidationError("Lượng nguyên liệu phải là số không âm.")
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        default_batch = self.env.context.get("default_batch_id")
+        self.env["hutieu.broth.batch"].browse([
+            batch for vals in vals_list if (batch := vals.get("batch_id", default_batch))
+        ])._check_open_batch()
+        return super().create(vals_list)
+
+    def write(self, values):
+        batches = self.batch_id | self.env["hutieu.broth.batch"].browse(values.get("batch_id") or [])
+        batches._check_open_batch()
+        return super().write(values)
+
+    @api.ondelete(at_uninstall=False)
+    def _prevent_done_unlink(self):
+        self.batch_id._check_open_batch()
+
+    @api.depends("qty", "product_id.standard_price")
+    def _compute_cost(self):
+        for line in self:
+            line.cost = line.qty * line.product_id.standard_price

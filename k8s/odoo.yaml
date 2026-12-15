@@ -1,0 +1,80 @@
+# Odoo 19 Community + module dự án + Kế toán (Odoo Mates) + Lương (OCA payroll).
+# Module được nén thành các ConfigMap hutieu-addon, hutieu-tp-odoomates, hutieu-tp-payroll (deploy.ps1 tạo), initContainer giải nén,
+# nên không cần registry riêng. odoo.conf nằm trong Secret "hutieu-odoo-conf" vì có master password.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hutieu-odoo
+  labels: {app: hutieu, component: odoo}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}   # ổ dữ liệu RWO chỉ gắn được cho 1 pod
+  selector:
+    matchLabels: {app: hutieu, component: odoo}
+  template:
+    metadata:
+      labels: {app: hutieu, component: odoo}
+    spec:
+      securityContext:
+        fsGroup: 101             # user "odoo" trong image chính thức
+      initContainers:
+        - name: unpack-addon
+          image: odoo:19.0
+          # giải nén module dự án + module bên thứ ba (Odoo Mates, OCA payroll) từ các ConfigMap
+          command: [bash, -ec, "rm -rf /mnt/extra-addons/* /mnt/third-party/*; mkdir -p /mnt/third-party/odoomates /mnt/third-party/oca-payroll; tar -xzf /addon/hutieu_addons.tgz -C /mnt/extra-addons; tar -xzf /addon/odoomates.tgz -C /mnt/third-party/odoomates; tar -xzf /addon/payroll.tgz -C /mnt/third-party/oca-payroll; ls /mnt/extra-addons /mnt/third-party/*"]
+          volumeMounts:
+            - {name: addon-archive, mountPath: /addon}
+            - {name: addons, mountPath: /mnt/extra-addons}
+            - {name: third-party, mountPath: /mnt/third-party}
+      containers:
+        - name: odoo
+          image: odoo:19.0
+          env:
+            - {name: HOST, value: hutieu-db}
+            - {name: USER, value: odoo}
+            - name: PASSWORD
+              valueFrom: {secretKeyRef: {name: hutieu-secrets, key: POSTGRES_PASSWORD}}
+            - name: ODOO_STAFF_PASSWORD
+              valueFrom: {secretKeyRef: {name: hutieu-secrets, key: ODOO_STAFF_PASSWORD, optional: true}}
+          ports:
+            - {containerPort: 8069, name: http}
+          readinessProbe:
+            httpGet: {path: /web/health, port: http}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 200m, memory: 512Mi}
+            limits: {memory: 2Gi}
+          volumeMounts:
+            - {name: addons, mountPath: /mnt/extra-addons}
+            - {name: third-party, mountPath: /mnt/third-party}
+            - {name: conf, mountPath: /etc/odoo}
+            - {name: data, mountPath: /var/lib/odoo}
+            - {name: scripts, mountPath: /mnt/scripts}
+      volumes:
+        - name: addon-archive
+          projected:
+            sources:
+              - configMap: {name: hutieu-addon}
+              - configMap: {name: hutieu-tp-odoomates}
+              - configMap: {name: hutieu-tp-payroll}
+        - name: addons
+          emptyDir: {}
+        - name: third-party
+          emptyDir: {}
+        - name: conf
+          secret: {secretName: hutieu-odoo-conf}
+        - name: data
+          persistentVolumeClaim: {claimName: hutieu-odoo-data}
+        - name: scripts
+          configMap: {name: hutieu-scripts}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hutieu-odoo
+  labels: {app: hutieu, component: odoo}
+spec:
+  selector: {app: hutieu, component: odoo}
+  ports:
+    - {port: 8069, targetPort: http, name: http}

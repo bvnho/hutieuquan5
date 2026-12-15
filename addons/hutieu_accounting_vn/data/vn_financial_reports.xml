@@ -1,0 +1,602 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mẫu B01-DN, B02-DN rút gọn cho doanh nghiệp nhỏ. Tài khoản được gán theo đầu số bởi _hutieu_refresh_accounts. -->
+<odoo>
+    <record id="b02" model="account.financial.report">
+        <field name="name">Báo cáo kết quả hoạt động kinh doanh (B02-DN)</field>
+        <field name="sequence">1</field>
+        <field name="type">sum</field>
+        <field name="sign">-1</field>
+        <field name="display_detail">detail_flat</field>
+    </record>
+    <record id="b02_01" model="account.financial.report">
+        <field name="name">01. Doanh thu bán hàng và cung cấp dịch vụ</field>
+        <field name="parent_id" ref="b02"/>
+        <field name="sequence">1</field>
+        <field name="type">accounts</field>
+        <field name="sign">-1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">511</field>
+        <field name="hutieu_term">any</field>
+    </record>
+    <record id="b02_02" model="account.financial.report">
+        <field name="name">02. Các khoản giảm trừ doanh thu</field>
+        <field name="parent_id" ref="b02"/>
+        <field name="sequence">2</field>
+        <field name="type">accounts</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">521</field>
+        <field name="hutieu_term">any</field>
+    </record>
+    <record id="b02_h10" model="account.financial.report">
+        <field name="name">[tính] 10</field>
+        <field name="sequence">110</field>
+        <field name="type">sum</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+    </record>
+    <record id="b02_10" model="account.financial.report">
+        <field name="name">10. Doanh thu thuần về bán hàng và cung cấp dịch vụ</field>
+        <field name="parent_id" ref="b02"/>
+        <field name="sequence">3</field>
+        <field name="type">account_report</field>
+        <field name="sign">-1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="style_overwrite">2</field>
+        <field name="account_report_id" ref="b02_h10"/>
+    </record>
+    <record id="b02_11" model="account.financial.report">
+        <field name="name">11. Giá vốn hàng bán</field>
+        <field name="parent_id" ref="b02"/>
+        <field name="sequence">4</field>
+        <field name="type">accounts</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">632</field>
+        <field name="hutieu_term">any</field>
+    </record>
+    <record id="b02_h20" model="account.financial.report">
+        <field name="name">[tính] 20</field>
+        <field name="sequence">120</field>
+        <field name="type">sum</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+    </record>
+    <record id="b02_20" model="account.financial.report">
+        <field name="name">20. Lợi nhuận gộp về bán hàng và cung cấp dịch vụ</field>
+        <field name="parent_id" ref="b02"/>
+        <field name="sequence">5</field>
+        <field name="type">account_report</field>
+        <field name="sign">-1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="style_overwrite">2</field>
+        <field name="account_report_id" ref="b02_h20"/>
+    </record>
+    <record id="b02_21" model="account.financial.report">
+        <field name="name">21. Doanh thu hoạt động tài chính</field>
+        <field name="parent_id" ref="b02"/>
+        <field name="sequence">6</field>
+        <field name="type">accounts</field>
+        <field name="sign">-1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">515</field>
+        <field name="hutieu_term">any</field>
+    </record>
+    <record id="b02_22" model="account.financial.report">
+        <field name="name">22. Chi phí tài chính</field>
+        <field name="parent_id" ref="b02"/>
+        <field name="sequence">7</field>
+        <field name="type">accounts</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">635</field>
+        <field name="hutieu_term">any</field>
+    </record>
+    <record id="b02_25" model="account.financial.report">
+        <field name="name">25. Chi phí bán hàng</field>
+        <field name="parent_id" ref="b02"/>
+        <field name="sequence">8</field>
+        <field name="type">accounts</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">641</field>
+        <field name="hutieu_term">any</field>
+    </record>
+    <record id="b02_26" model="account.financial.report">
+        <field name="name">26. Chi phí quản lý doanh nghiệp</field>
+        <field name="parent_id" ref="b02"/>
+        <field name="sequence">9</field>
+        <field name="type">accounts</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">642</field>
+        <field name="hutieu_term">any</field>
+    </record>
+    <record id="b02_h30" model="account.financial.report">
+        <field name="name">[tính] 30</field>
+        <field name="sequence">130</field>
+        <field name="type">sum</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+    </record>
+    <record id="b02_30" model="account.financial.report">
+        <field name="name">30. Lợi nhuận thuần từ hoạt động kinh doanh</field>
+        <field name="parent_id" ref="b02"/>
+        <field name="sequence">10</field>
+        <field name="type">account_report</field>
+        <field name="sign">-1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="style_overwrite">2</field>
+        <field name="account_report_id" ref="b02_h30"/>
+    </record>
+    <record id="b02_31" model="account.financial.report">
+        <field name="name">31. Thu nhập khác</field>
+        <field name="parent_id" ref="b02"/>
+        <field name="sequence">11</field>
+        <field name="type">accounts</field>
+        <field name="sign">-1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">711</field>
+        <field name="hutieu_term">any</field>
+    </record>
+    <record id="b02_32" model="account.financial.report">
+        <field name="name">32. Chi phí khác</field>
+        <field name="parent_id" ref="b02"/>
+        <field name="sequence">12</field>
+        <field name="type">accounts</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">811</field>
+        <field name="hutieu_term">any</field>
+    </record>
+    <record id="b02_h40" model="account.financial.report">
+        <field name="name">[tính] 40</field>
+        <field name="sequence">140</field>
+        <field name="type">sum</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+    </record>
+    <record id="b02_40" model="account.financial.report">
+        <field name="name">40. Lợi nhuận khác</field>
+        <field name="parent_id" ref="b02"/>
+        <field name="sequence">13</field>
+        <field name="type">account_report</field>
+        <field name="sign">-1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="style_overwrite">2</field>
+        <field name="account_report_id" ref="b02_h40"/>
+    </record>
+    <record id="b02_h50" model="account.financial.report">
+        <field name="name">[tính] 50</field>
+        <field name="sequence">150</field>
+        <field name="type">sum</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+    </record>
+    <record id="b02_50" model="account.financial.report">
+        <field name="name">50. Tổng lợi nhuận kế toán trước thuế</field>
+        <field name="parent_id" ref="b02"/>
+        <field name="sequence">14</field>
+        <field name="type">account_report</field>
+        <field name="sign">-1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="style_overwrite">2</field>
+        <field name="account_report_id" ref="b02_h50"/>
+    </record>
+    <record id="b02_51" model="account.financial.report">
+        <field name="name">51. Chi phí thuế TNDN hiện hành</field>
+        <field name="parent_id" ref="b02"/>
+        <field name="sequence">15</field>
+        <field name="type">accounts</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">8211</field>
+        <field name="hutieu_term">any</field>
+    </record>
+    <record id="b02_52" model="account.financial.report">
+        <field name="name">52. Chi phí thuế TNDN hoãn lại</field>
+        <field name="parent_id" ref="b02"/>
+        <field name="sequence">16</field>
+        <field name="type">accounts</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">8212</field>
+        <field name="hutieu_term">any</field>
+    </record>
+    <record id="b02_h60" model="account.financial.report">
+        <field name="name">[tính] 60</field>
+        <field name="sequence">160</field>
+        <field name="type">sum</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+    </record>
+    <record id="b02_60" model="account.financial.report">
+        <field name="name">60. Lợi nhuận sau thuế thu nhập doanh nghiệp</field>
+        <field name="parent_id" ref="b02"/>
+        <field name="sequence">17</field>
+        <field name="type">account_report</field>
+        <field name="sign">-1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="style_overwrite">2</field>
+        <field name="account_report_id" ref="b02_h60"/>
+    </record>
+    <record id="b02_h10_1" model="account.financial.report">
+        <field name="name">[tính] b02_01</field>
+        <field name="parent_id" ref="b02_h10"/>
+        <field name="sequence">1</field>
+        <field name="type">account_report</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="account_report_id" ref="b02_01"/>
+    </record>
+    <record id="b02_h10_2" model="account.financial.report">
+        <field name="name">[tính] b02_02</field>
+        <field name="parent_id" ref="b02_h10"/>
+        <field name="sequence">2</field>
+        <field name="type">account_report</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="account_report_id" ref="b02_02"/>
+    </record>
+    <record id="b02_h20_1" model="account.financial.report">
+        <field name="name">[tính] b02_h10</field>
+        <field name="parent_id" ref="b02_h20"/>
+        <field name="sequence">1</field>
+        <field name="type">account_report</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="account_report_id" ref="b02_h10"/>
+    </record>
+    <record id="b02_h20_2" model="account.financial.report">
+        <field name="name">[tính] b02_11</field>
+        <field name="parent_id" ref="b02_h20"/>
+        <field name="sequence">2</field>
+        <field name="type">account_report</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="account_report_id" ref="b02_11"/>
+    </record>
+    <record id="b02_h30_1" model="account.financial.report">
+        <field name="name">[tính] b02_h20</field>
+        <field name="parent_id" ref="b02_h30"/>
+        <field name="sequence">1</field>
+        <field name="type">account_report</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="account_report_id" ref="b02_h20"/>
+    </record>
+    <record id="b02_h30_2" model="account.financial.report">
+        <field name="name">[tính] b02_21</field>
+        <field name="parent_id" ref="b02_h30"/>
+        <field name="sequence">2</field>
+        <field name="type">account_report</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="account_report_id" ref="b02_21"/>
+    </record>
+    <record id="b02_h30_3" model="account.financial.report">
+        <field name="name">[tính] b02_22</field>
+        <field name="parent_id" ref="b02_h30"/>
+        <field name="sequence">3</field>
+        <field name="type">account_report</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="account_report_id" ref="b02_22"/>
+    </record>
+    <record id="b02_h30_4" model="account.financial.report">
+        <field name="name">[tính] b02_25</field>
+        <field name="parent_id" ref="b02_h30"/>
+        <field name="sequence">4</field>
+        <field name="type">account_report</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="account_report_id" ref="b02_25"/>
+    </record>
+    <record id="b02_h30_5" model="account.financial.report">
+        <field name="name">[tính] b02_26</field>
+        <field name="parent_id" ref="b02_h30"/>
+        <field name="sequence">5</field>
+        <field name="type">account_report</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="account_report_id" ref="b02_26"/>
+    </record>
+    <record id="b02_h40_1" model="account.financial.report">
+        <field name="name">[tính] b02_31</field>
+        <field name="parent_id" ref="b02_h40"/>
+        <field name="sequence">1</field>
+        <field name="type">account_report</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="account_report_id" ref="b02_31"/>
+    </record>
+    <record id="b02_h40_2" model="account.financial.report">
+        <field name="name">[tính] b02_32</field>
+        <field name="parent_id" ref="b02_h40"/>
+        <field name="sequence">2</field>
+        <field name="type">account_report</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="account_report_id" ref="b02_32"/>
+    </record>
+    <record id="b02_h50_1" model="account.financial.report">
+        <field name="name">[tính] b02_h30</field>
+        <field name="parent_id" ref="b02_h50"/>
+        <field name="sequence">1</field>
+        <field name="type">account_report</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="account_report_id" ref="b02_h30"/>
+    </record>
+    <record id="b02_h50_2" model="account.financial.report">
+        <field name="name">[tính] b02_h40</field>
+        <field name="parent_id" ref="b02_h50"/>
+        <field name="sequence">2</field>
+        <field name="type">account_report</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="account_report_id" ref="b02_h40"/>
+    </record>
+    <record id="b02_h60_1" model="account.financial.report">
+        <field name="name">[tính] b02_h50</field>
+        <field name="parent_id" ref="b02_h60"/>
+        <field name="sequence">1</field>
+        <field name="type">account_report</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="account_report_id" ref="b02_h50"/>
+    </record>
+    <record id="b02_h60_2" model="account.financial.report">
+        <field name="name">[tính] b02_51</field>
+        <field name="parent_id" ref="b02_h60"/>
+        <field name="sequence">2</field>
+        <field name="type">account_report</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="account_report_id" ref="b02_51"/>
+    </record>
+    <record id="b02_h60_3" model="account.financial.report">
+        <field name="name">[tính] b02_52</field>
+        <field name="parent_id" ref="b02_h60"/>
+        <field name="sequence">3</field>
+        <field name="type">account_report</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="account_report_id" ref="b02_52"/>
+    </record>
+    <record id="b01" model="account.financial.report">
+        <field name="name">Bảng cân đối kế toán (B01-DN)</field>
+        <field name="sequence">2</field>
+        <field name="type">sum</field>
+        <field name="sign">1</field>
+        <field name="display_detail">detail_with_hierarchy</field>
+    </record>
+    <record id="b01_ts" model="account.financial.report">
+        <field name="name">TÀI SẢN (270)</field>
+        <field name="parent_id" ref="b01"/>
+        <field name="sequence">1</field>
+        <field name="type">sum</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="style_overwrite">1</field>
+    </record>
+    <record id="b01_100" model="account.financial.report">
+        <field name="name">A. Tài sản ngắn hạn (100)</field>
+        <field name="parent_id" ref="b01_ts"/>
+        <field name="sequence">1</field>
+        <field name="type">sum</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="style_overwrite">2</field>
+    </record>
+    <record id="b01_200" model="account.financial.report">
+        <field name="name">B. Tài sản dài hạn (200)</field>
+        <field name="parent_id" ref="b01_ts"/>
+        <field name="sequence">2</field>
+        <field name="type">sum</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="style_overwrite">2</field>
+    </record>
+    <record id="b01_nv" model="account.financial.report">
+        <field name="name">NGUỒN VỐN (440)</field>
+        <field name="parent_id" ref="b01"/>
+        <field name="sequence">2</field>
+        <field name="type">sum</field>
+        <field name="sign">-1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="style_overwrite">1</field>
+    </record>
+    <record id="b01_300" model="account.financial.report">
+        <field name="name">C. Nợ phải trả (300)</field>
+        <field name="parent_id" ref="b01_nv"/>
+        <field name="sequence">1</field>
+        <field name="type">sum</field>
+        <field name="sign">-1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="style_overwrite">2</field>
+    </record>
+    <record id="b01_400" model="account.financial.report">
+        <field name="name">D. Vốn chủ sở hữu (400)</field>
+        <field name="parent_id" ref="b01_nv"/>
+        <field name="sequence">2</field>
+        <field name="type">sum</field>
+        <field name="sign">-1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="style_overwrite">2</field>
+    </record>
+    <record id="b01_110" model="account.financial.report">
+        <field name="name">I. Tiền và các khoản tương đương tiền (110)</field>
+        <field name="parent_id" ref="b01_100"/>
+        <field name="sequence">1</field>
+        <field name="type">accounts</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">111,112,113</field>
+        <field name="hutieu_term">any</field>
+    </record>
+    <record id="b01_120" model="account.financial.report">
+        <field name="name">II. Đầu tư tài chính ngắn hạn (120)</field>
+        <field name="parent_id" ref="b01_100"/>
+        <field name="sequence">2</field>
+        <field name="type">accounts</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">121,1281,1282,1288,2291</field>
+        <field name="hutieu_term">short</field>
+    </record>
+    <record id="b01_130" model="account.financial.report">
+        <field name="name">III. Các khoản phải thu ngắn hạn (130)</field>
+        <field name="parent_id" ref="b01_100"/>
+        <field name="sequence">3</field>
+        <field name="type">accounts</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">131,136,138,141,244,2293</field>
+        <field name="hutieu_term">short</field>
+    </record>
+    <record id="b01_140" model="account.financial.report">
+        <field name="name">IV. Hàng tồn kho (140)</field>
+        <field name="parent_id" ref="b01_100"/>
+        <field name="sequence">4</field>
+        <field name="type">accounts</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">151,152,153,154,155,156,157,158,2294</field>
+        <field name="hutieu_term">any</field>
+    </record>
+    <record id="b01_150" model="account.financial.report">
+        <field name="name">V. Tài sản ngắn hạn khác (150)</field>
+        <field name="parent_id" ref="b01_100"/>
+        <field name="sequence">5</field>
+        <field name="type">accounts</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">133,242,333</field>
+        <field name="hutieu_term">short</field>
+    </record>
+    <record id="b01_210" model="account.financial.report">
+        <field name="name">I. Các khoản phải thu dài hạn (210)</field>
+        <field name="parent_id" ref="b01_200"/>
+        <field name="sequence">6</field>
+        <field name="type">accounts</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">131,136,138,141,244</field>
+        <field name="hutieu_term">long</field>
+    </record>
+    <record id="b01_220" model="account.financial.report">
+        <field name="name">II. Tài sản cố định (220)</field>
+        <field name="parent_id" ref="b01_200"/>
+        <field name="sequence">7</field>
+        <field name="type">accounts</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">211,212,213,2141,2142,2143</field>
+        <field name="hutieu_term">any</field>
+    </record>
+    <record id="b01_230" model="account.financial.report">
+        <field name="name">III. Bất động sản đầu tư (230)</field>
+        <field name="parent_id" ref="b01_200"/>
+        <field name="sequence">8</field>
+        <field name="type">accounts</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">217,2147</field>
+        <field name="hutieu_term">any</field>
+    </record>
+    <record id="b01_240" model="account.financial.report">
+        <field name="name">IV. Tài sản dở dang dài hạn (240)</field>
+        <field name="parent_id" ref="b01_200"/>
+        <field name="sequence">9</field>
+        <field name="type">accounts</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">241</field>
+        <field name="hutieu_term">any</field>
+    </record>
+    <record id="b01_250" model="account.financial.report">
+        <field name="name">V. Đầu tư tài chính dài hạn (250)</field>
+        <field name="parent_id" ref="b01_200"/>
+        <field name="sequence">10</field>
+        <field name="type">accounts</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">221,222,228,2292</field>
+        <field name="hutieu_term">any</field>
+    </record>
+    <record id="b01_260" model="account.financial.report">
+        <field name="name">VI. Tài sản dài hạn khác (260)</field>
+        <field name="parent_id" ref="b01_200"/>
+        <field name="sequence">11</field>
+        <field name="type">accounts</field>
+        <field name="sign">1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">242,243</field>
+        <field name="hutieu_term">long</field>
+    </record>
+    <record id="b01_310" model="account.financial.report">
+        <field name="name">I. Nợ ngắn hạn (310)</field>
+        <field name="parent_id" ref="b01_300"/>
+        <field name="sequence">1</field>
+        <field name="type">accounts</field>
+        <field name="sign">-1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">331,333,334,335,336,337,338,341,352,353,356,357,-33312</field>
+        <field name="hutieu_term">short</field>
+    </record>
+    <record id="b01_330" model="account.financial.report">
+        <field name="name">II. Nợ dài hạn (330)</field>
+        <field name="parent_id" ref="b01_300"/>
+        <field name="sequence">2</field>
+        <field name="type">accounts</field>
+        <field name="sign">-1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">331,334,335,336,338,341,343,344,347,352,353</field>
+        <field name="hutieu_term">long</field>
+    </record>
+    <record id="b01_410" model="account.financial.report">
+        <field name="name">I. Vốn góp, thặng dư, quỹ (411-418)</field>
+        <field name="parent_id" ref="b01_400"/>
+        <field name="sequence">3</field>
+        <field name="type">accounts</field>
+        <field name="sign">-1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">411,412,413,414,417,418,419</field>
+        <field name="hutieu_term">any</field>
+    </record>
+    <record id="b01_421" model="account.financial.report">
+        <field name="name">II. Lợi nhuận sau thuế chưa phân phối - đã kết chuyển (421)</field>
+        <field name="parent_id" ref="b01_400"/>
+        <field name="sequence">4</field>
+        <field name="type">accounts</field>
+        <field name="sign">-1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="hutieu_prefixes">421</field>
+        <field name="hutieu_term">any</field>
+    </record>
+    <record id="b01_421b" model="account.financial.report">
+        <field name="name">III. Lợi nhuận chưa kết chuyển (lãi/lỗ các năm trước)</field>
+        <field name="parent_id" ref="b01_400"/>
+        <field name="sequence">10</field>
+        <field name="type">earnings</field>
+        <field name="sign">-1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="earnings_period">previous</field>
+    </record>
+    <record id="b01_421c" model="account.financial.report">
+        <field name="name">IV. Lợi nhuận chưa kết chuyển (lãi/lỗ năm nay)</field>
+        <field name="parent_id" ref="b01_400"/>
+        <field name="sequence">11</field>
+        <field name="type">earnings</field>
+        <field name="sign">-1</field>
+        <field name="display_detail">no_detail</field>
+        <field name="earnings_period">current</field>
+    </record>
+    <!-- Dòng tiêu đề B02 hiển thị lợi nhuận sau thuế -->
+    <record id="b02" model="account.financial.report">
+        <field name="type">account_report</field>
+        <field name="account_report_id" ref="b02_h60"/>
+    </record>
+    <function model="account.financial.report" name="_hutieu_refresh_accounts"/>
+</odoo>

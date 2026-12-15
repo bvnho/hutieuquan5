@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hutieu_sale_report_view_pivot" model="ir.ui.view">
+        <field name="name">hutieu.sale.report.pivot</field>
+        <field name="model">hutieu.sale.report</field>
+        <field name="arch" type="xml">
+            <pivot string="Doanh số" sample="1">
+                <field name="product_id" type="row"/>
+                <field name="date" interval="day" type="col"/>
+                <field name="qty" type="measure"/>
+                <field name="amount" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="hutieu_sale_report_view_graph" model="ir.ui.view">
+        <field name="name">hutieu.sale.report.graph</field>
+        <field name="model">hutieu.sale.report</field>
+        <field name="arch" type="xml">
+            <graph string="Doanh số" type="bar" sample="1">
+                <field name="date" interval="day"/>
+                <field name="amount" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="hutieu_sale_report_view_list" model="ir.ui.view">
+        <field name="name">hutieu.sale.report.list</field>
+        <field name="model">hutieu.sale.report</field>
+        <field name="arch" type="xml">
+            <list string="Doanh số">
+                <field name="date"/>
+                <field name="pos_config_id"/>
+                <field name="employee_id" optional="show"/>
+                <field name="product_id"/>
+                <field name="hutieu_type"/>
+                <field name="qty" sum="Tổng"/>
+                <field name="amount" sum="Tổng"/>
+                <field name="cost" sum="Tổng" optional="show"/>
+                <field name="margin" sum="Tổng" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hutieu_sale_report_view_search" model="ir.ui.view">
+        <field name="name">hutieu.sale.report.search</field>
+        <field name="model">hutieu.sale.report</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="product_id"/>
+                <field name="pos_config_id"/>
+                <field name="employee_id"/>
+                <filter name="today" string="Hôm nay" domain="[('date', '=', context_today().strftime('%Y-%m-%d'))]"/>
+                <filter name="date" string="Ngày" date="date"/>
+                <separator/>
+                <filter name="dish" string="Món hủ tiếu" domain="[('hutieu_type', '=', 'dish')]"/>
+                <filter name="topping" string="Topping" domain="[('hutieu_type', '=', 'topping')]"/>
+                <filter name="drink" string="Đồ uống" domain="[('hutieu_type', '=', 'drink')]"/>
+                <group>
+                    <filter name="by_config" string="Chi nhánh" context="{'group_by': 'pos_config_id'}"/>
+                    <filter name="by_employee" string="Nhân viên" context="{'group_by': 'employee_id'}"/>
+                    <filter name="by_product" string="Món" context="{'group_by': 'product_id'}"/>
+                    <filter name="by_type" string="Loại" context="{'group_by': 'hutieu_type'}"/>
+                    <filter name="by_day" string="Ngày" context="{'group_by': 'date:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="hutieu_sale_report_action" model="ir.actions.act_window">
+        <field name="name">Doanh số theo món</field>
+        <field name="res_model">hutieu.sale.report</field>
+        <field name="view_mode">graph,pivot,list</field>
+        <field name="context">{'search_default_date': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Chưa có đơn bán nào</p>
+            <p>Mở ca bán hàng ở POS và bán vài tô, số liệu sẽ hiện ở đây.</p>
+        </field>
+    </record>
+</odoo>

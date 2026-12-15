@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_hutieu_payroll" name="Lương" parent="hutieu_shop.menu_hutieu_root" sequence="37"
+              groups="hutieu_shop.group_hutieu_manager"/>
+    <menuitem id="menu_hutieu_payslips" name="Phiếu lương" parent="menu_hutieu_payroll" action="payroll.hr_payslip_action" sequence="10"/>
+    <menuitem id="menu_hutieu_payslip_runs" name="Bảng lương tháng" parent="menu_hutieu_payroll" action="payroll.hr_payslip_run_action" sequence="20"/>
+    <menuitem id="menu_hutieu_payroll_settings" name="Tham số lương VN" parent="menu_hutieu_payroll" action="action_payroll_vn_settings" sequence="30"/>
+</odoo>

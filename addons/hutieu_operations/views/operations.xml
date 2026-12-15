@@ -1,0 +1,251 @@
+<odoo>
+    <menuitem id="work" name="Công việc" parent="hutieu_shop.menu_hutieu_root" sequence="15"/>
+    <record id="ticket_list" model="ir.ui.view">
+        <field name="name">hutieu.ticket.list</field>
+        <field name="model">hutieu.ticket</field>
+        <field name="arch" type="xml">
+            <list js_class="hutieu_list" decoration-muted="state == 'cancel'" decoration-success="state == 'done'">
+                <field name="company_id" column_invisible="1"/>
+                <field name="name"/>
+                <field name="employee_id"/>
+                <field name="priority"/>
+                <field name="deadline"/>
+                <field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+    <record id="ticket_form" model="ir.ui.view">
+        <field name="name">hutieu.ticket.form</field>
+        <field name="model">hutieu.ticket</field>
+        <field name="arch" type="xml">
+            <form js_class="hutieu_form" class="ht_work_form">
+                <header><field name="state" widget="statusbar" options="{'clickable': True}"/></header>
+                <sheet>
+                    <field name="revision" invisible="1"/>
+                    <field name="company_id" invisible="1"/>
+                    <div class="oe_title"><h1><field name="name" placeholder="Vấn đề cần xử lý"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="employee_id" options="{'no_create': True}"/>
+                            <field name="priority"/>
+                            <field name="deadline"/>
+                        </group>
+                        <group>
+                            <field name="notes" placeholder="Thông tin chi tiết…"/>
+                            <field name="resolution"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="ticket_search" model="ir.ui.view">
+        <field name="name">hutieu.ticket.search</field>
+        <field name="model">hutieu.ticket</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="employee_id"/>
+                
+                <filter name="open" string="Chưa hoàn tất" domain="[('state','not in',['done','cancel'])]"/>
+                <filter name="mine" string="Của tôi" domain="[('employee_id.user_id','=',uid)]"/>
+                <separator/>
+                <filter name="person" string="Phụ trách" context="{'group_by':'employee_id'}"/>
+                <filter name="stage" string="Trạng thái" context="{'group_by':'state'}"/>
+            </search>
+        </field>
+    </record>
+    <record id="ticket_kanban" model="ir.ui.view">
+        <field name="name">hutieu.ticket.kanban</field>
+        <field name="model">hutieu.ticket</field>
+        <field name="arch" type="xml">
+            <kanban js_class="hutieu_kanban" default_group_by="state" quick_create="0" group_create="0" group_edit="0" group_delete="0">
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex justify-content-between"><field name="name" class="fw-bold"/><field name="priority"/></div>
+                        <field name="employee_id"/>
+                        <field name="deadline"/>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+    <record id="action_ticket" model="ir.actions.act_window">
+        <field name="name">Helpdesk</field>
+        <field name="res_model">hutieu.ticket</field>
+        <field name="view_mode">kanban,list,form</field>
+        
+    </record>
+    <record id="board_ticket" model="ir.actions.client">
+        <field name="name">Helpdesk</field>
+        <field name="tag">hutieu_operations.board</field>
+        <field name="params" eval="{'tab':'ticket'}"/>
+    </record>
+    <menuitem id="ticket_menu" name="Helpdesk" parent="work" action="board_ticket" sequence="10" groups="hutieu_shop.group_hutieu_cashier,hutieu_shop.group_hutieu_kitchen"/>
+    <menuitem id="ticket_app" name="Helpdesk" action="board_ticket" sequence="70" groups="hutieu_shop.group_hutieu_cashier,hutieu_shop.group_hutieu_kitchen"/>
+    <record id="shift_list" model="ir.ui.view">
+        <field name="name">hutieu.shift.list</field>
+        <field name="model">hutieu.shift</field>
+        <field name="arch" type="xml">
+            <list js_class="hutieu_list" decoration-muted="state == 'cancel'" decoration-success="state == 'done'">
+                <field name="company_id" column_invisible="1"/>
+                <field name="name"/>
+                <field name="employee_id"/>
+                <field name="start_at"/>
+                <field name="end_at"/>
+                <field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+    <record id="shift_form" model="ir.ui.view">
+        <field name="name">hutieu.shift.form</field>
+        <field name="model">hutieu.shift</field>
+        <field name="arch" type="xml">
+            <form js_class="hutieu_form" class="ht_work_form">
+                <header><field name="state" widget="statusbar" options="{'clickable': True}"/></header>
+                <sheet>
+                    <field name="revision" invisible="1"/>
+                    <field name="company_id" invisible="1"/>
+                    <div class="oe_title"><h1><field name="name" placeholder="Tên ca hoặc công việc"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="employee_id" options="{'no_create': True}"/>
+                            <field name="start_at"/>
+                            <field name="end_at"/>
+                        </group>
+                        <group>
+                            <field name="notes" placeholder="Thông tin chi tiết…"/>
+                            
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="shift_search" model="ir.ui.view">
+        <field name="name">hutieu.shift.search</field>
+        <field name="model">hutieu.shift</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="employee_id"/>
+                
+                <filter name="open" string="Chưa hoàn tất" domain="[('state','not in',['done','cancel'])]"/>
+                <filter name="mine" string="Của tôi" domain="[('employee_id.user_id','=',uid)]"/>
+                <separator/>
+                <filter name="person" string="Phụ trách" context="{'group_by':'employee_id'}"/>
+                <filter name="stage" string="Trạng thái" context="{'group_by':'state'}"/>
+            </search>
+        </field>
+    </record>
+    <record id="shift_calendar" model="ir.ui.view">
+        <field name="name">hutieu.shift.calendar</field>
+        <field name="model">hutieu.shift</field>
+        <field name="arch" type="xml">
+            <calendar js_class="hutieu_calendar" string="Kế hoạch" date_start="start_at" date_stop="end_at" mode="week" color="employee_id" quick_create="false" event_open_popup="true">
+                <field name="employee_id"/>
+                
+                <field name="state"/>
+            </calendar>
+        </field>
+    </record>
+    <record id="action_shift" model="ir.actions.act_window">
+        <field name="name">Kế hoạch</field>
+        <field name="res_model">hutieu.shift</field>
+        <field name="view_mode">calendar,list,form</field>
+        <field name="domain">[('state','!=','cancel')]</field>
+    </record>
+    <record id="board_shift" model="ir.actions.client">
+        <field name="name">Kế hoạch</field>
+        <field name="tag">hutieu_operations.board</field>
+        <field name="params" eval="{'tab':'shift'}"/>
+    </record>
+    <menuitem id="shift_menu" name="Kế hoạch" parent="work" action="board_shift" sequence="20" groups="hutieu_shop.group_hutieu_cashier,hutieu_shop.group_hutieu_kitchen"/>
+    <menuitem id="shift_app" name="Kế hoạch" action="board_shift" sequence="80" groups="hutieu_shop.group_hutieu_cashier,hutieu_shop.group_hutieu_kitchen"/>
+    <record id="appointment_list" model="ir.ui.view">
+        <field name="name">hutieu.appointment.list</field>
+        <field name="model">hutieu.appointment</field>
+        <field name="arch" type="xml">
+            <list js_class="hutieu_list" decoration-muted="state == 'cancel'" decoration-success="state == 'done'">
+                <field name="company_id" column_invisible="1"/>
+                <field name="name"/>
+                <field name="employee_id"/>
+                <field name="start_at"/>
+                <field name="end_at"/>
+                <field name="phone"/>
+                <field name="guests"/>
+                <field name="table_id" options="{'no_create': True}" domain="[('floor_id.pos_config_ids.company_id','=',company_id)]"/>
+                <field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+    <record id="appointment_form" model="ir.ui.view">
+        <field name="name">hutieu.appointment.form</field>
+        <field name="model">hutieu.appointment</field>
+        <field name="arch" type="xml">
+            <form js_class="hutieu_form" class="ht_work_form">
+                <header><field name="state" widget="statusbar" options="{'clickable': True}"/></header>
+                <sheet>
+                    <field name="revision" invisible="1"/>
+                    <field name="company_id" invisible="1"/>
+                    <div class="oe_title"><h1><field name="name" placeholder="Tên khách hoặc nội dung cuộc hẹn"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="employee_id" options="{'no_create': True}"/>
+                            <field name="start_at"/>
+                            <field name="end_at"/>
+                            <field name="phone"/>
+                            <field name="guests"/>
+                            <field name="table_id" options="{'no_create': True}" domain="[('floor_id.pos_config_ids.company_id','=',company_id)]"/>
+                        </group>
+                        <group>
+                            <field name="notes" placeholder="Thông tin chi tiết…"/>
+                            
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="appointment_search" model="ir.ui.view">
+        <field name="name">hutieu.appointment.search</field>
+        <field name="model">hutieu.appointment</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="employee_id"/>
+                <field name="phone"/><field name="table_id"/>
+                <filter name="open" string="Chưa hoàn tất" domain="[('state','not in',['done','cancel'])]"/>
+                <filter name="mine" string="Của tôi" domain="[('employee_id.user_id','=',uid)]"/>
+                <separator/>
+                <filter name="person" string="Phụ trách" context="{'group_by':'employee_id'}"/>
+                <filter name="stage" string="Trạng thái" context="{'group_by':'state'}"/>
+            </search>
+        </field>
+    </record>
+    <record id="appointment_calendar" model="ir.ui.view">
+        <field name="name">hutieu.appointment.calendar</field>
+        <field name="model">hutieu.appointment</field>
+        <field name="arch" type="xml">
+            <calendar js_class="hutieu_calendar" string="Lịch hẹn" date_start="start_at" date_stop="end_at" mode="week" color="table_id" quick_create="false" event_open_popup="true">
+                <field name="employee_id"/>
+                <field name="table_id"/><field name="guests"/><field name="phone"/>
+                <field name="state"/>
+            </calendar>
+        </field>
+    </record>
+    <record id="action_appointment" model="ir.actions.act_window">
+        <field name="name">Lịch hẹn</field>
+        <field name="res_model">hutieu.appointment</field>
+        <field name="view_mode">calendar,list,form</field>
+        <field name="domain">[('state','!=','cancel')]</field>
+    </record>
+    <record id="board_appointment" model="ir.actions.client">
+        <field name="name">Lịch hẹn</field>
+        <field name="tag">hutieu_operations.board</field>
+        <field name="params" eval="{'tab':'appointment'}"/>
+    </record>
+    <menuitem id="appointment_menu" name="Lịch hẹn" parent="work" action="board_appointment" sequence="30" groups="hutieu_shop.group_hutieu_cashier"/>
+    <menuitem id="appointment_app" name="Lịch hẹn" action="board_appointment" sequence="90" groups="hutieu_shop.group_hutieu_cashier"/>
+</odoo>
+

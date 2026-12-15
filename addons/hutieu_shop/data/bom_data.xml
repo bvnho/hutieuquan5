@@ -1,0 +1,308 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Định lượng mẫu (gram/ml quy ra kg/lít). Sửa theo công thức thực tế của quán. -->
+<odoo noupdate="1">
+    <!-- Công thức nồi nước lèo 50 lít (loại Sản xuất) -->
+    <record id="bom_nuoc_leo" model="mrp.bom">
+        <field name="product_tmpl_id" ref="broth_nuoc_leo_product_template"/>
+        <field name="product_qty">50</field>
+        <field name="product_uom_id" ref="uom.product_uom_litre"/>
+        <field name="type">normal</field>
+    </record>
+    <record id="bom_nuoc_leo_line_0" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_nuoc_leo"/>
+        <field name="product_id" ref="ing_xuong"/>
+        <field name="product_qty">12</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_nuoc_leo_line_1" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_nuoc_leo"/>
+        <field name="product_id" ref="ing_cu_cai"/>
+        <field name="product_qty">4</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_nuoc_leo_line_2" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_nuoc_leo"/>
+        <field name="product_id" ref="ing_tom_kho"/>
+        <field name="product_qty">0.5</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_nuoc_leo_line_3" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_nuoc_leo"/>
+        <field name="product_id" ref="ing_muc_kho"/>
+        <field name="product_qty">0.3</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_nuoc_leo_line_4" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_nuoc_leo"/>
+        <field name="product_id" ref="ing_duong_phen"/>
+        <field name="product_qty">0.4</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+
+    <!-- Kit: bán 1 phần dish_nam_vang trừ kho các nguyên liệu dưới đây -->
+    <record id="bom_dish_nam_vang" model="mrp.bom">
+        <field name="product_tmpl_id" ref="dish_nam_vang_product_template"/>
+        <field name="product_qty">1</field>
+        <field name="product_uom_id" ref="uom.product_uom_unit"/>
+        <field name="type">phantom</field>
+    </record>
+    <record id="bom_dish_nam_vang_line_0" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_nam_vang"/>
+        <field name="product_id" ref="ing_banh"/>
+        <field name="product_qty">0.15</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_nam_vang_line_1" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_nam_vang"/>
+        <field name="product_id" ref="ing_thit_nac"/>
+        <field name="product_qty">0.05</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_nam_vang_line_2" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_nam_vang"/>
+        <field name="product_id" ref="ing_tom"/>
+        <field name="product_qty">0.04</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_nam_vang_line_3" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_nam_vang"/>
+        <field name="product_id" ref="ing_gan"/>
+        <field name="product_qty">0.02</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_nam_vang_line_4" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_nam_vang"/>
+        <field name="product_id" ref="ing_trung_cut"/>
+        <field name="product_qty">2</field>
+        <field name="product_uom_id" ref="uom.product_uom_unit"/>
+    </record>
+    <record id="bom_dish_nam_vang_line_5" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_nam_vang"/>
+        <field name="product_id" ref="ing_rau"/>
+        <field name="product_qty">0.05</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_nam_vang_line_6" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_nam_vang"/>
+        <field name="product_id" ref="broth_nuoc_leo"/>
+        <field name="product_qty">0.45</field>
+        <field name="product_uom_id" ref="uom.product_uom_litre"/>
+    </record>
+
+    <!-- Kit: bán 1 phần dish_nam_vang_kho trừ kho các nguyên liệu dưới đây -->
+    <record id="bom_dish_nam_vang_kho" model="mrp.bom">
+        <field name="product_tmpl_id" ref="dish_nam_vang_kho_product_template"/>
+        <field name="product_qty">1</field>
+        <field name="product_uom_id" ref="uom.product_uom_unit"/>
+        <field name="type">phantom</field>
+    </record>
+    <record id="bom_dish_nam_vang_kho_line_0" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_nam_vang_kho"/>
+        <field name="product_id" ref="ing_banh"/>
+        <field name="product_qty">0.15</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_nam_vang_kho_line_1" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_nam_vang_kho"/>
+        <field name="product_id" ref="ing_thit_nac"/>
+        <field name="product_qty">0.05</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_nam_vang_kho_line_2" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_nam_vang_kho"/>
+        <field name="product_id" ref="ing_tom"/>
+        <field name="product_qty">0.04</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_nam_vang_kho_line_3" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_nam_vang_kho"/>
+        <field name="product_id" ref="ing_gan"/>
+        <field name="product_qty">0.02</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_nam_vang_kho_line_4" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_nam_vang_kho"/>
+        <field name="product_id" ref="ing_trung_cut"/>
+        <field name="product_qty">2</field>
+        <field name="product_uom_id" ref="uom.product_uom_unit"/>
+    </record>
+    <record id="bom_dish_nam_vang_kho_line_5" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_nam_vang_kho"/>
+        <field name="product_id" ref="ing_rau"/>
+        <field name="product_qty">0.05</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_nam_vang_kho_line_6" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_nam_vang_kho"/>
+        <field name="product_id" ref="broth_nuoc_leo"/>
+        <field name="product_qty">0.2</field>
+        <field name="product_uom_id" ref="uom.product_uom_litre"/>
+    </record>
+
+    <!-- Kit: bán 1 phần dish_muc trừ kho các nguyên liệu dưới đây -->
+    <record id="bom_dish_muc" model="mrp.bom">
+        <field name="product_tmpl_id" ref="dish_muc_product_template"/>
+        <field name="product_qty">1</field>
+        <field name="product_uom_id" ref="uom.product_uom_unit"/>
+        <field name="type">phantom</field>
+    </record>
+    <record id="bom_dish_muc_line_0" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_muc"/>
+        <field name="product_id" ref="ing_banh"/>
+        <field name="product_qty">0.15</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_muc_line_1" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_muc"/>
+        <field name="product_id" ref="ing_muc"/>
+        <field name="product_qty">0.08</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_muc_line_2" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_muc"/>
+        <field name="product_id" ref="ing_rau"/>
+        <field name="product_qty">0.05</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_muc_line_3" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_muc"/>
+        <field name="product_id" ref="broth_nuoc_leo"/>
+        <field name="product_qty">0.45</field>
+        <field name="product_uom_id" ref="uom.product_uom_litre"/>
+    </record>
+
+    <!-- Kit: bán 1 phần dish_thit_bam trừ kho các nguyên liệu dưới đây -->
+    <record id="bom_dish_thit_bam" model="mrp.bom">
+        <field name="product_tmpl_id" ref="dish_thit_bam_product_template"/>
+        <field name="product_qty">1</field>
+        <field name="product_uom_id" ref="uom.product_uom_unit"/>
+        <field name="type">phantom</field>
+    </record>
+    <record id="bom_dish_thit_bam_line_0" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_thit_bam"/>
+        <field name="product_id" ref="ing_banh"/>
+        <field name="product_qty">0.15</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_thit_bam_line_1" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_thit_bam"/>
+        <field name="product_id" ref="ing_thit_bam"/>
+        <field name="product_qty">0.07</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_thit_bam_line_2" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_thit_bam"/>
+        <field name="product_id" ref="ing_rau"/>
+        <field name="product_qty">0.05</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_thit_bam_line_3" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_thit_bam"/>
+        <field name="product_id" ref="broth_nuoc_leo"/>
+        <field name="product_qty">0.45</field>
+        <field name="product_uom_id" ref="uom.product_uom_litre"/>
+    </record>
+
+    <!-- Kit: bán 1 phần dish_dac_biet trừ kho các nguyên liệu dưới đây -->
+    <record id="bom_dish_dac_biet" model="mrp.bom">
+        <field name="product_tmpl_id" ref="dish_dac_biet_product_template"/>
+        <field name="product_qty">1</field>
+        <field name="product_uom_id" ref="uom.product_uom_unit"/>
+        <field name="type">phantom</field>
+    </record>
+    <record id="bom_dish_dac_biet_line_0" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_dac_biet"/>
+        <field name="product_id" ref="ing_banh"/>
+        <field name="product_qty">0.18</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_dac_biet_line_1" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_dac_biet"/>
+        <field name="product_id" ref="ing_thit_nac"/>
+        <field name="product_qty">0.05</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_dac_biet_line_2" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_dac_biet"/>
+        <field name="product_id" ref="ing_tom"/>
+        <field name="product_qty">0.05</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_dac_biet_line_3" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_dac_biet"/>
+        <field name="product_id" ref="ing_muc"/>
+        <field name="product_qty">0.05</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_dac_biet_line_4" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_dac_biet"/>
+        <field name="product_id" ref="ing_gan"/>
+        <field name="product_qty">0.02</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_dac_biet_line_5" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_dac_biet"/>
+        <field name="product_id" ref="ing_trung_cut"/>
+        <field name="product_qty">3</field>
+        <field name="product_uom_id" ref="uom.product_uom_unit"/>
+    </record>
+    <record id="bom_dish_dac_biet_line_6" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_dac_biet"/>
+        <field name="product_id" ref="ing_rau"/>
+        <field name="product_qty">0.05</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+    <record id="bom_dish_dac_biet_line_7" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_dish_dac_biet"/>
+        <field name="product_id" ref="broth_nuoc_leo"/>
+        <field name="product_qty">0.5</field>
+        <field name="product_uom_id" ref="uom.product_uom_litre"/>
+    </record>
+
+    <!-- Kit: bán 1 phần top_trung_cut trừ kho các nguyên liệu dưới đây -->
+    <record id="bom_top_trung_cut" model="mrp.bom">
+        <field name="product_tmpl_id" ref="top_trung_cut_product_template"/>
+        <field name="product_qty">1</field>
+        <field name="product_uom_id" ref="uom.product_uom_unit"/>
+        <field name="type">phantom</field>
+    </record>
+    <record id="bom_top_trung_cut_line_0" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_top_trung_cut"/>
+        <field name="product_id" ref="ing_trung_cut"/>
+        <field name="product_qty">3</field>
+        <field name="product_uom_id" ref="uom.product_uom_unit"/>
+    </record>
+
+    <!-- Kit: bán 1 phần top_tom trừ kho các nguyên liệu dưới đây -->
+    <record id="bom_top_tom" model="mrp.bom">
+        <field name="product_tmpl_id" ref="top_tom_product_template"/>
+        <field name="product_qty">1</field>
+        <field name="product_uom_id" ref="uom.product_uom_unit"/>
+        <field name="type">phantom</field>
+    </record>
+    <record id="bom_top_tom_line_0" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_top_tom"/>
+        <field name="product_id" ref="ing_tom"/>
+        <field name="product_qty">0.04</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+
+    <!-- Kit: bán 1 phần top_banh trừ kho các nguyên liệu dưới đây -->
+    <record id="bom_top_banh" model="mrp.bom">
+        <field name="product_tmpl_id" ref="top_banh_product_template"/>
+        <field name="product_qty">1</field>
+        <field name="product_uom_id" ref="uom.product_uom_unit"/>
+        <field name="type">phantom</field>
+    </record>
+    <record id="bom_top_banh_line_0" model="mrp.bom.line">
+        <field name="bom_id" ref="bom_top_banh"/>
+        <field name="product_id" ref="ing_banh"/>
+        <field name="product_qty">0.1</field>
+        <field name="product_uom_id" ref="uom.product_uom_kgm"/>
+    </record>
+
+    <!-- Tính giá vốn định mức cho nước lèo, món, topping theo định lượng trên -->
+    <function model="product.template" name="_hutieu_update_kit_costs"/>
+    <!-- Gắn topping làm gợi ý khi chọn món trên POS -->
+    <function model="product.template" name="_hutieu_link_toppings"/>
+</odoo>

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Vai trò trong app Quán hủ tiếu: chọn 1 trong 3 ở form Người dùng (mục "Quán hủ tiếu") -->
+    <record id="res_groups_privilege_hutieu" model="res.groups.privilege">
+        <field name="name">Quán hủ tiếu</field>
+        <field name="sequence">5</field>
+        <field name="category_id" ref="base.module_category_sales"/>
+    </record>
+
+    <record id="group_hutieu_cashier" model="res.groups">
+        <field name="name">Thu ngân</field>
+        <field name="sequence">10</field>
+        <field name="privilege_id" ref="res_groups_privilege_hutieu"/>
+        <field name="comment">Bán hàng trên POS. Không xem giá vốn, báo cáo, thực đơn.</field>
+        <field name="implied_ids" eval="[Command.link(ref('point_of_sale.group_pos_user'))]"/>
+    </record>
+
+    <record id="group_hutieu_kitchen" model="res.groups">
+        <field name="name">Bếp</field>
+        <field name="sequence">20</field>
+        <field name="privilege_id" ref="res_groups_privilege_hutieu"/>
+        <field name="comment">Ghi nhận nồi nước lèo, xem tồn kho nguyên liệu. Không xem giá vốn, báo cáo.</field>
+        <field name="implied_ids" eval="[Command.link(ref('stock.group_stock_user'))]"/>
+    </record>
+
+    <record id="group_hutieu_manager" model="res.groups">
+        <field name="name">Quản lý</field>
+        <field name="sequence">30</field>
+        <field name="privilege_id" ref="res_groups_privilege_hutieu"/>
+        <field name="comment">Toàn quyền: thực đơn, giá, giá vốn, nhập hàng, báo cáo, nhân viên, chấm công.</field>
+        <field name="implied_ids" eval="[
+            Command.link(ref('group_hutieu_cashier')),
+            Command.link(ref('group_hutieu_kitchen')),
+            Command.link(ref('point_of_sale.group_pos_manager')),
+            Command.link(ref('stock.group_stock_manager')),
+            Command.link(ref('mrp.group_mrp_user')),
+            Command.link(ref('purchase.group_purchase_user')),
+            Command.link(ref('hr.group_hr_user')),
+            Command.link(ref('hr_attendance.group_hr_attendance_officer')),
+        ]"/>
+        <field name="user_ids" eval="[Command.link(ref('base.user_root')), Command.link(ref('base.user_admin'))]"/>
+    </record>
+    <record id="rule_hutieu_broth_company" model="ir.rule">
+        <field name="name">Nồi nước lèo theo công ty</field>
+        <field name="model_id" ref="model_hutieu_broth_batch"/>
+        <field name="domain_force">[('company_id','in',company_ids)]</field>
+    </record>
+    <record id="rule_hutieu_broth_line_company" model="ir.rule">
+        <field name="name">Nguyên liệu nước lèo theo công ty</field>
+        <field name="model_id" ref="model_hutieu_broth_batch_line"/>
+        <field name="domain_force">[('batch_id.company_id','in',company_ids)]</field>
+    </record>
+</odoo>

@@ -1,0 +1,41 @@
+# Odoo 19 Community (chạy từ mã nguồn ./odoo) + PostgreSQL 16 cho môi trường phát triển trên máy.
+# Mật khẩu nằm trong .env (không commit). Odoo chỉ mở cổng cho localhost.
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+  odoo:
+    # Image dev: Odoo 19 + debugpy, chạy từ mã nguồn ./odoo (xem docker/Dockerfile.dev)
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dev
+    image: hutieu-odoo-dev:19.0
+    restart: unless-stopped
+    depends_on:
+      - db
+    ports:
+      - "127.0.0.1:8071:8069"   # Odoo dev trên máy; cổng 8069 dành cho port-forward tới cụm (k8s/ket_noi_cum.ps1)
+      - "127.0.0.1:5678:5678"   # debugpy cho VS Code
+    environment:
+      HOST: db
+      USER: odoo
+      PASSWORD: ${POSTGRES_PASSWORD}
+      ODOO_DEBUGPY: "1"
+    volumes:
+      - ./odoo:/opt/odoo-src:ro          # lõi Odoo Community (chỉ đọc: không sửa lõi)
+      - ./addons:/mnt/extra-addons
+      - ./third_party:/mnt/third-party:ro    # module bên thứ ba (Odoo Mates, OCA), chỉ đọc
+      - ./config:/etc/odoo
+      - ./scripts:/mnt/scripts:ro
+      - odoo-data:/var/lib/odoo
+
+volumes:
+  db-data:
+  odoo-data:

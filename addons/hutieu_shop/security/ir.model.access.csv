@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_hutieu_broth_batch_user,hutieu.broth.batch user,model_hutieu_broth_batch,base.group_user,1,0,0,0
+access_hutieu_broth_batch_kitchen,hutieu.broth.batch kitchen,model_hutieu_broth_batch,group_hutieu_kitchen,1,1,1,0
+access_hutieu_broth_batch_manager,hutieu.broth.batch manager,model_hutieu_broth_batch,group_hutieu_manager,1,1,1,1
+access_hutieu_broth_batch_line_user,hutieu.broth.batch.line user,model_hutieu_broth_batch_line,base.group_user,1,0,0,0
+access_hutieu_broth_batch_line_kitchen,hutieu.broth.batch.line kitchen,model_hutieu_broth_batch_line,group_hutieu_kitchen,1,1,1,1
+access_hutieu_sale_report_manager,hutieu.sale.report manager,model_hutieu_sale_report,group_hutieu_manager,1,0,0,0

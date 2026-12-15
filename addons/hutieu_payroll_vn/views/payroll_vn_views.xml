@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Tham số lương VN (mỗi công ty một bản ghi) -->
+    <record id="view_payroll_vn_config_form" model="ir.ui.view">
+        <field name="name">hutieu.payroll.config.form</field>
+        <field name="model">hutieu.payroll.config</field>
+        <field name="arch" type="xml">
+            <form string="Tham số lương Việt Nam">
+                <sheet>
+                    <div class="alert alert-warning" role="alert">
+                        Số mặc định dùng cho demo. Luật về lương cơ sở, lương tối thiểu vùng, giảm trừ gia cảnh và biểu thuế TNCN
+                        thay đổi theo thời gian: kế toán cần đối chiếu văn bản hiện hành và sửa ở đây trước khi chạy lương thật.
+                    </div>
+                    <field name="currency_id" invisible="1"/>
+                    <field name="company_id" invisible="1"/>
+                    <group>
+                        <group string="Mức lương làm căn cứ">
+                            <field name="base_salary"/>
+                            <field name="region_min_wage"/>
+                            <field name="cap_multiplier"/>
+                        </group>
+                        <group string="Giảm trừ gia cảnh (thuế TNCN)">
+                            <field name="deduction_self"/>
+                            <field name="deduction_dependent"/>
+                        </group>
+                        <group string="Người lao động đóng">
+                            <field name="rate_si_emp"/>
+                            <field name="rate_hi_emp"/>
+                            <field name="rate_ui_emp"/>
+                        </group>
+                        <group string="Doanh nghiệp đóng">
+                            <field name="rate_si_co"/>
+                            <field name="rate_hi_co"/>
+                            <field name="rate_ui_co"/>
+                        </group>
+                    </group>
+                    <separator string="Biểu thuế TNCN lũy tiến từng phần (thu nhập tính thuế tháng)"/>
+                    <field name="bracket_ids">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="upper"/>
+                            <field name="rate"/>
+                            <field name="currency_id" column_invisible="1"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_payroll_vn_settings" model="ir.actions.server">
+        <field name="name">Tham số lương VN</field>
+        <field name="model_id" ref="model_hutieu_payroll_config"/>
+        <field name="state">code</field>
+        <field name="code">action = model.hutieu_open_settings()</field>
+    </record>
+
+    <!-- Thông tin lương VN trên hồ sơ nhân viên -->
+    <record id="view_employee_form_payroll_vn" model="ir.ui.view">
+        <field name="name">hr.employee.form.payroll.vn</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Lương VN" name="hutieu_payroll_vn" groups="hr.group_hr_user">
+                    <group>
+                        <group string="Bảo hiểm">
+                            <field name="hutieu_insured"/>
+                            <field name="hutieu_insurance_wage" invisible="not hutieu_insured"/>
+                        </group>
+                        <group string="Thuế TNCN và phụ cấp">
+                            <field name="hutieu_dependents"/>
+                            <field name="hutieu_allowance"/>
+                        </group>
+                    </group>
+                    <div class="text-muted">Lương tháng và cấu trúc lương nằm ở tab hợp đồng / phiên bản của nhân viên.</div>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

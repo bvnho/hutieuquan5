@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+ticket_cashier,ticket cashier,model_hutieu_ticket,hutieu_shop.group_hutieu_cashier,1,1,1,0
+ticket_kitchen,ticket kitchen,model_hutieu_ticket,hutieu_shop.group_hutieu_kitchen,1,1,1,0
+shift_cashier,shift cashier,model_hutieu_shift,hutieu_shop.group_hutieu_cashier,1,0,0,0
+shift_kitchen,shift kitchen,model_hutieu_shift,hutieu_shop.group_hutieu_kitchen,1,0,0,0
+shift_manager,shift manager,model_hutieu_shift,hutieu_shop.group_hutieu_manager,1,1,1,0
+appointment_cashier,appointment cashier,model_hutieu_appointment,hutieu_shop.group_hutieu_cashier,1,1,1,0

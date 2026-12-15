@@ -1,0 +1,11 @@
+<odoo>
+    <record id="group_iot_gateway" model="res.groups">
+        <field name="name">Hủ tiếu · Cổng thiết bị IoT</field>
+    </record>
+    <record id="group_phone_gateway" model="res.groups">
+        <field name="name">Hủ tiếu · Cổng tổng đài</field>
+    </record>
+    <record id="hutieu_shop.group_hutieu_manager" model="res.groups">
+        <field name="implied_ids" eval="[Command.link(ref('mass_mailing.group_mass_mailing_user'))]"/>
+    </record>
+</odoo>

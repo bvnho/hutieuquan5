@@ -1,0 +1,264 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dữ liệu mẫu: sửa giá, tên, định lượng theo quán thực tế. noupdate để không ghi đè khi nâng cấp module. -->
+<odoo noupdate="1">
+    <record id="pos_categ_nuoc" model="pos.category">
+        <field name="name">Hủ tiếu nước</field>
+        <field name="sequence">1</field>
+    </record>
+    <record id="pos_categ_kho" model="pos.category">
+        <field name="name">Hủ tiếu khô</field>
+        <field name="sequence">2</field>
+    </record>
+    <record id="pos_categ_topping" model="pos.category">
+        <field name="name">Thêm topping</field>
+        <field name="sequence">3</field>
+    </record>
+    <record id="pos_categ_drink" model="pos.category">
+        <field name="name">Đồ uống</field>
+        <field name="sequence">4</field>
+    </record>
+
+    <!-- Nước lèo: thành phẩm của "Nồi nước lèo", là nguyên liệu của mỗi tô -->
+    <record id="broth_nuoc_leo" model="product.product">
+        <field name="name">Nước lèo</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="uom_id" ref="uom.product_uom_litre"/>
+        <field name="hutieu_type">broth</field>
+        <field name="sale_ok" eval="False"/>
+        <field name="available_in_pos" eval="False"/>
+    </record>
+
+    <record id="ing_banh" model="product.product">
+        <field name="name">Bánh hủ tiếu tươi</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="uom_id" ref="uom.product_uom_kgm"/>
+        <field name="standard_price">25000</field>
+        <field name="hutieu_type">ingredient</field>
+        <field name="sale_ok" eval="False"/>
+    </record>
+    <record id="ing_thit_nac" model="product.product">
+        <field name="name">Thịt heo nạc</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="uom_id" ref="uom.product_uom_kgm"/>
+        <field name="standard_price">130000</field>
+        <field name="hutieu_type">ingredient</field>
+        <field name="sale_ok" eval="False"/>
+    </record>
+    <record id="ing_thit_bam" model="product.product">
+        <field name="name">Thịt heo bằm</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="uom_id" ref="uom.product_uom_kgm"/>
+        <field name="standard_price">110000</field>
+        <field name="hutieu_type">ingredient</field>
+        <field name="sale_ok" eval="False"/>
+    </record>
+    <record id="ing_tom" model="product.product">
+        <field name="name">Tôm tươi</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="uom_id" ref="uom.product_uom_kgm"/>
+        <field name="standard_price">250000</field>
+        <field name="hutieu_type">ingredient</field>
+        <field name="sale_ok" eval="False"/>
+    </record>
+    <record id="ing_muc" model="product.product">
+        <field name="name">Mực tươi</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="uom_id" ref="uom.product_uom_kgm"/>
+        <field name="standard_price">220000</field>
+        <field name="hutieu_type">ingredient</field>
+        <field name="sale_ok" eval="False"/>
+    </record>
+    <record id="ing_gan" model="product.product">
+        <field name="name">Gan heo</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="uom_id" ref="uom.product_uom_kgm"/>
+        <field name="standard_price">80000</field>
+        <field name="hutieu_type">ingredient</field>
+        <field name="sale_ok" eval="False"/>
+    </record>
+    <record id="ing_trung_cut" model="product.product">
+        <field name="name">Trứng cút</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="uom_id" ref="uom.product_uom_unit"/>
+        <field name="standard_price">800</field>
+        <field name="hutieu_type">ingredient</field>
+        <field name="sale_ok" eval="False"/>
+    </record>
+    <record id="ing_rau" model="product.product">
+        <field name="name">Giá, hẹ, xà lách</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="uom_id" ref="uom.product_uom_kgm"/>
+        <field name="standard_price">30000</field>
+        <field name="hutieu_type">ingredient</field>
+        <field name="sale_ok" eval="False"/>
+    </record>
+    <record id="ing_xuong" model="product.product">
+        <field name="name">Xương ống heo</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="uom_id" ref="uom.product_uom_kgm"/>
+        <field name="standard_price">60000</field>
+        <field name="hutieu_type">ingredient</field>
+        <field name="sale_ok" eval="False"/>
+    </record>
+    <record id="ing_cu_cai" model="product.product">
+        <field name="name">Củ cải trắng</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="uom_id" ref="uom.product_uom_kgm"/>
+        <field name="standard_price">20000</field>
+        <field name="hutieu_type">ingredient</field>
+        <field name="sale_ok" eval="False"/>
+    </record>
+    <record id="ing_tom_kho" model="product.product">
+        <field name="name">Tôm khô</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="uom_id" ref="uom.product_uom_kgm"/>
+        <field name="standard_price">600000</field>
+        <field name="hutieu_type">ingredient</field>
+        <field name="sale_ok" eval="False"/>
+    </record>
+    <record id="ing_muc_kho" model="product.product">
+        <field name="name">Mực khô</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="uom_id" ref="uom.product_uom_kgm"/>
+        <field name="standard_price">900000</field>
+        <field name="hutieu_type">ingredient</field>
+        <field name="sale_ok" eval="False"/>
+    </record>
+    <record id="ing_duong_phen" model="product.product">
+        <field name="name">Đường phèn</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="uom_id" ref="uom.product_uom_kgm"/>
+        <field name="standard_price">35000</field>
+        <field name="hutieu_type">ingredient</field>
+        <field name="sale_ok" eval="False"/>
+    </record>
+
+    <record id="dish_nam_vang" model="product.product">
+        <field name="name">Hủ tiếu Nam Vang (nước)</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="False"/>
+        <field name="uom_id" ref="uom.product_uom_unit"/>
+        <field name="list_price">55000</field>
+        <field name="hutieu_type">dish</field>
+        <field name="available_in_pos" eval="True"/>
+        <field name="pos_categ_ids" eval="[Command.set([ref('pos_categ_nuoc')])]"/>
+    </record>
+    <record id="dish_nam_vang_kho" model="product.product">
+        <field name="name">Hủ tiếu Nam Vang khô</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="False"/>
+        <field name="uom_id" ref="uom.product_uom_unit"/>
+        <field name="list_price">55000</field>
+        <field name="hutieu_type">dish</field>
+        <field name="available_in_pos" eval="True"/>
+        <field name="pos_categ_ids" eval="[Command.set([ref('pos_categ_kho')])]"/>
+    </record>
+    <record id="dish_muc" model="product.product">
+        <field name="name">Hủ tiếu mực</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="False"/>
+        <field name="uom_id" ref="uom.product_uom_unit"/>
+        <field name="list_price">60000</field>
+        <field name="hutieu_type">dish</field>
+        <field name="available_in_pos" eval="True"/>
+        <field name="pos_categ_ids" eval="[Command.set([ref('pos_categ_nuoc')])]"/>
+    </record>
+    <record id="dish_thit_bam" model="product.product">
+        <field name="name">Hủ tiếu thịt bằm</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="False"/>
+        <field name="uom_id" ref="uom.product_uom_unit"/>
+        <field name="list_price">45000</field>
+        <field name="hutieu_type">dish</field>
+        <field name="available_in_pos" eval="True"/>
+        <field name="pos_categ_ids" eval="[Command.set([ref('pos_categ_nuoc')])]"/>
+    </record>
+    <record id="dish_dac_biet" model="product.product">
+        <field name="name">Hủ tiếu đặc biệt</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="False"/>
+        <field name="uom_id" ref="uom.product_uom_unit"/>
+        <field name="list_price">70000</field>
+        <field name="hutieu_type">dish</field>
+        <field name="available_in_pos" eval="True"/>
+        <field name="pos_categ_ids" eval="[Command.set([ref('pos_categ_nuoc')])]"/>
+    </record>
+    <record id="top_trung_cut" model="product.product">
+        <field name="name">Thêm trứng cút (3 trứng)</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="False"/>
+        <field name="uom_id" ref="uom.product_uom_unit"/>
+        <field name="list_price">6000</field>
+        <field name="hutieu_type">topping</field>
+        <field name="available_in_pos" eval="True"/>
+        <field name="pos_categ_ids" eval="[Command.set([ref('pos_categ_topping')])]"/>
+    </record>
+    <record id="top_tom" model="product.product">
+        <field name="name">Thêm tôm</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="False"/>
+        <field name="uom_id" ref="uom.product_uom_unit"/>
+        <field name="list_price">15000</field>
+        <field name="hutieu_type">topping</field>
+        <field name="available_in_pos" eval="True"/>
+        <field name="pos_categ_ids" eval="[Command.set([ref('pos_categ_topping')])]"/>
+    </record>
+    <record id="top_banh" model="product.product">
+        <field name="name">Thêm bánh</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="False"/>
+        <field name="uom_id" ref="uom.product_uom_unit"/>
+        <field name="list_price">10000</field>
+        <field name="hutieu_type">topping</field>
+        <field name="available_in_pos" eval="True"/>
+        <field name="pos_categ_ids" eval="[Command.set([ref('pos_categ_topping')])]"/>
+    </record>
+
+    <record id="drink_tra_da" model="product.product">
+        <field name="name">Trà đá</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="False"/>
+        <field name="uom_id" ref="uom.product_uom_unit"/>
+        <field name="list_price">3000</field>
+        <field name="standard_price">0</field>
+        <field name="hutieu_type">drink</field>
+        <field name="available_in_pos" eval="True"/>
+        <field name="pos_categ_ids" eval="[Command.set([ref('pos_categ_drink')])]"/>
+    </record>
+    <record id="drink_nuoc_sam" model="product.product">
+        <field name="name">Nước sâm</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="uom_id" ref="uom.product_uom_unit"/>
+        <field name="list_price">12000</field>
+        <field name="standard_price">6000</field>
+        <field name="hutieu_type">drink</field>
+        <field name="available_in_pos" eval="True"/>
+        <field name="pos_categ_ids" eval="[Command.set([ref('pos_categ_drink')])]"/>
+    </record>
+    <record id="drink_nuoc_ngot" model="product.product">
+        <field name="name">Nước ngọt lon</field>
+        <field name="type">consu</field>
+        <field name="is_storable" eval="True"/>
+        <field name="uom_id" ref="uom.product_uom_unit"/>
+        <field name="list_price">15000</field>
+        <field name="standard_price">9000</field>
+        <field name="hutieu_type">drink</field>
+        <field name="available_in_pos" eval="True"/>
+        <field name="pos_categ_ids" eval="[Command.set([ref('pos_categ_drink')])]"/>
+    </record>
+</odoo>

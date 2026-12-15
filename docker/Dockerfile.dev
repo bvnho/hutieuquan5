@@ -1,0 +1,12 @@
+# Image phát triển: image Odoo 19 chính thức (đủ thư viện Python/hệ thống) + debugpy,
+# và lệnh "odoo" được thay bằng script chạy từ mã nguồn ./odoo (mount vào /opt/odoo-src).
+FROM odoo:19.0
+USER root
+RUN pip3 install --no-cache-dir --break-system-packages debugpy \
+    # Cất bản Odoo cài sẵn ra /opt/odoo-image để Python chỉ thấy mã nguồn ./odoo
+    # (nếu để nguyên, các module trong image sẽ được nạp thay cho mã nguồn)
+ && mv /usr/lib/python3/dist-packages/odoo /opt/odoo-image-odoo \
+ && mkdir -p /opt/odoo-image && mv /opt/odoo-image-odoo /opt/odoo-image/odoo
+COPY docker/odoo-from-source /usr/bin/odoo
+RUN sed -i 's/\r$//' /usr/bin/odoo && chmod 755 /usr/bin/odoo
+USER odoo

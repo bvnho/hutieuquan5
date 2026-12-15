@@ -1,0 +1,60 @@
+# PostgreSQL 16 cho demo, chạy trong namespace của kubeconfig.
+# Mật khẩu lấy từ Secret "hutieu-secrets" (deploy.ps1 tạo từ file .env).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hutieu-db-data
+  labels: {app: hutieu, component: db}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: hutieu-db
+  labels: {app: hutieu, component: db}
+spec:
+  serviceName: hutieu-db
+  replicas: 1
+  selector:
+    matchLabels: {app: hutieu, component: db}
+  template:
+    metadata:
+      labels: {app: hutieu, component: db}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+          env:
+            - {name: POSTGRES_USER, value: odoo}
+            - {name: POSTGRES_DB, value: postgres}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: hutieu-secrets, key: POSTGRES_PASSWORD}}
+            - {name: PGDATA, value: /var/lib/postgresql/data/pgdata}
+          ports:
+            - {containerPort: 5432, name: postgres}
+          readinessProbe:
+            exec: {command: [pg_isready, -U, odoo]}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: hutieu-db-data}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hutieu-db
+  labels: {app: hutieu, component: db}
+spec:
+  selector: {app: hutieu, component: db}
+  ports:
+    - {port: 5432, targetPort: postgres, name: postgres}

@@ -1,0 +1,17 @@
+<odoo>
+    <record id="ticket_scope" model="ir.rule">
+        <field name="name">Phiếu của tôi hoặc giao cho tôi</field>
+        <field name="model_id" ref="model_hutieu_ticket"/>
+        <field name="domain_force">[('company_id','in',company_ids)] if user.has_group('hutieu_shop.group_hutieu_manager') else [('company_id','in',company_ids),'|',('create_uid','=',user.id),('employee_id.user_id','=',user.id)]</field>
+    </record>
+    <record id="shift_scope" model="ir.rule">
+        <field name="name">Lịch làm việc cá nhân</field>
+        <field name="model_id" ref="model_hutieu_shift"/>
+        <field name="domain_force">[('company_id','in',company_ids)] if user.has_group('hutieu_shop.group_hutieu_manager') else [('company_id','in',company_ids),('employee_id.user_id','=',user.id)]</field>
+    </record>
+    <record id="appointment_scope" model="ir.rule">
+        <field name="name">Đặt bàn trong công ty</field>
+        <field name="model_id" ref="model_hutieu_appointment"/>
+        <field name="domain_force">[('company_id','in',company_ids)]</field>
+    </record>
+</odoo>

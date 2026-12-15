@@ -1,0 +1,11 @@
+# Ổ dữ liệu của Odoo (filestore). Tạo trước Job khởi tạo vì Job cũng gắn ổ này.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hutieu-odoo-data
+  labels: {app: hutieu, component: odoo}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi

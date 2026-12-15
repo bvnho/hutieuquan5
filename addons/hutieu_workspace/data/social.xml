@@ -1,0 +1,10 @@
+<odoo noupdate="1">
+    <record id="cron_social_publication" model="ir.cron">
+        <field name="name">Hủ tiếu · Lịch đăng Mastodon</field>
+        <field name="model_id" ref="model_hutieu_social_post"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_publish()</field>
+        <field name="interval_number">5</field>
+        <field name="interval_type">minutes</field>
+    </record>
+</odoo>

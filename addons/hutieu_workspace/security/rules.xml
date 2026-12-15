@@ -1,0 +1,82 @@
+<odoo>
+    <record id="rule_document" model="ir.rule">
+        <field name="name">Phạm vi document</field>
+        <field name="model_id" ref="model_hutieu_document"/>
+        <field name="domain_force">[('company_id','in',company_ids)] + ([] if user.has_group('hutieu_shop.group_hutieu_manager') else [('state','=','published')])</field>
+    </record>
+    <record id="rule_article" model="ir.rule">
+        <field name="name">Phạm vi article</field>
+        <field name="model_id" ref="model_hutieu_article"/>
+        <field name="domain_force">[('company_id','in',company_ids)] + ([] if user.has_group('hutieu_shop.group_hutieu_manager') else [('state','=','published')])</field>
+    </record>
+    <record id="rule_appraisal" model="ir.rule">
+        <field name="name">Phạm vi appraisal</field>
+        <field name="model_id" ref="model_hutieu_appraisal"/>
+        <field name="domain_force">[('company_id','in',company_ids)] + ([] if user.has_group('hutieu_shop.group_hutieu_manager') else [('employee_id.user_id','=',user.id),('state','in',['shared','done'])])</field>
+    </record>
+    <record id="rule_referral" model="ir.rule">
+        <field name="name">Phạm vi referral</field>
+        <field name="model_id" ref="model_hutieu_referral"/>
+        <field name="domain_force">[('company_id','in',company_ids)] + ([] if user.has_group('hutieu_shop.group_hutieu_manager') else [('create_uid','=',user.id)])</field>
+    </record>
+    <record id="rule_quality" model="ir.rule">
+        <field name="name">Phạm vi quality</field>
+        <field name="model_id" ref="model_hutieu_quality"/>
+        <field name="domain_force">[('company_id','in',company_ids)] + ([] if user.has_group('hutieu_shop.group_hutieu_manager') else [])</field>
+    </record>
+    <record id="rule_engineering_change" model="ir.rule">
+        <field name="name">Phạm vi engineering_change</field>
+        <field name="model_id" ref="model_hutieu_engineering_change"/>
+        <field name="domain_force">[('company_id','in',company_ids)]</field>
+    </record>
+    <record id="rule_floor_job" model="ir.rule">
+        <field name="name">Phạm vi floor_job</field>
+        <field name="model_id" ref="model_hutieu_floor_job"/>
+        <field name="domain_force">[('company_id','in',company_ids)] + ([] if user.has_group('hutieu_shop.group_hutieu_manager') else [('employee_id.user_id','=',user.id)])</field>
+    </record>
+    <record id="rule_field_job" model="ir.rule">
+        <field name="name">Phạm vi field_job</field>
+        <field name="model_id" ref="model_hutieu_field_job"/>
+        <field name="domain_force">[('company_id','in',company_ids)] + ([] if user.has_group('hutieu_shop.group_hutieu_manager') else [('employee_id.user_id','=',user.id),('state','!=','draft')])</field>
+    </record>
+    <record id="rule_subscription" model="ir.rule">
+        <field name="name">Phạm vi subscription</field>
+        <field name="model_id" ref="model_hutieu_subscription"/>
+        <field name="domain_force">[('company_id','in',company_ids)]</field>
+    </record>
+    <record id="rule_rental" model="ir.rule">
+        <field name="name">Phạm vi rental</field>
+        <field name="model_id" ref="model_hutieu_rental"/>
+        <field name="domain_force">[('company_id','in',company_ids)]</field>
+    </record>
+    <record id="rule_marketing_plan" model="ir.rule">
+        <field name="name">Phạm vi marketing_plan</field>
+        <field name="model_id" ref="model_hutieu_marketing_plan"/>
+        <field name="domain_force">[('company_id','in',company_ids)]</field>
+    </record>
+    <record id="rule_social_post" model="ir.rule">
+        <field name="name">Phạm vi social_post</field>
+        <field name="model_id" ref="model_hutieu_social_post"/>
+        <field name="domain_force">[('company_id','in',company_ids)]</field>
+    </record>
+    <record id="rule_phone_log" model="ir.rule">
+        <field name="name">Phạm vi phone_log</field>
+        <field name="model_id" ref="model_hutieu_phone_log"/>
+        <field name="domain_force">[('company_id','in',company_ids)] + ([] if user.has_group('hutieu_shop.group_hutieu_manager') else ['|',('create_uid','=',user.id),('direction','=','in')])</field>
+    </record>
+    <record id="rule_iot_device" model="ir.rule">
+        <field name="name">Phạm vi iot_device</field>
+        <field name="model_id" ref="model_hutieu_iot_device"/>
+        <field name="domain_force">[('company_id','in',company_ids)]</field>
+    </record>
+    <record id="rule_mps_plan" model="ir.rule">
+        <field name="name">Phạm vi mps_plan</field>
+        <field name="model_id" ref="model_hutieu_mps_plan"/>
+        <field name="domain_force">[('company_id','in',company_ids)]</field>
+    </record>
+    <record id="rule_marketing_audience_company" model="ir.rule">
+        <field name="name">Danh sách đăng ký theo công ty</field>
+        <field name="model_id" ref="mass_mailing.model_mailing_list"/>
+        <field name="domain_force">[('hutieu_company_id','in',company_ids)]</field>
+    </record>
+</odoo>
