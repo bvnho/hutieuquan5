@@ -31,7 +31,7 @@ docker compose run --rm -T --entrypoint bash odoo -c "odoo shell -d hutieu --no-
 if ($LASTEXITCODE -ne 0) { throw "Thiết lập công ty lỗi" }
 
 Write-Host "5/6 Cài l10n_vn, hutieu_shop và hutieu_operations"
-docker compose run --rm -T odoo odoo -d hutieu -i l10n_vn,hutieu_shop,hutieu_operations,hutieu_accounting_vn,hutieu_payroll_vn,hutieu_shift_payroll,hutieu_workspace --stop-after-init
+docker compose run --rm -T odoo odoo -d hutieu -i l10n_vn,hutieu_shop,hutieu_operations,hutieu_accounting_vn,hutieu_payroll_vn,hutieu_shift_payroll,hutieu_workspace,hutieu_mobile --stop-after-init
 if ($LASTEXITCODE -ne 0) { throw "Cài module lỗi" }
 
 Write-Host "6/6 Tạo điểm bán, nhân viên mẫu, đặt mật khẩu, khởi động Odoo"

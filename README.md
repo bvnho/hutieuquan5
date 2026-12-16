@@ -12,6 +12,7 @@ Bộ module Odoo 19 Community và app Flutter (Android, iOS) để quản lý m�
 | `hutieu_operations` | Phiếu hỗ trợ, phân ca, đặt bàn trên web và điện thoại |
 | `hutieu_shift_payroll` | Chấm công theo ca và lương theo ca |
 | `hutieu_workspace` | Công việc nội bộ, chất lượng, sản xuất, dịch vụ, thuê bao và cho thuê |
+| `hutieu_mobile` | API cho app mobile dựng màn hình native từ menu/view của Odoo, POS di động (bàn, topping, ghi chú, đóng ca) |
 | `mobile/` | App Flutter cho nhân viên: bán hàng tại quầy, nồi nước lèo, thực đơn, doanh số, chấm công, công việc |
 
 ## Yêu cầu

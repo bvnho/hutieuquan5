@@ -9,8 +9,9 @@ import 'odoo.dart';
 import 'style.dart';
 
 class WorkspacePage extends StatefulWidget {
-  const WorkspacePage({super.key, required this.api});
+  const WorkspacePage({super.key, required this.api, this.leading});
   final Odoo api;
+  final Widget? leading;
 
   @override
   State<WorkspacePage> createState() => _WorkspacePageState();
@@ -101,6 +102,7 @@ class _WorkspacePageState extends State<WorkspacePage>
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
+      leading: widget.leading,
       title: const Text('Không gian nội bộ'),
       actions: [
         IconButton(
@@ -116,19 +118,27 @@ class _WorkspacePageState extends State<WorkspacePage>
         padding: const EdgeInsets.all(16),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
-          Wrap(
-            spacing: 6,
-            runSpacing: 2,
-            children: [
-              for (final tab in tabs)
-                ChoiceChip(
-                  label: Text(tab['title']),
-                  selected: key == tab['key'],
-                  onSelected: busy
+          if (key.isNotEmpty) ...[
+            InputDecorator(
+              decoration: const InputDecoration(labelText: 'Chức năng'),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: key,
+                  isExpanded: true,
+                  menuMaxHeight: 440,
+                  items: [
+                    for (final tab in tabs)
+                      DropdownMenuItem<String>(
+                        value: tab['key'],
+                        child: Text(tab['title']),
+                      ),
+                  ],
+                  onChanged: busy
                       ? null
-                      : (_) {
+                      : (value) {
+                          if (value == null || value == key) return;
                           setState(() {
-                            key = tab['key'];
+                            key = value;
                             query = '';
                             offset = 0;
                             data = {};
@@ -137,9 +147,8 @@ class _WorkspacePageState extends State<WorkspacePage>
                           load();
                         },
                 ),
-            ],
-          ),
-          if (key.isNotEmpty) ...[
+              ),
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: search,
@@ -193,7 +202,7 @@ class _WorkspacePageState extends State<WorkspacePage>
                 title: Text(
                   row['name'],
                   style: const TextStyle(
-                    color: green,
+                    color: odooPrimary,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

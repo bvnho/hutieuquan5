@@ -1,10 +1,16 @@
 .ht_workspace {
-    .ht_workspace_tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-    .ht_workspace_tabs button { border: 1px solid #74817d; border-radius: 24px; padding: 8px 14px; }
+    background-color: $o-view-background-color;
+    min-height: 0;
+
+    .ht_workspace_cards {
+        display: grid;
+        gap: 8px;
+        // Let the browser evaluate mixed units in the CSS min() function.
+        grid-template-columns: repeat(auto-fit, minmax(unquote("min(100%, 22rem)"), 1fr));
+    }
+    .ht_workspace_search { flex-basis: 12rem; }
     .ht_workspace_row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .ht_workspace_field { display: grid; gap: 5px; margin-bottom: 14px; }
-    .ht_workspace_value { white-space: pre-wrap; }
-    .ht_card .selected { white-space: normal; }
-    .ht_card { margin-bottom: 4px; }
-    .ht_add { white-space: nowrap; }
+    .ht_workspace_value { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .ht_workspace_row .badge { white-space: normal; }
 }

@@ -19,7 +19,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(tempfile.gettempdir()) / "hutieu-pack"
 LIMIT = 760 * 1024  # base64 trong ConfigMap tăng ~33%, phải dưới 1 MiB
 
-OWN = [m for m in ["hutieu_shop", "hutieu_operations", "hutieu_accounting_vn", "hutieu_payroll_vn", "hutieu_shift_payroll", "hutieu_workspace"]
+OWN = [m for m in ["hutieu_shop", "hutieu_operations", "hutieu_accounting_vn", "hutieu_payroll_vn", "hutieu_shift_payroll", "hutieu_workspace", "hutieu_mobile"]
        if (ROOT / "addons" / m / "__manifest__.py").exists()]
 SOURCES = {
     "odoomates.tgz": (ROOT / "third_party" / "odoomates", ["om_account_accountant"]),

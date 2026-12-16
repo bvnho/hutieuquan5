@@ -74,6 +74,13 @@ def forward_readings(gateway, stream, code):
             print(json.dumps(result, ensure_ascii=False), flush=True)
 
 
+def serial_lines(port):
+    while True:
+        line = port.read_until(size=256)
+        if line.endswith(b"\n"):
+            yield line.decode("utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="mode", required=True)
@@ -97,8 +104,7 @@ def main():
     elif args.port:
         import serial
         with serial.Serial(args.port, args.baud, timeout=1) as port:
-            lines = (port.readline().decode("utf-8").strip() for _ in iter(int, 1))
-            forward_readings(gateway, lines, args.code)
+            forward_readings(gateway, serial_lines(port), args.code)
     else:
         forward_readings(gateway, sys.stdin, args.code)
 

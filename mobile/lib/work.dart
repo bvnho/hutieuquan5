@@ -24,13 +24,27 @@ String _text(dynamic v) => v is String
 
 class WorkPage extends StatefulWidget {
   final Odoo api;
-  const WorkPage({super.key, required this.api});
+  final bool active;
+  /// Mở thẳng 1 mục ('ticket' | 'shift' | 'appointment') và ẩn nút chuyển mục
+  /// (dùng khi mở từ menu module trên app); null = như cũ.
+  final String? only;
+  final Widget? leading;
+  final String? title;
+  const WorkPage({
+    super.key,
+    required this.api,
+    this.active = true,
+    this.only,
+    this.leading,
+    this.title,
+  });
   @override
   State<WorkPage> createState() => _WorkState();
 }
 
 class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
-  String model = 'ticket', query = '', error = '';
+  late String model = widget.only ?? 'ticket';
+  String query = '', error = '';
   final search = TextEditingController();
   DateTime day = DateUtils.dateOnly(shopNow());
   RowData? options;
@@ -68,7 +82,15 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
   }
 
   @override
-  Future<void> refreshVisible() => load(quiet: true);
+  Future<void> refreshVisible() async {
+    if (widget.active) await load(quiet: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant WorkPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !oldWidget.active) refreshVisible();
+  }
 
   Future<void> load({bool quiet = false}) async {
     final id = ++request;
@@ -180,7 +202,7 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
                   data['summary'],
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: green,
+                    color: odooPrimary,
                   ),
                 ),
                 for (final line in data['lines'])
@@ -262,7 +284,7 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
                       style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
-                        color: green,
+                        color: odooPrimary,
                       ),
                     ),
                   ),
@@ -321,7 +343,9 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
         .toList();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Công việc'),
+        automaticallyImplyLeading: false,
+        leading: widget.leading,
+        title: Text(widget.title ?? 'Công việc'),
         actions: [
           IconButton(
             tooltip: 'Không gian nội bộ',
@@ -332,6 +356,7 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
           ),
           if (scheduled)
             TextButton(
+              style: appBarTextButtonStyle,
               onPressed: () {
                 weekly = !weekly;
                 load();
@@ -347,7 +372,7 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
       ),
       floatingActionButton: editable && !loading && error.isEmpty
           ? FloatingActionButton.extended(
-              backgroundColor: green,
+              backgroundColor: odooPrimary,
               foregroundColor: Colors.white,
               onPressed: () => edit(),
               icon: const Icon(Icons.add),
@@ -360,12 +385,12 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (options != null)
+              if (options != null && widget.only == null)
                 SegmentedButton<String>(
                   style: ButtonStyle(
                     backgroundColor: WidgetStateProperty.resolveWith(
                       (s) => s.contains(WidgetState.selected)
-                          ? const Color(0xffd5f3e4)
+                          ? Theme.of(context).colorScheme.secondaryContainer
                           : Colors.transparent,
                     ),
                   ),
@@ -641,7 +666,7 @@ class _EditorState extends State<_Editor> {
 
   Widget dateField(String key, String label, DateTime? value) => ListTile(
     tileColor: Colors.white,
-    leading: const Icon(Icons.event, color: green),
+    leading: const Icon(Icons.event, color: odooPrimary),
     title: Text(label),
     subtitle: Text(
       value == null
@@ -663,6 +688,7 @@ class _EditorState extends State<_Editor> {
       actions: [
         if (widget.editable)
           TextButton(
+            style: appBarTextButtonStyle,
             onPressed: saving ? null : save,
             child: Text(saving ? 'Đang lưu…' : 'Lưu'),
           ),

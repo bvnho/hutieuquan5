@@ -1,0 +1,1139 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../generic/ui_api.dart';
+import '../odoo.dart';
+import '../sale.dart';
+import '../style.dart';
+
+/// Tab Bán hàng: POS native gọn cho điện thoại.
+/// Gọi món (bàn, topping theo tô, ghi chú) · Đơn hôm nay · Ca (mở/đóng ca).
+class SellPage extends StatefulWidget {
+  final Odoo api;
+  final PendingSale? storage;
+  const SellPage({super.key, required this.api, this.storage});
+  @override
+  State<SellPage> createState() => _SellPageState();
+}
+
+class CartLine {
+  final RowData product;
+  int qty;
+  String note;
+  final List<RowData> toppings; // {id,name,price,qty}
+  CartLine(this.product, {this.qty = 1, this.note = '', List<RowData>? toppings})
+    : toppings = toppings ?? [];
+  int get unit =>
+      (product['price'] as int) +
+      toppings.fold<int>(0, (s, t) => s + (t['price'] as int) * (t['qty'] as int));
+  int get total => unit * qty;
+  RowData toJson() => {
+    'id': product['id'],
+    'qty': qty,
+    'price': product['price'],
+    'note': note,
+    'toppings': [
+      for (final t in toppings)
+        {'id': t['id'], 'qty': t['qty'] * qty, 'price': t['price']},
+    ],
+  };
+}
+
+class _SellPageState extends State<SellPage> {
+  late PendingSale storage;
+  List<RowData> counters = [], floors = [];
+  RowData? counter, receipt;
+  String error = '';
+  bool busy = false;
+  int part = 0; // 0 gọi món, 1 đơn hôm nay, 2 ca
+  String category = 'all', query = '';
+  final cart = <CartLine>[];
+  int? tableId;
+  int guests = 1;
+
+  static const categories = {
+    'all': 'Tất cả',
+    'dish': 'Hủ tiếu',
+    'drink': 'Đồ uống',
+    'topping': 'Món thêm',
+  };
+
+  List<RowData> get products => asList(counter?['products']);
+  List<RowData> get toppings =>
+      products.where((p) => p['category'] == 'topping').toList();
+  int get cartTotal => cart.fold(0, (s, l) => s + l.total);
+  int get cartCount => cart.fold(0, (s, l) => s + l.qty);
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> run(Future<void> Function() task) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = '';
+    });
+    try {
+      await task();
+    } catch (e) {
+      error = '$e';
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> load() => run(() async {
+    storage = widget.storage ?? await PendingSale.forUser(widget.api);
+    final pending = await storage.read();
+    if (pending != null) await reconcile(pending);
+    counters = asList(await widget.api.pos('counters'));
+    final keep = counter?['id'];
+    counter =
+        counters.where((c) => c['id'] == keep).firstOrNull ??
+        (counters.length == 1 ? counters.first : null);
+    await loadTables();
+  });
+
+  Future<void> loadTables() async {
+    floors = [];
+    if (counter?['state'] == 'opened' && counter?['error'] == null) {
+      try {
+        floors = asList(
+          await widget.api.pos('tables', {'session_id': counter!['id']}),
+        );
+      } catch (_) {}
+    }
+  }
+
+  /// Đơn đã gửi nhưng chưa nhận kết quả (mất mạng): gửi lại đúng mã để Odoo không tạo trùng.
+  Future<void> reconcile(RowData pending) async {
+    try {
+      final r = pending['kind'] == 'checkout'
+          ? await widget.api.pos('checkout', asMap(pending['payload']))
+          : await widget.api.pos('pay', pending);
+      await storage.clear();
+      receipt = asMap(r);
+    } on SaleRejected {
+      await storage.clear();
+      rethrow;
+    }
+  }
+
+  // ------------------------------------------------------------- gọi món
+  Future<void> pickDish(RowData product) async {
+    if (product['category'] != 'dish' || toppings.isEmpty) {
+      setState(() {
+        final same = cart
+            .where((l) => l.product['id'] == product['id'] && l.toppings.isEmpty && l.note.isEmpty)
+            .firstOrNull;
+        if (same != null) {
+          same.qty++;
+        } else {
+          cart.add(CartLine(product));
+        }
+      });
+      return;
+    }
+    final line = await showModalBottomSheet<CartLine>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _DishSheet(product: product, toppings: toppings),
+    );
+    if (line != null) setState(() => cart.add(line));
+  }
+
+  Widget orderTab() {
+    final q = query.toLowerCase();
+    final shown = products
+        .where((p) => category == 'all' || p['category'] == category)
+        .where((p) => '${p['name']}'.toLowerCase().contains(q))
+        .toList();
+    final tables = [for (final f in floors) ...asList(f['tables'])];
+    return Column(
+      children: [
+        SizedBox(
+          height: 48,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            children: [
+              ChoiceChip(
+                avatar: const Icon(Icons.takeout_dining_outlined, size: 18),
+                label: const Text('Mang về'),
+                selected: tableId == null,
+                onSelected: (_) => setState(() => tableId = null),
+              ),
+              for (final t in tables)
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: ChoiceChip(
+                    avatar: const Icon(Icons.table_restaurant_outlined, size: 18),
+                    label: Text('${t['name']}'),
+                    selected: tableId == t['id'],
+                    onSelected: (_) => setState(() {
+                      tableId = t['id'];
+                      guests = 1;
+                    }),
+                  ),
+                ),
+              if (tableId != null) ...[
+                const SizedBox(width: 10),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  onPressed: guests > 1 ? () => setState(() => guests--) : null,
+                  icon: const Icon(Icons.remove_circle_outline),
+                ),
+                Center(child: Text('$guests khách')),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  onPressed: guests < 99 ? () => setState(() => guests++) : null,
+                  icon: const Icon(Icons.add_circle_outline),
+                ),
+              ],
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: TextField(
+            onChanged: (v) => setState(() => query = v),
+            decoration: const InputDecoration(
+              isDense: true,
+              prefixIcon: Icon(Icons.search),
+              hintText: 'Tìm món',
+            ),
+          ),
+        ),
+        SizedBox(
+          height: 46,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+            children: [
+              for (final e in categories.entries)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: FilterChip(
+                    label: Text(e.value),
+                    selected: category == e.key,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => setState(() => category = e.key),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: GridView.builder(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 200,
+              mainAxisExtent: 92,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+            ),
+            itemCount: shown.length,
+            itemBuilder: (_, i) {
+              final p = shown[i];
+              final inCart = cart
+                  .where((l) => l.product['id'] == p['id'])
+                  .fold<int>(0, (s, l) => s + l.qty);
+              return Material(
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(
+                    color: inCart > 0 ? odooPrimary : const Color(0xffe7e7ee),
+                    width: inCart > 0 ? 1.6 : 1,
+                  ),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => pickDish(p),
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${p['name']}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                money(p['price']),
+                                style: const TextStyle(color: odooPrimary),
+                              ),
+                            ),
+                            if (inCart > 0)
+                              CircleAvatar(
+                                radius: 12,
+                                backgroundColor: odooPrimary,
+                                child: Text(
+                                  '$inCart',
+                                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        if (cart.isNotEmpty)
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: odooPrimary,
+                  minimumSize: const Size.fromHeight(54),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: openCart,
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 14,
+                      backgroundColor: Colors.white,
+                      child: Text('$cartCount', style: const TextStyle(color: odooPrimary)),
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(child: Text('Xem đơn & thanh toán')),
+                    Text(money(cartTotal), style: const TextStyle(fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> openCart() async {
+    final paid = await Navigator.of(context).push<RowData>(
+      MaterialPageRoute(
+        builder: (_) => _CartPage(
+          api: widget.api,
+          storage: storage,
+          counter: counter!,
+          cart: cart,
+          tableId: tableId,
+          tableName: tableId == null
+              ? 'Mang về'
+              : '${[for (final f in floors) ...asList(f['tables'])].firstWhere((t) => t['id'] == tableId, orElse: () => {'name': 'Bàn'})['name']}',
+          guests: guests,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      if (paid != null) {
+        cart.clear();
+        tableId = null;
+        guests = 1;
+        receipt = paid;
+      }
+    });
+    if (paid != null) await showReceipt(paid, fresh: true);
+  }
+
+  Future<void> showReceipt(RowData r, {bool fresh = false}) => showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (c) => _Receipt(receipt: r, fresh: fresh),
+  );
+
+  // ------------------------------------------------------------- đơn hôm nay
+  Widget ordersTab() => _OrdersList(
+    key: ValueKey(counter?['id']),
+    api: widget.api,
+    sessionId: counter?['id'],
+    onOpen: showReceipt,
+  );
+
+  // ------------------------------------------------------------- ca
+  Widget shiftTab() => _ShiftPanel(
+    key: ValueKey('${counter?['id']}-${counter?['state']}'),
+    api: widget.api,
+    counter: counter!,
+    onChanged: load,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = counter;
+    Widget body;
+    if (c == null && busy) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (c == null) {
+      body = counters.isEmpty
+          ? ErrorBox(
+              error.isNotEmpty ? error : 'Chưa có ca bán hàng nào đang mở trên Odoo.',
+              onRetry: load,
+            )
+          : ListView(
+              padding: const EdgeInsets.all(12),
+              children: [
+                const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Text('Chọn quầy', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+                for (final x in counters)
+                  Panel(
+                    onTap: () => setState(() {
+                      counter = x;
+                      cart.clear();
+                      loadTables().then((_) => mounted ? setState(() {}) : null);
+                    }),
+                    child: Text('${x['name']}'),
+                  ),
+              ],
+            );
+    } else if (c['state'] != 'opened' || c['error'] != null) {
+      body = c['error'] != null
+          ? ErrorBox('${c['error']}', onRetry: load)
+          : shiftTab();
+    } else {
+      body = IndexedStack(
+        index: part,
+        children: [
+          orderTab(),
+          part == 1 ? ordersTab() : const SizedBox(),
+          part == 2 ? shiftTab() : const SizedBox(),
+        ],
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Bán hàng', style: TextStyle(fontSize: 18)),
+            if (c != null)
+              Text(
+                '${c['name']} · ${c['state'] == 'opened' ? 'đang mở ca' : 'chưa mở ca'}',
+                style: const TextStyle(fontSize: 12, color: Colors.white70),
+              ),
+          ],
+        ),
+        actions: [
+          if (counters.length > 1)
+            IconButton(
+              tooltip: 'Đổi quầy',
+              onPressed: () => setState(() => counter = null),
+              icon: const Icon(Icons.storefront_outlined),
+            ),
+          IconButton(onPressed: busy ? null : load, icon: const Icon(Icons.refresh)),
+        ],
+        bottom: c != null && c['state'] == 'opened' && c['error'] == null
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(52),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                  child: SegmentedButton<int>(
+                    showSelectedIcon: false,
+                    style: SegmentedButton.styleFrom(
+                      backgroundColor: Colors.white24,
+                      foregroundColor: Colors.white,
+                      selectedBackgroundColor: Colors.white,
+                      selectedForegroundColor: odooPrimary,
+                    ),
+                    segments: const [
+                      ButtonSegment(value: 0, label: Text('Gọi món')),
+                      ButtonSegment(value: 1, label: Text('Đơn hôm nay')),
+                      ButtonSegment(value: 2, label: Text('Ca')),
+                    ],
+                    selected: {part},
+                    onSelectionChanged: (s) => setState(() => part = s.first),
+                  ),
+                ),
+              )
+            : null,
+      ),
+      body: Column(
+        children: [
+          if (error.isNotEmpty && c != null)
+            MaterialBanner(
+              content: Text(error),
+              actions: [TextButton(onPressed: () => setState(() => error = ''), child: const Text('Đóng'))],
+            ),
+          Expanded(child: body),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================ chọn món + topping
+class _DishSheet extends StatefulWidget {
+  final RowData product;
+  final List<RowData> toppings;
+  const _DishSheet({required this.product, required this.toppings});
+  @override
+  State<_DishSheet> createState() => _DishSheetState();
+}
+
+class _DishSheetState extends State<_DishSheet> {
+  int qty = 1;
+  final picked = <int, int>{};
+  final note = TextEditingController();
+  static const quickNotes = ['Ít hành', 'Không giá', 'Không hành', 'Nhiều ớt', 'Khô', 'Nước riêng'];
+
+  @override
+  void dispose() {
+    note.dispose();
+    super.dispose();
+  }
+
+  int get unit =>
+      (widget.product['price'] as int) +
+      widget.toppings.fold<int>(0, (s, t) => s + (t['price'] as int) * (picked[t['id']] ?? 0));
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${widget.product['name']}',
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+          Text(money(widget.product['price']), style: const TextStyle(color: odooPrimary)),
+          const SizedBox(height: 12),
+          const Text('Topping', style: TextStyle(fontWeight: FontWeight.w600)),
+          for (final t in widget.toppings)
+            Row(
+              children: [
+                Expanded(child: Text('${t['name']}  ·  +${money(t['price'])}')),
+                IconButton(
+                  onPressed: (picked[t['id']] ?? 0) > 0
+                      ? () => setState(() => picked[t['id']] = picked[t['id']]! - 1)
+                      : null,
+                  icon: const Icon(Icons.remove_circle_outline),
+                ),
+                Text('${picked[t['id']] ?? 0}'),
+                IconButton(
+                  onPressed: () => setState(() => picked[t['id']] = (picked[t['id']] ?? 0) + 1),
+                  icon: const Icon(Icons.add_circle_outline, color: odooPrimary),
+                ),
+              ],
+            ),
+          const SizedBox(height: 8),
+          const Text('Ghi chú cho bếp', style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final n in quickNotes)
+                ActionChip(
+                  visualDensity: VisualDensity.compact,
+                  label: Text(n),
+                  onPressed: () => setState(() {
+                    note.text = note.text.isEmpty ? n : '${note.text}, $n';
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: note,
+            maxLength: 120,
+            decoration: const InputDecoration(isDense: true, hintText: 'Ví dụ: ít hành, không giá'),
+          ),
+          Row(
+            children: [
+              IconButton.filledTonal(
+                onPressed: qty > 1 ? () => setState(() => qty--) : null,
+                icon: const Icon(Icons.remove),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Text('$qty', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              ),
+              IconButton.filledTonal(
+                onPressed: qty < 99 ? () => setState(() => qty++) : null,
+                icon: const Icon(Icons.add),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: odooPrimary,
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                  onPressed: () => Navigator.pop(
+                    context,
+                    CartLine(
+                      widget.product,
+                      qty: qty,
+                      note: note.text.trim(),
+                      toppings: [
+                        for (final t in widget.toppings)
+                          if ((picked[t['id']] ?? 0) > 0) {...t, 'qty': picked[t['id']]},
+                      ],
+                    ),
+                  ),
+                  child: Text('Thêm · ${money(unit * qty)}'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+// ============================================================ giỏ hàng + thanh toán
+class _CartPage extends StatefulWidget {
+  final Odoo api;
+  final PendingSale storage;
+  final RowData counter;
+  final List<CartLine> cart;
+  final int? tableId;
+  final String tableName;
+  final int guests;
+  const _CartPage({
+    required this.api,
+    required this.storage,
+    required this.counter,
+    required this.cart,
+    required this.tableId,
+    required this.tableName,
+    required this.guests,
+  });
+  @override
+  State<_CartPage> createState() => _CartPageState();
+}
+
+class _CartPageState extends State<_CartPage> {
+  RowData? method;
+  final cash = TextEditingController();
+  final note = TextEditingController();
+  bool busy = false;
+  String error = '';
+
+  List<CartLine> get cart => widget.cart;
+  int get total => cart.fold(0, (s, l) => s + l.total);
+  List<RowData> get methods => asList(widget.counter['methods']);
+  int get received => method?['cash'] == true ? int.tryParse(cash.text) ?? 0 : total;
+
+  @override
+  void initState() {
+    super.initState();
+    method = methods.where((m) => m['cash'] == true).firstOrNull ?? methods.firstOrNull;
+  }
+
+  @override
+  void dispose() {
+    cash.dispose();
+    note.dispose();
+    super.dispose();
+  }
+
+  Future<void> pay() async {
+    if (cart.isEmpty || method == null) return;
+    if (received < total) {
+      setState(() => error = 'Khách đưa chưa đủ tiền.');
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = '';
+    });
+    final payload = {
+      'session_id': widget.counter['id'],
+      'token': saleId(),
+      'lines': [for (final l in cart) l.toJson()],
+      'method_id': method!['id'],
+      'received': received,
+      'table_id': widget.tableId ?? false,
+      'guests': widget.guests,
+      'note': note.text.trim(),
+    };
+    try {
+      await widget.storage.save({'kind': 'checkout', 'payload': payload});
+      final r = asMap(await widget.api.pos('checkout', payload));
+      await widget.storage.clear();
+      if (mounted) Navigator.of(context).pop(r);
+    } on SaleRejected catch (e) {
+      await widget.storage.clear();
+      if (mounted) setState(() => error = e.message);
+    } catch (e) {
+      // Mất mạng: giữ đơn đã lưu, lần mở sau app gửi lại đúng mã để đối soát.
+      if (mounted) setState(() => error = '$e\nĐơn được giữ lại, mở lại Bán hàng để đối soát.');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isCash = method?['cash'] == true;
+    final change = received - total;
+    final quick = <int>{total, ((total + 49999) ~/ 50000) * 50000, ((total + 99999) ~/ 100000) * 100000, 200000, 500000}
+        .where((v) => v >= total)
+        .toList()
+      ..sort();
+    return Scaffold(
+      appBar: AppBar(title: Text('Đơn · ${widget.tableName}${widget.tableId != null ? ' · ${widget.guests} khách' : ''}')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+        children: [
+          for (final l in List.of(cart))
+            Panel(
+              padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${l.product['name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                        for (final t in l.toppings)
+                          Text('+ ${t['qty']} ${t['name']}', style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                        if (l.note.isNotEmpty)
+                          Text('“${l.note}”', style: const TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: Colors.deepOrange)),
+                        Text(money(l.total), style: const TextStyle(color: odooPrimary)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: busy
+                        ? null
+                        : () => setState(() {
+                            if (l.qty > 1) {
+                              l.qty--;
+                            } else {
+                              cart.remove(l);
+                            }
+                          }),
+                    icon: Icon(l.qty > 1 ? Icons.remove_circle_outline : Icons.delete_outline),
+                  ),
+                  Text('${l.qty}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  IconButton(
+                    onPressed: busy || l.qty >= 99 ? null : () => setState(() => l.qty++),
+                    icon: const Icon(Icons.add_circle_outline, color: odooPrimary),
+                  ),
+                ],
+              ),
+            ),
+          if (cart.isEmpty)
+            const Padding(padding: EdgeInsets.all(24), child: Text('Đơn trống.', textAlign: TextAlign.center)),
+          const SizedBox(height: 6),
+          TextField(
+            controller: note,
+            maxLength: 200,
+            decoration: const InputDecoration(isDense: true, labelText: 'Ghi chú đơn (không bắt buộc)'),
+          ),
+          const Text('Thanh toán', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final m in methods)
+                ChoiceChip(
+                  label: Text('${m['name']}'),
+                  selected: method?['id'] == m['id'],
+                  onSelected: (_) => setState(() => method = m),
+                ),
+            ],
+          ),
+          if (isCash) ...[
+            const SizedBox(height: 10),
+            TextField(
+              controller: cash,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(labelText: 'Khách đưa', suffixText: '₫', isDense: true),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final v in quick)
+                  ActionChip(
+                    label: Text(v == total ? 'Vừa đủ' : money(v)),
+                    onPressed: () => setState(() => cash.text = '$v'),
+                  ),
+              ],
+            ),
+            if (cash.text.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  change >= 0 ? 'Tiền thối: ${money(change)}' : 'Còn thiếu: ${money(-change)}',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: change >= 0 ? successGreen : Colors.red,
+                  ),
+                ),
+              ),
+          ],
+          if (error.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(error, style: const TextStyle(color: Colors.red)),
+            ),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: successGreen,
+              minimumSize: const Size.fromHeight(56),
+            ),
+            onPressed: busy || cart.isEmpty || method == null || (isCash && received < total) ? null : pay,
+            child: Text(
+              busy ? 'Đang thanh toán…' : 'Thanh toán ${money(total)}',
+              style: const TextStyle(fontSize: 17),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================ hóa đơn
+class _Receipt extends StatelessWidget {
+  final RowData receipt;
+  final bool fresh;
+  const _Receipt({required this.receipt, this.fresh = false});
+  @override
+  Widget build(BuildContext context) {
+    final r = receipt;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (fresh)
+            const Icon(Icons.check_circle, color: successGreen, size: 48),
+          Text(
+            fresh ? 'Đã thanh toán' : 'Đơn ${r['number']}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+          Text(
+            '${r['number']} · ${r['time']} · ${r['table']}${(r['guests'] ?? 0) > 0 ? ' · ${r['guests']} khách' : ''}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.black54),
+          ),
+          Text('Thu ngân: ${r['employee']}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
+          const Divider(height: 24),
+          for (final l in asList(r['lines']))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(width: 34, child: Text('${fmtNum(l['qty'])}×')),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${l['name']}'.trim()),
+                        if ('${l['note']}'.isNotEmpty && !'${l['note']}'.startsWith('Thêm cho'))
+                          Text('“${l['note']}”', style: const TextStyle(fontSize: 12, color: Colors.deepOrange)),
+                      ],
+                    ),
+                  ),
+                  Text(money(l['total'])),
+                ],
+              ),
+            ),
+          if ('${r['note']}'.isNotEmpty) Text('Ghi chú: ${r['note']}', style: const TextStyle(fontStyle: FontStyle.italic)),
+          const Divider(height: 24),
+          _line('Tổng cộng', money(r['total']), bold: true),
+          _line('Khách trả (${r['methods']})', money(r['paid'] ?? r['total'])),
+          if ((r['change'] ?? 0) != 0) _line('Tiền thối', money((r['change'] as num).abs())),
+          const SizedBox(height: 16),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: odooPrimary, minimumSize: const Size.fromHeight(50)),
+            onPressed: () => Navigator.pop(context),
+            child: Text(fresh ? 'Đơn mới' : 'Đóng'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _line(String a, String b, {bool bold = false}) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Row(
+      children: [
+        Expanded(child: Text(a, style: TextStyle(fontWeight: bold ? FontWeight.bold : null))),
+        Text(b, style: TextStyle(fontWeight: bold ? FontWeight.bold : null, fontSize: bold ? 18 : 14)),
+      ],
+    ),
+  );
+}
+
+// ============================================================ đơn hôm nay
+class _OrdersList extends StatefulWidget {
+  final Odoo api;
+  final int? sessionId;
+  final Future<void> Function(RowData) onOpen;
+  const _OrdersList({super.key, required this.api, required this.sessionId, required this.onOpen});
+  @override
+  State<_OrdersList> createState() => _OrdersListState();
+}
+
+class _OrdersListState extends State<_OrdersList> {
+  late Future<RowData> future = load();
+  bool mine = true;
+
+  Future<RowData> load() async =>
+      asMap(await widget.api.pos('orders', {'session_id': mine ? widget.sessionId ?? false : false}));
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<RowData>(
+    future: future,
+    builder: (context, s) {
+      if (s.hasError) return ErrorBox('${s.error}', onRetry: () => setState(() => future = load()));
+      if (!s.hasData) return const Center(child: CircularProgressIndicator());
+      final d = s.requireData;
+      final orders = asList(d['orders']);
+      return RefreshIndicator(
+        onRefresh: () async {
+          setState(() => future = load());
+          await future;
+        },
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${d['count']} đơn · ${money(d['total'] ?? 0)}',
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                FilterChip(
+                  label: const Text('Chỉ ca này'),
+                  selected: mine,
+                  onSelected: (v) => setState(() {
+                    mine = v;
+                    future = load();
+                  }),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            for (final o in orders)
+              Panel(
+                onTap: () => widget.onOpen(o),
+                child: Row(
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${o['time']}'.split(' ').first, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        Text('${o['table']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                      ],
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        asList(o['lines']).where((l) => !'${l['name']}'.startsWith('  +')).map((l) => '${fmtNum(l['qty'])} ${l['name']}').join(', '),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(money(o['total']), style: const TextStyle(color: odooPrimary, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              ),
+            if (orders.isEmpty)
+              const Padding(padding: EdgeInsets.all(24), child: Text('Chưa có đơn hôm nay.', textAlign: TextAlign.center)),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+// ============================================================ mở / đóng ca
+class _ShiftPanel extends StatefulWidget {
+  final Odoo api;
+  final RowData counter;
+  final Future<void> Function() onChanged;
+  const _ShiftPanel({super.key, required this.api, required this.counter, required this.onChanged});
+  @override
+  State<_ShiftPanel> createState() => _ShiftPanelState();
+}
+
+class _ShiftPanelState extends State<_ShiftPanel> {
+  final cash = TextEditingController();
+  final note = TextEditingController();
+  RowData? summary;
+  String error = '';
+  bool busy = false;
+
+  bool get opened => widget.counter['state'] == 'opened';
+
+  @override
+  void initState() {
+    super.initState();
+    if (opened) loadSummary();
+  }
+
+  @override
+  void dispose() {
+    cash.dispose();
+    note.dispose();
+    super.dispose();
+  }
+
+  Future<void> loadSummary() async {
+    try {
+      final s = asMap(await widget.api.pos('closing', {'session_id': widget.counter['id']}));
+      if (mounted) setState(() => summary = s);
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    }
+  }
+
+  Future<void> act() async {
+    final amount = int.tryParse(cash.text);
+    if (amount == null) {
+      setState(() => error = 'Nhập số tiền mặt.');
+      return;
+    }
+    final ok = await confirmBox(
+      context,
+      opened ? 'Đóng ca?' : 'Mở ca?',
+      '${widget.counter['name']}\n${opened ? 'Tiền mặt đếm được' : 'Tiền đầu ca'}: ${money(amount)}',
+      opened ? 'Đóng ca' : 'Mở ca',
+    );
+    if (!ok || !mounted) return;
+    setState(() {
+      busy = true;
+      error = '';
+    });
+    try {
+      if (opened) {
+        await widget.api.pos('close', {'session_id': widget.counter['id'], 'counted_cash': amount, 'note': note.text.trim()});
+      } else {
+        await widget.api.pos('open', {'session_id': widget.counter['id'], 'cash': amount});
+      }
+      if (mounted) toast(context, opened ? 'Đã đóng ca.' : 'Đã mở ca.');
+      await widget.onChanged();
+    } catch (e) {
+      if (mounted) setState(() => error = '$e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = summary;
+    final diff = s == null || cash.text.isEmpty ? null : (int.tryParse(cash.text) ?? 0) - (s['cash_expected'] as int);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+      children: [
+        if (opened && s != null)
+          Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Tổng kết ca', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                const SizedBox(height: 6),
+                _row('Số đơn', '${s['orders']}'),
+                _row('Doanh thu', money(s['amount'])),
+                _row('Tiền đầu ca', money(s['cash_opening'])),
+                _row('Thu tiền mặt', money(s['cash_sales'])),
+                for (final o in asList(s['others']))
+                  if ((o['count'] ?? 0) > 0) _row('${o['name']} (${o['count']})', money(o['amount'])),
+                const Divider(),
+                _row('Tiền mặt phải có', money(s['cash_expected']), bold: true),
+              ],
+            ),
+          ),
+        if (!opened)
+          const Padding(
+            padding: EdgeInsets.all(8),
+            child: Text('Quầy chưa mở ca. Đếm tiền trong két rồi mở ca để bắt đầu bán.'),
+          ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: cash,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            labelText: opened ? 'Tiền mặt đếm được trong két' : 'Tiền đầu ca',
+            suffixText: '₫',
+          ),
+        ),
+        if (diff != null && diff != 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              diff > 0 ? 'Dư ${money(diff)}' : 'Thiếu ${money(-diff)}',
+              style: TextStyle(color: diff > 0 ? successGreen : Colors.red, fontWeight: FontWeight.bold),
+            ),
+          ),
+        if (opened) ...[
+          const SizedBox(height: 8),
+          TextField(
+            controller: note,
+            maxLength: 300,
+            decoration: const InputDecoration(labelText: 'Ghi chú đóng ca (không bắt buộc)', isDense: true),
+          ),
+        ],
+        if (error.isNotEmpty) Text(error, style: const TextStyle(color: Colors.red)),
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: opened ? Colors.deepOrange : odooPrimary,
+            minimumSize: const Size.fromHeight(54),
+          ),
+          onPressed: busy || (widget.counter['can_open'] != true && !opened) ? null : act,
+          icon: Icon(opened ? Icons.lock_outline : Icons.lock_open),
+          label: Text(busy ? 'Đang xử lý…' : opened ? 'Đóng ca' : 'Mở ca'),
+        ),
+      ],
+    );
+  }
+
+  Widget _row(String a, String b, {bool bold = false}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Row(
+      children: [
+        Expanded(child: Text(a)),
+        Text(b, style: TextStyle(fontWeight: bold ? FontWeight.bold : null)),
+      ],
+    ),
+  );
+}

@@ -163,7 +163,7 @@ class _PosPageState extends State<PosPage> with LivePage<PosPage> {
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: FilledButton(
       style: FilledButton.styleFrom(
-        backgroundColor: green,
+        backgroundColor: odooPrimary,
         minimumSize: const Size.fromHeight(54),
       ),
       onPressed: onTap,
@@ -204,7 +204,7 @@ class _PosPageState extends State<PosPage> with LivePage<PosPage> {
                   ),
                   Text(
                     money(product['price'] * (checkout ? qty : 1)),
-                    style: const TextStyle(color: green),
+                    style: const TextStyle(color: odooPrimary),
                   ),
                 ],
               ),
@@ -331,7 +331,7 @@ class _PosPageState extends State<PosPage> with LivePage<PosPage> {
             style: const TextStyle(
               fontSize: 23,
               fontWeight: FontWeight.bold,
-              color: green,
+              color: odooPrimary,
             ),
           ),
         ),
@@ -375,7 +375,7 @@ class _PosPageState extends State<PosPage> with LivePage<PosPage> {
                 : 'Trả khách ${money(change)}',
             style: TextStyle(
               fontSize: 18,
-              color: change < 0 ? Colors.red : green,
+              color: change < 0 ? Colors.red : successGreen,
             ),
           ),
         ] else
@@ -403,7 +403,7 @@ class _PosPageState extends State<PosPage> with LivePage<PosPage> {
       return ListView(
         children: [
           const SizedBox(height: 32),
-          const Icon(Icons.check_circle, size: 70, color: green),
+          const Icon(Icons.check_circle, size: 70, color: successGreen),
           Text(
             'Đã thanh toán\n${r["number"]}',
             textAlign: TextAlign.center,
@@ -518,7 +518,7 @@ class _PosPageState extends State<PosPage> with LivePage<PosPage> {
                     counter!['name'],
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: green,
+                      color: odooPrimary,
                     ),
                   ),
                 ),

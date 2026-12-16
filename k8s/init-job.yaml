@@ -45,7 +45,7 @@ spec:
               fi
               odoo $DB -d hutieu -i base --load-language=vi_VN --stop-after-init
               odoo shell $DB -d hutieu --no-http < /scripts/setup_company.py
-              odoo $DB -d hutieu -i l10n_vn,hutieu_shop,hutieu_operations,hutieu_accounting_vn,hutieu_payroll_vn,hutieu_shift_payroll,hutieu_workspace --stop-after-init
+              odoo $DB -d hutieu -i l10n_vn,hutieu_shop,hutieu_operations,hutieu_accounting_vn,hutieu_payroll_vn,hutieu_shift_payroll,hutieu_workspace,hutieu_mobile --stop-after-init
               odoo shell $DB -d hutieu --no-http < /scripts/setup_pos.py
               odoo shell $DB -d hutieu --no-http < /scripts/setup_staff.py
               odoo shell $DB -d hutieu --no-http < /scripts/setup_payroll.py

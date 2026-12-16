@@ -9,6 +9,8 @@ class Odoo {
   final _client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
   Cookie? cookie;
   String user = '', accountKey = '';
+  /// Ngữ cảnh người dùng (ngôn ngữ, múi giờ) Odoo trả về khi đăng nhập.
+  Map<String, dynamic> userContext = {};
   Odoo(this.server) {
     if (server.host.isEmpty ||
         server.userInfo.isNotEmpty ||
@@ -51,6 +53,14 @@ class Odoo {
       );
       if (data['error'] != null) {
         final name = data['error']['data']?['name'];
+        // API giao diện native: báo đúng thông báo Odoo (thiếu quyền, dữ liệu sai…).
+        final message = data['error']['data']?['message'];
+        if (params['model'] == 'hutieu.mobile.ui' &&
+            data['error']['code'] != 100 &&
+            message is String &&
+            message.isNotEmpty) {
+          throw message;
+        }
         if (params['model']?.toString().startsWith('hutieu.') == true &&
             [
               'odoo.exceptions.UserError',
@@ -99,6 +109,9 @@ class Odoo {
       utf8.encode(jsonEncode([server.origin, db, info['uid']])),
     );
     user = info['name'] ?? login;
+    if (info['user_context'] is Map) {
+      userContext = Map<String, dynamic>.from(info['user_context']);
+    }
   }
 
   Future<List<RowData>> read(int tab, String date) async {

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hutieu_shop.AttendanceKioskTitle">
+        <div class="ht_kiosk_identity d-flex align-items-center gap-2">
+            <img src="/hutieu_shop/static/img/logo.png" alt="" width="36" height="36"/>
+            <h1 class="h4 mb-0">Chấm công</h1>
+        </div>
+    </t>
+    <t t-name="hutieu_shop.AttendanceKioskLayout"
+       t-inherit="hr_attendance.CardLayout" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o_attendance_background')]/t[@t-if='env.isSmall']" position="before">
+            <header t-if="props.activeDisplay !== 'manual'" class="ht_kiosk_toolbar d-flex align-items-center p-2 flex-shrink-0">
+                <t t-call="hutieu_shop.AttendanceKioskTitle"/>
+            </header>
+        </xpath>
+    </t>
+    <t t-name="hutieu_shop.AttendanceManualSelection"
+       t-inherit="hr_attendance.public_kiosk_manual_selection" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('position-absolute')]" position="attributes">
+            <attribute name="class" add="ht_kiosk_manual d-flex flex-column" separator=" "/>
+        </xpath>
+        <xpath expr="//div[hasclass('o_control_panel_main')]/parent::div" position="attributes">
+            <attribute name="class" add="ht_kiosk_toolbar flex-wrap align-items-center" remove="bg-white" separator=" "/>
+        </xpath>
+        <xpath expr="//div[hasclass('o_control_panel_main')]" position="before">
+            <t t-call="hutieu_shop.AttendanceKioskTitle"/>
+        </xpath>
+        <xpath expr="//div[hasclass('o_cp_searchview')]" position="attributes">
+            <attribute name="class" add="ht_kiosk_search" separator=" "/>
+        </xpath>
+        <xpath expr="//input[@t-on-input='onSearchInput']" position="attributes">
+            <attribute name="type">search</attribute>
+            <attribute name="placeholder">Tìm nhân viên…</attribute>
+            <attribute name="aria-label">Tìm nhân viên</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('o_hr_kiosk_manual_selection')]/parent::div" position="attributes">
+            <attribute name="class" add="ht_kiosk_content flex-grow-1" remove="h-100 bg-300" separator=" "/>
+        </xpath>
+        <xpath expr="//div[hasclass('o_hr_kiosk_manual_selection')]" position="attributes">
+            <attribute name="class" remove="bg-300" separator=" "/>
+        </xpath>
+        <xpath expr="//div[hasclass('o_hr_kiosk_manual_selection')]/div[hasclass('row')]" position="before">
+            <p t-if="!state.employeesData.records.length" class="text-muted text-center py-4 mb-0" role="status">
+                Không tìm thấy nhân viên.
+            </p>
+        </xpath>
+        <xpath expr="//div[hasclass('col')][@t-on-click]" position="attributes">
+            <attribute name="t-on-click"/>
+        </xpath>
+        <xpath expr="//div[hasclass('card')]" position="replace">
+            <button type="button" class="ht_kiosk_employee card w-100 h-100 text-start p-3"
+                    t-on-click="() => this.props.onSelectEmployee(employee.id)">
+                <span t-if="employee.status === 'checked_in'" class="ht_kiosk_status badge text-bg-success">
+                    <t t-if="employee.mode === 'kiosk'">Tại quán</t>
+                    <t t-else="">Đang trong ca</t>
+                </span>
+                <span t-else="" class="ht_kiosk_status badge bg-light text-body">Ngoài ca</span>
+                <span class="d-flex align-items-center gap-2 w-100">
+                    <img class="rounded-circle flex-shrink-0" alt="" loading="lazy" t-att-src="employee.avatar"/>
+                    <span class="d-flex flex-column ht_kiosk_employee_name">
+                        <strong t-esc="employee.display_name"/>
+                        <small class="text-muted" t-if="employee.job_id" t-esc="employee.job_id"/>
+                    </span>
+                </span>
+            </button>
+        </xpath>
+    </t>
+</templates>

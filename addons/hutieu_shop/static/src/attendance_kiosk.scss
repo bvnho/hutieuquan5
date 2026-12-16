@@ -1,0 +1,88 @@
+.o_hr_attendance_kiosk_body {
+    .o_attendance_background,
+    .ht_kiosk_manual {
+        background: $o-view-background-color;
+    }
+
+    .ht_kiosk_toolbar {
+        min-height: 64px;
+        background-color: $o-brand-odoo;
+        color: white;
+
+        .o_control_panel_main {
+            min-width: 0;
+        }
+    }
+
+    .ht_kiosk_search {
+        color: $body-color;
+        background: white;
+        border-radius: $border-radius-sm;
+
+        > div {
+            border-radius: inherit !important;
+        }
+
+        input {
+            min-height: 44px;
+        }
+    }
+
+    .ht_kiosk_content {
+        min-height: 0;
+        font-size: 1rem;
+
+        .o_hr_kiosk_sidebar {
+            min-width: 0;
+            width: clamp(11rem, 20vw, 17rem);
+            flex-shrink: 0;
+            height: auto;
+        }
+
+        .o_hr_kiosk_manual_selection {
+            height: auto;
+            min-width: 0;
+            min-height: 0;
+        }
+
+        .list-group-item {
+            cursor: pointer;
+        }
+    }
+
+    .ht_kiosk_employee {
+        min-height: 104px;
+        gap: 8px;
+        border-radius: $border-radius-sm;
+
+        &:hover {
+            border-color: $o-brand-odoo;
+        }
+
+        &:focus-visible {
+            outline: 2px solid $o-brand-odoo;
+            outline-offset: -2px;
+        }
+
+        img {
+            width: 44px;
+            height: 44px;
+            object-fit: cover;
+        }
+    }
+
+    .ht_kiosk_employee_name {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .ht_kiosk_status {
+        align-self: flex-end;
+    }
+
+    @include media-breakpoint-down(md) {
+        .ht_kiosk_toolbar .o_control_panel_main {
+            flex-basis: 100%;
+        }
+    }
+}

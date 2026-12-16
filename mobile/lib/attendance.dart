@@ -45,7 +45,7 @@ class _AttendanceState extends State<AttendancePage>
             child: const Text('Hủy'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: green),
+            style: FilledButton.styleFrom(backgroundColor: odooPrimary),
             onPressed: () => Navigator.pop(c, true),
             child: const Text('Xác nhận'),
           ),
@@ -97,7 +97,7 @@ class _AttendanceState extends State<AttendancePage>
           children: [
             Container(
               decoration: BoxDecoration(
-                color: green,
+                color: odooPrimary,
                 borderRadius: BorderRadius.circular(22),
               ),
               padding: const EdgeInsets.all(22),
@@ -148,7 +148,7 @@ class _AttendanceState extends State<AttendancePage>
               onPressed: busy || s == null || noEmployee ? null : check,
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(56),
-                backgroundColor: inShift ? Colors.deepOrange : green,
+                backgroundColor: inShift ? Colors.deepOrange : odooPrimary,
               ),
               icon: Icon(inShift ? Icons.logout : Icons.login),
               label: Text(
@@ -165,7 +165,7 @@ class _AttendanceState extends State<AttendancePage>
               const Text(
                 'Kế hoạch hôm nay',
                 style: TextStyle(
-                  color: green,
+                  color: odooPrimary,
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
@@ -176,7 +176,7 @@ class _AttendanceState extends State<AttendancePage>
                   color: Colors.white,
                   elevation: 0,
                   child: ListTile(
-                    leading: const Icon(Icons.schedule, color: green),
+                    leading: const Icon(Icons.schedule, color: odooPrimary),
                     title: Text(line),
                   ),
                 ),

@@ -24,6 +24,8 @@ class Operation(models.AbstractModel):
     def write(self, vals):
         if "revision" in vals:
             self.check_access("write")
+            self.lock_for_update(allow_referencing=True)
+            self.invalidate_recordset(["revision"])
             if any(record.revision != vals["revision"] for record in self):
                 raise ValidationError("Dữ liệu đã thay đổi trên thiết bị khác. Hãy tải lại trước khi sửa.")
         return super().write(dict(vals, revision=str(uuid4())))

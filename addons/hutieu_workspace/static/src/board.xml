@@ -1,21 +1,29 @@
 <templates xml:space="preserve">
     <t t-name="hutieu_workspace.Board">
-        <div class="o_action ht_work ht_workspace">
-            <main class="ht_body">
-                <h2 class="mb-3">Không gian nội bộ</h2>
-                <div class="ht_workspace_tabs" aria-label="Chọn chức năng">
+        <div class="o_action ht_workspace d-flex flex-column">
+            <header class="o_control_panel px-3 py-2 border-bottom">
+                <h2 class="h4 mb-2">Không gian nội bộ</h2>
+                <div class="nav nav-pills gap-1 flex-wrap d-none d-lg-flex" aria-label="Chọn chức năng">
                     <button t-foreach="state.tabs" t-as="tab" t-key="tab.key" type="button"
-                        t-att-class="tab.key === state.key ? 'selected' : ''"
+                        class="nav-link px-2" t-att-class="tab.key === state.key ? 'active' : ''"
+                        t-att-aria-current="tab.key === state.key ? 'page' : undefined"
                         t-att-disabled="state.busy" t-on-click="() => this.change(tab.key)" t-esc="tab.title"/>
                 </div>
+                <select t-if="state.tabs.length" class="form-select d-lg-none" aria-label="Chọn chức năng"
+                        t-att-disabled="state.busy" t-on-change="(ev) => this.change(ev.target.value)">
+                    <option t-foreach="state.tabs" t-as="tab" t-key="tab.key" t-att-value="tab.key"
+                            t-att-selected="tab.key === state.key" t-esc="tab.title"/>
+                </select>
+            </header>
+            <main class="flex-grow-1 overflow-auto px-3 pb-3">
                 <div class="alert alert-danger mt-3" role="alert" t-if="state.error" t-esc="state.error"/>
                 <p class="mt-2" role="status" t-if="state.busy">Đang tải…</p>
                 <t t-if="state.editor">
-                    <form class="ht_card mt-3" t-on-submit="save">
+                    <form class="card p-3 mt-3" t-on-submit="save">
                         <div class="d-flex align-items-center gap-3 mb-3">
-                            <button type="button" class="btn" t-att-disabled="state.busy" t-on-click="() => { state.editor = null; state.error = ''; }">Quay lại</button>
+                            <button type="button" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="() => { state.editor = null; state.error = ''; }">Quay lại</button>
                             <strong t-esc="state.editor.title"/>
-                            <span t-if="state.editor.state" class="selected ms-auto" t-esc="state.editor.state"/>
+                            <span t-if="state.editor.state" class="badge rounded-pill text-bg-secondary ms-auto" t-esc="state.editor.state"/>
                         </div>
                         <fieldset t-att-disabled="state.busy">
                             <label t-foreach="state.editor.fields" t-as="field" t-key="field.key" class="ht_workspace_field">
@@ -24,7 +32,7 @@
                                     <input t-if="field.edit" type="file" class="form-control" t-on-change="attach"
                                         accept=".pdf,.txt,.png,.jpg,.jpeg,.docx,.xlsx,.pptx"/>
                                     <small t-if="state.changes.filename" t-esc="state.changes.filename"/>
-                                    <button t-elif="state.editor.values[field.key]" type="button" class="btn" t-on-click="download">
+                                    <button t-elif="state.editor.values[field.key]" type="button" class="btn btn-secondary" t-on-click="download">
                                         Tải tệp · <t t-esc="state.editor.values[field.key]"/>
                                     </button>
                                 </t>
@@ -42,7 +50,7 @@
                                 <div t-else="" class="ht_workspace_value" t-esc="state.editor.values[field.key] || '—'"/>
                             </label>
                             <div class="d-flex flex-wrap gap-2">
-                                <button t-if="state.editor.edit" type="submit" class="ht_add">Lưu</button>
+                                <button t-if="state.editor.edit" type="submit" class="btn btn-primary">Lưu</button>
                                 <a t-foreach="state.editor.links || []" t-as="link" t-key="link.url"
                                    class="btn btn-outline-secondary" t-att-href="link.url" target="_blank"
                                    rel="noopener noreferrer" t-esc="link.label"/>
@@ -54,23 +62,23 @@
                     </form>
                 </t>
                 <t t-elif="state.key">
-                    <form class="d-flex align-items-center gap-2 mt-3" t-on-submit="search">
-                        <input class="form-control" type="search" placeholder="Tìm theo tên" aria-label="Tìm theo tên" t-model="state.query"/>
-                        <button class="btn" type="submit" t-att-disabled="state.busy">Tìm</button>
-                        <button class="btn text-nowrap" type="button" t-att-disabled="state.busy" t-on-click="() => this.run(() => this.load())">Tải lại</button>
-                        <button t-if="state.create" class="ht_add" type="button" t-att-disabled="state.busy" t-on-click="() => this.open(false)">Mới</button>
+                    <form class="d-flex flex-wrap align-items-center gap-2 mt-3" t-on-submit="search">
+                        <input class="form-control flex-grow-1 ht_workspace_search" type="search" placeholder="Tìm theo tên" aria-label="Tìm theo tên" t-model="state.query"/>
+                        <button class="btn btn-secondary" type="submit" t-att-disabled="state.busy">Tìm</button>
+                        <button class="btn btn-secondary text-nowrap" type="button" t-att-disabled="state.busy" t-on-click="() => this.run(() => this.load())">Tải lại</button>
+                        <button t-if="state.create" class="btn btn-primary" type="button" t-att-disabled="state.busy" t-on-click="() => this.open(false)">Mới</button>
                     </form>
                     <p class="py-4 text-center" t-if="!state.busy &amp;&amp; !state.rows.length">Chưa có mục nào.</p>
-                    <div class="ht_cards mt-3">
+                    <div class="ht_workspace_cards mt-3">
                         <button t-foreach="state.rows" t-as="row" t-key="row.id" type="button"
-                            t-att-disabled="state.busy" class="ht_card ht_workspace_row" t-on-click="() => this.open(row.id)">
+                            t-att-disabled="state.busy" class="btn btn-outline-secondary ht_workspace_row bg-white text-start" t-on-click="() => this.open(row.id)">
                             <strong t-esc="row.name"/>
-                            <span class="selected" t-esc="row.state"/>
+                            <span class="badge rounded-pill text-bg-secondary" t-esc="row.state"/>
                         </button>
                     </div>
                     <div class="d-flex gap-2 mt-3">
-                        <button t-if="state.offset" class="btn" t-att-disabled="state.busy" t-on-click="() => this.move(-1)">Trang trước</button>
-                        <button t-if="state.more" class="btn" t-att-disabled="state.busy" t-on-click="() => this.move(1)">Trang sau</button>
+                        <button t-if="state.offset" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="() => this.move(-1)">Trang trước</button>
+                        <button t-if="state.more" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="() => this.move(1)">Trang sau</button>
                     </div>
                 </t>
             </main>

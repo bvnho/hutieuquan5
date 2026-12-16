@@ -25,3 +25,4 @@ mobile/ios/Flutter/Generated.xcconfig
 mobile/ios/Flutter/flutter_export_environment.sh
 # Bản sao lưu database
 /backups/
+mobile/android/build/

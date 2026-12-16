@@ -28,6 +28,12 @@ Quản lý quán hủ tiếu trên Odoo Community
         "views/staff_views.xml",
         "views/menus.xml",
     ],
+    "assets": {
+        "hr_attendance.assets_public_attendance": [
+            "hutieu_shop/static/src/attendance_kiosk.xml",
+            "hutieu_shop/static/src/attendance_kiosk.scss",
+        ],
+    },
     "application": True,
     "installable": True,
     "author": "Hủ tiếu Quận 5",
