@@ -1,0 +1,89 @@
+// Match native Odoo actions on login, portal and Website.
+#wrapwrap .btn-primary {
+    --btn-color: var(--ht-on-primary);
+    --btn-bg: var(--ht-primary);
+    --btn-border-color: var(--ht-primary);
+    --btn-hover-color: var(--ht-on-primary);
+    --btn-hover-bg: var(--ht-primary-hover);
+    --btn-hover-border-color: var(--ht-primary-hover);
+    --btn-active-color: var(--ht-on-primary);
+    --btn-active-bg: var(--ht-primary-active);
+    --btn-active-border-color: var(--ht-primary-active);
+    --btn-disabled-color: var(--ht-on-primary);
+    --btn-disabled-bg: var(--ht-primary);
+    --btn-disabled-border-color: var(--ht-primary);
+}
+
+#wrapwrap .btn-outline-primary {
+    --btn-color: var(--ht-blue);
+    --btn-border-color: var(--ht-blue);
+    --btn-hover-color: var(--ht-on-primary);
+    --btn-hover-bg: var(--ht-primary-hover);
+    --btn-hover-border-color: var(--ht-primary-hover);
+    --btn-active-color: var(--ht-on-primary);
+    --btn-active-bg: var(--ht-primary-active);
+    --btn-active-border-color: var(--ht-primary-active);
+    --btn-disabled-color: var(--ht-muted);
+    --btn-disabled-border-color: var(--ht-control-border);
+}
+
+#wrapwrap {
+    :is(.oe_login_form, .oe_signup_form, .oe_reset_password_form) {
+        color: var(--ht-text);
+
+        :is(a:not(.btn):not(.passkey_login_link), .btn-link) {
+            color: var(--ht-blue);
+
+            &:hover {
+                text-decoration: underline;
+                text-underline-offset: 3px;
+            }
+        }
+
+        .form-control {
+            color: var(--ht-text);
+            background-color: var(--ht-header);
+
+            &::placeholder {
+                color: var(--ht-muted);
+            }
+        }
+
+        &:not(.was-validated) .form-control:not(.is-invalid):not(.is-valid) {
+            border-color: var(--ht-control-border);
+
+            &:focus {
+                border-color: var(--ht-blue);
+                box-shadow: 0 0 0 .18rem var(--ht-focus-halo);
+            }
+        }
+
+        .o_show_password {
+            --border-color: var(--ht-control-border);
+            color: var(--ht-text);
+
+            &:hover {
+                background: var(--ht-hover);
+            }
+        }
+    }
+
+    a.passkey_login_link {
+        color: var(--ht-text);
+        border-color: var(--ht-control-border);
+        background: var(--ht-header);
+
+        &:hover {
+            color: var(--ht-blue);
+            background: var(--ht-hover);
+        }
+    }
+
+    :is(.btn-primary, .btn-outline-primary, .passkey_login_link,
+        .oe_login_form a, .oe_signup_form a, .oe_reset_password_form a,
+        .o_show_password, .oe_login_form .form-control, .oe_signup_form .form-control,
+        .oe_reset_password_form .form-control):focus-visible {
+        outline: 2px solid var(--ht-blue);
+        outline-offset: 2px;
+    }
+}

@@ -1,0 +1,39 @@
+$ht-primary: #1253cc;
+$ht-primary-hover: #0d43aa;
+$ht-primary-active: #0b3c9c;
+$ht-navy: #0b2345;
+$ht-action-tint: #eaf2ff;
+
+:root {
+    --ht-primary: #{$ht-primary};
+    --ht-primary-hover: #{$ht-primary-hover};
+    --ht-primary-active: #{$ht-primary-active};
+    --ht-navy: #{$ht-navy};
+    --ht-tint: #{$ht-action-tint};
+    --ht-on-primary: #fff;
+    --ht-on-navy: #e0e9f7;
+    --ht-navy-hover: #1a3960;
+    --ht-focus-on-navy: #9cc8ff;
+    --ht-hero-start: #0b2149;
+    --ht-hero-mid: #0b3275;
+    --ht-hero-end: #134596;
+    --ht-focus-halo: rgba(18, 83, 204, .19);
+    --ht-blue: #{$ht-primary};
+    --ht-header: #fff;
+    --ht-text: #122746;
+    --ht-muted: #506480;
+    --ht-border: #dfe6ef;
+    --ht-control-border: #7285a1;
+    --ht-hover: #{$ht-action-tint};
+    --ht-canvas: #f4f7fb;
+    @supports (color: light-dark(white, black)) {
+        --ht-blue: light-dark(#{$ht-primary}, #9bbdff);
+        --ht-header: light-dark(#fff, #202b3c);
+        --ht-text: light-dark(#122746, #edf3ff);
+        --ht-muted: light-dark(#506480, #b0c7e5);
+        --ht-border: light-dark(#dfe6ef, #36465d);
+        --ht-control-border: light-dark(#7285a1, #8096b5);
+        --ht-hover: light-dark(#{$ht-action-tint}, #293f62);
+        --ht-canvas: light-dark(#f4f7fb, #192130);
+    }
+}

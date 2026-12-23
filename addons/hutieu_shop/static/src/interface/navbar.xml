@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="hutieu_shop.Navbar" t-inherit="web.NavBar" t-inherit-mode="extension">
+        <xpath expr="//nav[hasclass('o_main_navbar')]" position="attributes">
+            <attribute name="class" add="ht_ui_navbar" separator=" "/>
+            <attribute name="t-att-class">{ 'ht_ui_branch_nav': hutieuIsBranch }</attribute>
+        </xpath>
+        <xpath expr="//t[@t-call='web.NavBar.AppsMenu']" position="before">
+            <div t-if="hutieuShowRail" class="ht_ui_brand">
+                <button type="button" class="ht_ui_fold" aria-controls="ht_ui_rail"
+                    t-att-aria-expanded="hutieuNav.compact ? 'false' : 'true'"
+                    t-att-aria-label="hutieuFoldLabel" t-att-title="hutieuFoldLabel" t-on-click="hutieuFoldRail">
+                    <span class="ht_ui_fold_icon" t-att-class="{ 'ht_ui_fold_compact': hutieuNav.compact }" aria-hidden="true"/>
+                </button>
+                <a href="/" class="ht_ui_logo" title="Trang chủ">
+                    <img src="/hutieu_shop/static/img/mikademy.png" alt="Mikademy" width="256" height="80"/>
+                </a>
+            </div>
+        </xpath>
+        <xpath expr="//t[@t-call='web.NavBar.SectionsMenu']" position="attributes">
+            <attribute name="t-if" add="!(hutieuIsBranch and hutieuShowRail)" separator=" and "/>
+        </xpath>
+        <xpath expr="//header" position="inside">
+            <aside t-if="hutieuShowRail" id="ht_ui_rail" class="ht_ui_rail d-print-none"
+                t-att-class="{ 'ht_ui_rail_compact': hutieuNav.compact }">
+                <nav t-if="hutieuIsBranch" t-att-aria-label="currentApp.name">
+                    <div class="ht_ui_rail_title">
+                        <img t-if="currentApp.webIconData" t-att-src="currentApp.webIconData" alt=""/>
+                        <span t-esc="currentApp.name" class="ht_ui_label"/>
+                    </div>
+                    <t t-foreach="currentAppSections" t-as="section" t-key="section.id">
+                        <t t-call="hutieu_shop.RailSection"/>
+                    </t>
+                </nav>
+                <nav t-else="" aria-label="Ứng dụng">
+                    <div class="ht_ui_rail_caption ht_ui_label">Ứng dụng</div>
+                    <t t-foreach="menuService.getApps()" t-as="app" t-key="app.id">
+                        <DropdownItem
+                            class="{ 'ht_ui_rail_item': true, 'ht_ui_active': currentApp?.id === app.id }"
+                            onSelected="() => this.onNavBarDropdownItemSelection(app)"
+                            attrs="{ href: getMenuItemHref(app), title: app.name, 'aria-label': app.name, 'aria-current': currentApp?.id === app.id ? 'page' : undefined }">
+                            <img t-if="app.webIconData" t-att-src="app.webIconData" alt=""/>
+                            <i t-else="" class="fa fa-th-large" aria-hidden="true"/>
+                            <span class="ht_ui_label" t-esc="app.name"/>
+                        </DropdownItem>
+                    </t>
+                </nav>
+            </aside>
+        </xpath>
+    </t>
+
+    <t t-name="hutieu_shop.AppLauncher" t-inherit="web.NavBar.AppsMenu" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o_navbar_apps_menu')]/Dropdown" position="attributes">
+            <attribute name="menuClass">'ht_ui_app_grid'</attribute>
+        </xpath>
+        <xpath expr="//button[@data-hotkey='h']" position="attributes">
+            <attribute name="class" add="ht_ui_launcher" separator=" "/>
+            <attribute name="title">Chuyển ứng dụng</attribute>
+        </xpath>
+        <xpath expr="//button[@data-hotkey='h']/i" position="after">
+            <span>Ứng dụng</span>
+            <i class="fa fa-angle-down" aria-hidden="true"/>
+        </xpath>
+        <xpath expr="//div[hasclass('o_navbar_apps_menu')]//DropdownItem[@t-as='app']" position="attributes">
+            <attribute name="t-esc"/>
+        </xpath>
+        <xpath expr="//div[hasclass('o_navbar_apps_menu')]//DropdownItem[@t-as='app']" position="inside">
+            <span class="ht_ui_app_glyph">
+                <img t-if="app.webIconData" t-att-src="app.webIconData" alt=""/>
+                <i t-else="" class="fa fa-th-large" aria-hidden="true"/>
+            </span>
+            <span t-esc="app.name"/>
+        </xpath>
+    </t>
+
+    <t t-name="hutieu_shop.MobileBrand" t-inherit="web.NavBar" t-inherit-mode="extension">
+        <xpath expr="//t[@t-call='web.NavBar.AppsMenu']" position="after">
+            <div class="ht_ui_mobile_brand" t-if="this.ui.isSmall and !isScopedApp and !shouldDisplayWebsiteSystray">
+                <a href="/" title="Trang chủ" class="ht_ui_mobile_logo">
+                    <img src="/hutieu_shop/static/img/mikademy.png" alt="Mikademy" width="256" height="80"/>
+                </a>
+                <button type="button" class="ht_ui_launcher" aria-label="Chuyển ứng dụng"
+                    t-att-aria-expanded="state.isAppMenuSidebarOpened and state.isAllAppsMenuOpened ? 'true' : 'false'"
+                    t-on-click="hutieuOpenMobileApps">
+                    <i class="oi oi-apps" aria-hidden="true"/>
+                    <span>Ứng dụng</span>
+                </button>
+            </div>
+        </xpath>
+    </t>
+
+    <t t-name="hutieu_shop.RailSection">
+        <t t-set="hasChildren" t-value="section.childrenTree.length"/>
+        <t t-set="open" t-value="hutieuNav.openSection === section.id"/>
+        <t t-set="childId" t-value="'ht_ui_menu_' + section.id"/>
+        <t t-set="hotkey" t-value="section_index lt 10 ? ((section_index + 1) % 10).toString() : undefined"/>
+        <DropdownItem t-if="!hasChildren"
+            class="{ 'ht_ui_rail_item': true, 'ht_ui_active': hutieuIsActive(section) }"
+            onSelected="() => this.onNavBarDropdownItemSelection(section)"
+            attrs="{ href: getMenuItemHref(section), 'data-hotkey': hotkey, 'data-menu-xmlid': section.xmlid, title: section.name, 'aria-label': section.name, 'aria-current': hutieuIsActive(section) ? 'page' : undefined }">
+            <t t-call="hutieu_shop.RailSectionLabel"/>
+        </DropdownItem>
+        <Dropdown t-elif="hutieuNav.compact" position="'right-start'" menuClass="'ht_ui_flyout'">
+            <button type="button" class="ht_ui_rail_item ht_ui_section"
+                t-att-class="{ 'ht_ui_active': hutieuIsActive(section) }"
+                t-att-title="section.name" t-att-aria-label="section.name" t-att-data-hotkey="hotkey">
+                <t t-call="hutieu_shop.RailSectionLabel"/>
+                <i class="fa fa-angle-right ht_ui_indicator" aria-hidden="true"/>
+            </button>
+            <t t-set-slot="content">
+                <div class="dropdown-header" t-esc="section.name"/>
+                <t t-call="web.NavBar.SectionsMenu.Dropdown.MenuSlot">
+                    <t t-set="items" t-value="section.childrenTree"/>
+                    <t t-set="decalage" t-value="16"/>
+                </t>
+            </t>
+        </Dropdown>
+        <t t-else="">
+            <button type="button" class="ht_ui_rail_item ht_ui_section"
+                t-att-class="{ 'ht_ui_active': hutieuIsActive(section) }"
+                t-att-data-hotkey="hotkey" t-att-aria-controls="childId"
+                t-att-aria-expanded="open ? 'true' : 'false'" t-on-click="() => this.hutieuToggleSection(section)">
+                <t t-call="hutieu_shop.RailSectionLabel"/>
+                <i class="fa fa-angle-down ht_ui_indicator" aria-hidden="true"/>
+            </button>
+            <div class="ht_ui_children" t-att-id="childId" t-att-hidden="!open">
+                <t t-call="hutieu_shop.RailEntries">
+                    <t t-set="entries" t-value="section.childrenTree"/>
+                </t>
+            </div>
+        </t>
+    </t>
+
+    <t t-name="hutieu_shop.RailSectionLabel">
+        <i class="fa ht_ui_section_icon" t-att-class="hutieuSectionIcon(section)" aria-hidden="true"/>
+        <span class="ht_ui_label" t-esc="section.name"/>
+    </t>
+
+    <t t-name="hutieu_shop.RailEntries">
+        <t t-foreach="entries" t-as="item" t-key="item.id">
+            <DropdownItem t-if="!item.childrenTree.length"
+                class="{ 'ht_ui_child': true, 'ht_ui_current': hutieuIsActive(item) }"
+                onSelected="() => this.onNavBarDropdownItemSelection(item)"
+                attrs="{ href: getMenuItemHref(item), 'data-menu-xmlid': item.xmlid, 'aria-current': hutieuIsActive(item) ? 'page' : undefined }">
+                <span t-esc="item.name"/>
+            </DropdownItem>
+            <t t-else="">
+                <div class="ht_ui_child_heading" t-esc="item.name"/>
+                <div class="ht_ui_children">
+                    <t t-call="hutieu_shop.RailEntries">
+                        <t t-set="entries" t-value="item.childrenTree"/>
+                    </t>
+                </div>
+            </t>
+        </t>
+    </t>
+</templates>
