@@ -14,7 +14,7 @@ Quản lý quán hủ tiếu trên Odoo Community
 * Nhân viên: vai trò Thu ngân / Bếp / Quản lý, đăng nhập POS bằng mã PIN, chấm công theo ca bằng máy chấm công (PIN).
 """,
     "depends": ["point_of_sale", "pos_restaurant", "pos_mrp", "pos_hr", "mrp", "mrp_account", "purchase", "stock",
-                "hr", "hr_attendance"],
+                "hr", "hr_attendance", "mail_bot"],
     "data": [
         "security/hutieu_security.xml",
         "security/ir.model.access.csv",

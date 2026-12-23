@@ -8,6 +8,8 @@ import '../odoo.dart';
 import 'sell.dart';
 import '../style.dart';
 import '../work.dart' show shopNow, shopTime;
+import 'discuss_call_dialog.dart';
+import 'discuss_calls.dart';
 
 /// Khung app sau đăng nhập: 4 tab, tab thứ 2 đổi theo vai trò.
 class HomeShell extends StatefulWidget {
@@ -23,11 +25,59 @@ class _HomeShellState extends State<HomeShell> {
   String error = '';
   int tab = 0;
   final built = <int>{0};
+  late final DiscussCalls calls;
+  DialogRoute<void>? callRoute;
 
   @override
   void initState() {
     super.initState();
+    calls = DiscussCalls.of(widget.api)..addListener(_showCall);
+    if (widget.api.cookie != null) calls.start();
     load();
+  }
+
+  void _showCall() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final current = calls.call;
+      if (current == null) {
+        _closeCallRoute();
+      } else if (callRoute == null) {
+        final route = DialogRoute<void>(
+          context: context,
+          barrierDismissible: false,
+          useSafeArea: false,
+          builder: (_) => DiscussCallDialog(calls: calls, call: current),
+        );
+        callRoute = route;
+        Navigator.of(context, rootNavigator: true).push(route).whenComplete(() {
+          if (!mounted || !identical(callRoute, route)) return;
+          callRoute = null;
+          calls.dismiss(current);
+        });
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _closeCallRoute() {
+    final route = callRoute;
+    callRoute = null;
+    if (route != null && route.isActive) route.navigator?.removeRoute(route);
+  }
+
+  @override
+  void dispose() {
+    final route = callRoute;
+    callRoute = null;
+    if (route != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (route.isActive) route.navigator?.removeRoute(route);
+      });
+    }
+    calls.removeListener(_showCall);
+    calls.dispose();
+    super.dispose();
   }
 
   Future<void> load() async {
@@ -354,46 +404,50 @@ class _TodayPageState extends State<TodayPage> with LivePage<TodayPage> {
     final now = shopNow();
     const weekdays = ['Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy', 'Chủ nhật'];
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              user.isEmpty ? 'Hôm nay' : 'Chào ${user['name']}',
-              style: const TextStyle(fontSize: 18),
-            ),
-            Text(
-              '${weekdays[now.weekday - 1]}, ${now.day}/${now.month}/${now.year}',
-              style: const TextStyle(fontSize: 12, color: Colors.white70),
-            ),
-          ],
-        ),
+      appBar: MainTabAppBar(
+        user.isEmpty ? 'Hôm nay' : 'Chào ${user['name']}',
         actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))],
       ),
-      body: today == null && error.isEmpty
-          ? const Center(child: CircularProgressIndicator())
-          : today == null
-          ? ErrorBox(error, onRetry: load)
-          : RefreshIndicator(
-              onRefresh: load,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-                children: [
-                  shiftCard(),
-                  const SizedBox(height: 8),
-                  for (final c in asList(today!['cards'])) card(c),
-                  if (asList(today!['cards']).isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text(
-                        'Hôm nay chưa có việc nào cần chú ý.',
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                ],
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                '${weekdays[now.weekday - 1]}, ${now.day}/${now.month}/${now.year}',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
+          ),
+          Expanded(
+            child: today == null && error.isEmpty
+                ? const Center(child: CircularProgressIndicator())
+                : today == null
+                ? ErrorBox(error, onRetry: load)
+                : RefreshIndicator(
+                    onRefresh: load,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+                      children: [
+                        shiftCard(),
+                        const SizedBox(height: 8),
+                        for (final c in asList(today!['cards'])) card(c),
+                        if (asList(today!['cards']).isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Text(
+                              'Hôm nay chưa có việc nào cần chú ý.',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -418,7 +472,7 @@ class _KitchenPageState extends State<KitchenPage> {
       ('Định lượng', actions['bom']),
     ].where((p) => p.$2 is int).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Bếp')),
+      appBar: MainTabAppBar('Bếp'),
       body: Column(
         children: [
           if (parts.length > 1)
@@ -479,53 +533,14 @@ class _MePageState extends State<MePage> {
   }
 
   Future<void> changePassword() async {
-    final old = TextEditingController(), fresh = TextEditingController(), again = TextEditingController();
-    final ok = await showDialog<bool>(
+    final changed = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Đổi mật khẩu'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (ctl, label) in [
-              (old, 'Mật khẩu hiện tại'),
-              (fresh, 'Mật khẩu mới'),
-              (again, 'Nhập lại mật khẩu mới'),
-            ])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: TextField(
-                  controller: ctl,
-                  obscureText: true,
-                  decoration: InputDecoration(labelText: label, isDense: true),
-                ),
-              ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Hủy')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Đổi')),
-        ],
-      ),
+      barrierDismissible: false,
+      builder: (_) => _ChangePasswordDialog(api: widget.api),
     );
-    final values = (old.text, fresh.text, again.text);
-    old.dispose();
-    fresh.dispose();
-    again.dispose();
-    if (ok != true || !mounted) return;
-    if (values.$2.length < 6 || values.$2 != values.$3) {
-      toast(context, 'Mật khẩu mới phải từ 6 ký tự và nhập lại giống nhau.');
-      return;
-    }
-    try {
-      await widget.api.ui('change_password', {
-        'old_password': values.$1,
-        'new_password': values.$2,
-      });
-      if (mounted) toast(context, 'Đã đổi mật khẩu.');
-    } catch (e) {
-      if (mounted) toast(context, '$e');
-    }
+    if (!mounted || changed != true) return;
+    toast(context, 'Đã đổi mật khẩu. Hãy đăng nhập lại bằng mật khẩu mới.');
+    widget.onLogout();
   }
 
   @override
@@ -541,7 +556,7 @@ class _MePageState extends State<MePage> {
     ];
     final name = '${user['name'] ?? ''}';
     return Scaffold(
-      appBar: AppBar(title: const Text('Tôi')),
+      appBar: MainTabAppBar('Tôi'),
       body: RefreshIndicator(
         onRefresh: refresh,
         child: ListView(
@@ -630,7 +645,9 @@ class _MePageState extends State<MePage> {
                   ListTile(
                     leading: const Icon(Icons.dns_outlined),
                     title: const Text('Máy chủ'),
-                    subtitle: Text('${widget.api.server.host} · ${user['login'] ?? ''}'),
+                    subtitle: Text(
+                      '${widget.api.server.replace(userInfo: '').authority} · ${user['login'] ?? ''}',
+                    ),
                   ),
                   ListTile(
                     leading: const Icon(Icons.logout, color: Colors.redAccent),
@@ -649,4 +666,118 @@ class _MePageState extends State<MePage> {
       ),
     );
   }
+}
+
+// Keep the controllers alive until Flutter removes the dialog and its fields.
+class _ChangePasswordDialog extends StatefulWidget {
+  const _ChangePasswordDialog({required this.api});
+
+  final Odoo api;
+
+  @override
+  State<_ChangePasswordDialog> createState() => _ChangePasswordDialogState();
+}
+
+class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
+  final current = TextEditingController();
+  final fresh = TextEditingController();
+  final repeated = TextEditingController();
+  bool submitting = false;
+  String error = '';
+
+  @override
+  void dispose() {
+    current.dispose();
+    fresh.dispose();
+    repeated.dispose();
+    super.dispose();
+  }
+
+  Future<void> submit() async {
+    if (submitting) return;
+    final newPassword = fresh.text.trim();
+    if (current.text.isEmpty) {
+      setState(() => error = 'Hãy nhập mật khẩu hiện tại.');
+      return;
+    }
+    if (newPassword.length < 6 || newPassword != repeated.text.trim()) {
+      setState(() {
+        error = 'Mật khẩu mới phải từ 6 ký tự và nhập lại giống nhau.';
+      });
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    setState(() {
+      submitting = true;
+      error = '';
+    });
+    try {
+      final changed = await widget.api.ui('change_password', {
+        'old_password': current.text,
+        'new_password': newPassword,
+      });
+      if (changed != true) throw 'Odoo chưa xác nhận đổi mật khẩu.';
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          error = '$e';
+          submitting = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !submitting,
+    child: AlertDialog(
+      title: const Text('Đổi mật khẩu'),
+      scrollable: true,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (controller, label) in [
+            (current, 'Mật khẩu hiện tại'),
+            (fresh, 'Mật khẩu mới'),
+            (repeated, 'Nhập lại mật khẩu mới'),
+          ])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: TextField(
+                controller: controller,
+                enabled: !submitting,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                textInputAction: controller == repeated
+                    ? TextInputAction.done
+                    : TextInputAction.next,
+                onSubmitted: controller == repeated ? (_) => submit() : null,
+                decoration: InputDecoration(labelText: label, isDense: true),
+              ),
+            ),
+          if (error.isNotEmpty)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                error,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: submitting ? null : () => Navigator.of(context).pop(),
+          child: const Text('Hủy'),
+        ),
+        FilledButton(
+          onPressed: submitting ? null : submit,
+          child: Text(submitting ? 'Đang đổi…' : 'Đổi'),
+        ),
+      ],
+    ),
+  );
 }

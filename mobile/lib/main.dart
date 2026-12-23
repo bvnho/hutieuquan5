@@ -43,11 +43,13 @@ class Shop extends StatefulWidget {
 class _ShopState extends State<Shop> {
   final inputs = [
     for (final s in [
+      // Bản phát hành (TestFlight/APK): điền sẵn link HTTPS truyền lúc build
+      // bằng --dart-define=ODOO_URL=https://... (link không ghi cứng trong code công khai).
       kDebugMode
           ? (Platform.isAndroid
                 ? 'http://10.0.2.2:8069'
                 : 'http://localhost:8069')
-          : '',
+          : const String.fromEnvironment('ODOO_URL'),
       'hutieu',
       '',
       '',

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hutieu_mobile/app/sell.dart';
+import 'package:hutieu_mobile/app/shell.dart';
 import 'package:hutieu_mobile/generic/module.dart';
 import 'package:hutieu_mobile/generic/ui_api.dart';
 import 'package:hutieu_mobile/odoo.dart';
@@ -9,6 +12,7 @@ import 'package:hutieu_mobile/odoo.dart';
 class FakeUi extends Odoo {
   final calls = <String>[];
   RowData? saved;
+  final passwordChange = Completer<bool>();
   FakeUi() : super(Uri.parse('http://localhost:8069'));
 
   @override
@@ -17,6 +21,8 @@ class FakeUi extends Odoo {
     final kw = Map<String, dynamic>.from(params['kwargs'] as Map);
     calls.add(method);
     switch (method) {
+      case 'change_password':
+        return passwordChange.future;
       case 'action':
         return {
           'type': 'window',
@@ -45,7 +51,9 @@ class FakeUi extends Odoo {
           'can_create': true,
         };
       case 'list':
-        expect(kw['filter_domains'], ["[('date','=',today)]"]);
+        expect(kw['filter_groups'], [
+          ["[('date','=',today)]"],
+        ]);
         return {
           'rows': [
             {
@@ -103,6 +111,38 @@ class FakeUi extends Odoo {
 }
 
 void main() {
+  testWidgets('Đổi mật khẩu chờ Odoo xác nhận rồi mới đóng hộp thoại', (
+    tester,
+  ) async {
+    final api = FakeUi();
+    var signedOut = false;
+    await tester.pumpWidget(MaterialApp(
+      home: MePage(api: api, me: const {}, onLogout: () => signedOut = true),
+    ));
+    await tester.tap(find.text('Đổi mật khẩu'));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'test-current');
+    await tester.enterText(fields.at(1), 'test-replacement');
+    await tester.enterText(fields.at(2), 'test-mismatch');
+    await tester.tap(find.text('Đổi'));
+    await tester.pump();
+    expect(api.calls, isNot(contains('change_password')));
+
+    await tester.enterText(fields.at(2), 'test-replacement');
+    await tester.tap(find.text('Đổi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đang đổi…'), findsOneWidget);
+    expect(signedOut, isFalse);
+
+    api.passwordChange.complete(true);
+    await tester.pumpAndSettle();
+    expect(api.calls.where((call) => call == 'change_password'), hasLength(1));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+    expect(signedOut, isTrue);
+  });
+
   test('Định dạng số và giá trị', () {
     expect(fmtNum(1384000), '1.384.000');
     expect(fmtNum(2.45), '2,45');

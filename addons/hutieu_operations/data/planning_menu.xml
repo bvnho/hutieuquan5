@@ -1,0 +1,3 @@
+<odoo>
+    <function model="hutieu.shift" name="_hide_empty_alternative_planning"/>
+</odoo>

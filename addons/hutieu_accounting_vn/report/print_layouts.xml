@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="paperformat_accounting_landscape" model="report.paperformat">
+        <field name="name">Hủ tiếu — Báo cáo kế toán A4 ngang</field>
+        <field name="format">A4</field>
+        <field name="orientation">Landscape</field>
+        <field name="margin_top">12</field>
+        <field name="margin_bottom">14</field>
+        <field name="margin_left">11</field>
+        <field name="margin_right">11</field>
+        <field name="header_spacing">0</field>
+        <field name="dpi">90</field>
+    </record>
+
+    <record id="paperformat_accounting_document" model="report.paperformat">
+        <field name="name">Hủ tiếu — Hóa đơn và chứng từ A4</field>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">13</field>
+        <field name="margin_bottom">20</field>
+        <field name="margin_left">11</field>
+        <field name="margin_right">11</field>
+        <field name="header_spacing">0</field>
+        <field name="dpi">90</field>
+    </record>
+
+    <record id="om_report_engine.action_report_dynamic" model="ir.actions.report">
+        <field name="paperformat_id" ref="paperformat_accounting_landscape"/>
+    </record>
+    <record id="account.account_invoices" model="ir.actions.report">
+        <field name="paperformat_id" ref="paperformat_accounting_document"/>
+    </record>
+    <record id="account.account_invoices_without_payment" model="ir.actions.report">
+        <field name="paperformat_id" ref="paperformat_accounting_document"/>
+    </record>
+    <record id="account.action_report_payment_receipt" model="ir.actions.report">
+        <field name="paperformat_id" ref="paperformat_accounting_document"/>
+    </record>
+    <record id="om_print_journal_entry.action_report_journal_entries" model="ir.actions.report">
+        <field name="paperformat_id" ref="paperformat_accounting_document"/>
+    </record>
+
+    <template id="print_company_brand">
+        <table class="o_hutieu_report_brand" role="presentation">
+            <tbody>
+                <tr>
+                    <td t-if="company.logo" class="o_hutieu_brand_logo">
+                        <img t-att-src="image_data_uri(company.logo)" alt="Logo"/>
+                    </td>
+                    <td>
+                        <t t-if="company.is_company_details_empty">
+                            <strong t-field="company.name"/>
+                            <div t-field="company.partner_id"
+                                 t-options="{'widget': 'contact', 'fields': ['address'], 'no_marker': True}"/>
+                        </t>
+                        <div t-else="" t-field="company.company_details"/>
+                        <div t-if="forced_vat or company.vat">
+                            <span t-out="company.country_id.vat_label or 'Mã số thuế'"/>:
+                            <span t-out="forced_vat or company.vat"/>
+                        </div>
+                    </td>
+                    <td t-if="company.report_header" class="o_hutieu_brand_tagline">
+                        <div t-field="company.report_header"/>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </template>
+
+    <template id="accounting_print_layout">
+        <div class="article o_hutieu_accounting_print">
+            <t t-call="hutieu_accounting_vn.print_company_brand"/>
+            <t t-out="0"/>
+        </div>
+        <div t-if="report_type == 'pdf'" class="footer o_hutieu_accounting_print o_hutieu_report_footer">
+            <span class="o_hutieu_footer_meta">In ngày <t t-out="printed_on"/></span>
+            Trang <span class="page"/> / <span class="topage"/>
+        </div>
+    </template>
+
+    <template id="accounting_document_layout">
+        <t t-set="company" t-value="company or o.company_id.sudo()"/>
+        <div class="article o_hutieu_accounting_print o_hutieu_document_print"
+             t-att-data-oe-model="o._name" t-att-data-oe-id="o.id" t-att-data-oe-lang="o.env.context.get('lang')">
+            <t t-call="hutieu_accounting_vn.print_company_brand"/>
+            <t t-call="web.address_layout"/>
+            <div class="o_om_report">
+                <t t-call="accounting_pdf_reports.report_style"/>
+                <h2 t-if="layout_document_title" t-out="layout_document_title"/>
+                <t t-out="0"/>
+            </div>
+        </div>
+        <div t-if="report_type == 'pdf'" class="footer o_hutieu_accounting_print o_hutieu_report_footer">
+            <div t-if="company.report_footer" class="o_hutieu_footer_meta" t-field="company.report_footer"/>
+            Trang <span class="page"/> / <span class="topage"/>
+        </div>
+    </template>
+
+    <template id="report_dynamic_print" inherit_id="om_report_engine.report_dynamic">
+        <xpath expr="//t[@t-call='web.external_layout']" position="attributes">
+            <attribute name="t-call">hutieu_accounting_vn.accounting_print_layout</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('o_omr_pdf')]" position="attributes">
+            <attribute name="class" add="o_om_report" separator=" "/>
+        </xpath>
+        <xpath expr="//div[hasclass('o_omr_pdf')]/style" position="replace">
+            <t t-call="accounting_pdf_reports.report_style"/>
+        </xpath>
+        <xpath expr="//div[hasclass('o_omr_filter')]" position="replace">
+            <div t-if="export['filters']" class="o_om_info o_hutieu_report_filters">
+                <div t-foreach="export['filters']" t-as="item" class="o_hutieu_report_filter">
+                    <strong t-out="item[0]"/>
+                    <div t-out="item[1]"/>
+                </div>
+            </div>
+        </xpath>
+        <xpath expr="//tr[hasclass('o_omr_total')]" position="attributes">
+            <attribute name="class" add="o_om_total" separator=" "/>
+        </xpath>
+        <xpath expr="//th[@t-out=&quot;export['name_label']&quot;]" position="replace">
+            <th>
+                <t t-if="export['name_label']" t-out="export['name_label']"/>
+                <t t-else="">Chỉ tiêu</t>
+            </th>
+        </xpath>
+        <xpath expr="//p[t[@t-out='printed_on']]" position="replace"/>
+    </template>
+
+    <template id="invoice_print" inherit_id="account.report_invoice_document">
+        <!-- Keep the call name for the separate UBL preview that inherits this invoice. -->
+        <xpath expr="//t[@t-call='web.external_layout']" position="inside">
+            <t t-set="hutieu_invoice_layout" t-value="True"/>
+        </xpath>
+    </template>
+
+    <template id="external_invoice_layout" inherit_id="web.external_layout">
+        <xpath expr="//t[@t-if='company.external_report_layout_id']" position="before">
+            <t t-if="hutieu_invoice_layout" t-call="hutieu_accounting_vn.accounting_document_layout">
+                <t t-out="0"/>
+            </t>
+        </xpath>
+        <xpath expr="//t[@t-if='company.external_report_layout_id']" position="attributes">
+            <attribute name="t-if"/>
+            <attribute name="t-elif">company.external_report_layout_id</attribute>
+        </xpath>
+    </template>
+
+    <template id="payment_receipt_print" inherit_id="account.report_payment_receipt_document">
+        <xpath expr="//t[@t-call='web.external_layout']" position="attributes">
+            <attribute name="t-call">hutieu_accounting_vn.accounting_document_layout</attribute>
+        </xpath>
+    </template>
+
+    <template id="journal_entry_print" inherit_id="om_print_journal_entry.report_journal_entries">
+        <xpath expr="//t[@t-call='web.external_layout']" position="attributes">
+            <attribute name="t-call">hutieu_accounting_vn.accounting_document_layout</attribute>
+        </xpath>
+    </template>
+</odoo>

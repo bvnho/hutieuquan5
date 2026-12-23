@@ -61,6 +61,7 @@ class WorkBoard extends Component {
         }
         if (r.start_at) parts.push(time(r.start_at) + " – " + time(r.end_at));
         if (r.employee_id) parts.push(text(r.employee_id));
+        if (r.company_id) parts.push(text(r.company_id));
         if (r.priority) parts.push(this.state.options.priority[r.priority]);
         if (r.deadline) parts.push("Hạn " + luxon.DateTime.fromISO(r.deadline).toFormat("dd/MM/yyyy"));
         if (r.table_id) parts.push(text(r.table_id));
@@ -82,7 +83,7 @@ class WorkBoard extends Component {
             const options = await this.orm.call("hutieu.ticket", "mobile_options", []);
             if (v !== this.version) return;
             const tab = options.tabs[s.tab] ? s.tab : "ticket";
-            const domain = [["company_id","=",options.company]];
+            const domain = tab === "shift" ? [] : [["company_id","=",options.company]];
             if (tab !== "ticket") {
                 const start = s.weekly ? this.day.startOf("week") : this.day;
                 domain.push(["start_at","<",sql(start.plus({days:s.weekly ? 7 : 1}))],

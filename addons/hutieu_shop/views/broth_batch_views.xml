@@ -47,7 +47,7 @@
                             <field name="warehouse_id" readonly="state != 'draft'"/>
                             <field name="user_id"/>
                             <field name="product_id" readonly="state != 'draft'"/>
-                            <field name="product_tmpl_id" invisible="1"/>
+                            <field name="allowed_bom_ids" invisible="1"/>
                             <field name="bom_id" readonly="state != 'draft'"/>
                             <field name="company_id" invisible="1"/>
                         </group>

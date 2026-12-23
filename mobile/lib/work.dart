@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'generic/form.dart';
 import 'live.dart';
 import 'odoo.dart';
 import 'style.dart';
@@ -25,11 +26,14 @@ String _text(dynamic v) => v is String
 class WorkPage extends StatefulWidget {
   final Odoo api;
   final bool active;
+
   /// Mở thẳng 1 mục ('ticket' | 'shift' | 'appointment') và ẩn nút chuyển mục
   /// (dùng khi mở từ menu module trên app); null = như cũ.
   final String? only;
   final Widget? leading;
   final String? title;
+  final bool showWeek;
+  final bool embedded;
   const WorkPage({
     super.key,
     required this.api,
@@ -37,6 +41,8 @@ class WorkPage extends StatefulWidget {
     this.only,
     this.leading,
     this.title,
+    this.showWeek = false,
+    this.embedded = false,
   });
   @override
   State<WorkPage> createState() => _WorkState();
@@ -58,7 +64,17 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
   Map<String, String> get priority =>
       Map<String, String>.from(options!['priority']);
   int request = 0;
-  bool loading = true, weekly = false;
+  bool loading = true;
+  late bool weekly = widget.showWeek;
+  int branch = 0;
+  List<RowData> branches(RowData settings) =>
+      (settings['planning_companies'] as List? ?? []).cast<RowData>();
+  RowData planningContext(RowData settings) => {
+    if (branches(settings).isNotEmpty)
+      'allowed_company_ids': [
+        for (final item in branches(settings)) item['id'],
+      ],
+  };
   DateTime get midnight => DateTime.utc(
     day.year,
     day.month,
@@ -69,6 +85,12 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
       : _day(day);
   bool get scheduled => model != 'ticket';
   bool get editable => model != 'shift' || options?['plan'] == true;
+
+  void toggleWeek() {
+    weekly = !weekly;
+    load();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -115,7 +137,8 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
         'search_read',
         [
           [
-            ['company_id', '=', settings['company']],
+            if (model != 'shift') ['company_id', '=', settings['company']],
+            if (model == 'shift' && branch != 0) ['company_id', '=', branch],
             if (scheduled) ...[
               [
                 'start_at',
@@ -127,7 +150,10 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
             ],
           ],
         ],
-        {'fields': settings['tabs'][model]['fields']},
+        {
+          'fields': settings['tabs'][model]['fields'],
+          if (model == 'shift') 'context': planningContext(settings),
+        },
       );
       if (!mounted || request != id) return;
       setState(() {
@@ -151,16 +177,35 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
     request++;
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => _Editor(
-          api: widget.api,
-          model: model,
-          options: options!,
-          row: row,
-          states: states,
-          priority: priority,
-          day: day,
-          editable: editable,
-        ),
+        builder: (_) => model == 'shift'
+            ? RecordForm(
+                api: widget.api,
+                model: 'hutieu.shift',
+                title: row == null ? 'Ca mới' : _text(row['name']),
+                resId: row?['id'] as int?,
+                context: {
+                  ...planningContext(options!),
+                  if (row == null) ...{
+                    if (branch != 0) 'default_company_id': branch,
+                    'default_start_at': serverTime(
+                      DateTime.utc(day.year, day.month, day.day, 9),
+                    ),
+                    'default_end_at': serverTime(
+                      DateTime.utc(day.year, day.month, day.day, 17),
+                    ),
+                  },
+                },
+              )
+            : _Editor(
+                api: widget.api,
+                model: model,
+                options: options!,
+                row: row,
+                states: states,
+                priority: priority,
+                day: day,
+                editable: editable,
+              ),
       ),
     );
     if (mounted) await load(quiet: true);
@@ -187,8 +232,10 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
     previewing = true;
     try {
       final ids = [row['id']];
+      final callOptions = {'context': planningContext(options!)};
       final data =
-          await widget.api.work('shift', 'payroll_preview', [ids]) as RowData;
+          await widget.api.work('shift', 'payroll_preview', [ids], callOptions)
+              as RowData;
       if (!mounted) return;
       final ok = await showDialog<bool>(
         context: context,
@@ -231,7 +278,7 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
       final slip = await widget.api.work('shift', 'prepare_shift_slip', [
         ids,
         data['revision'],
-      ]);
+      ], callOptions);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Phiếu ${slip["number"]} đang chờ duyệt.')),
@@ -264,6 +311,7 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
       if (r['deadline'] is String) 'Hạn ${_day(DateTime.parse(r["deadline"]))}',
       if (r['table_id'] is List) _text(r['table_id']),
       if (r['guests'] is int) '${r["guests"]} khách',
+      if (model == 'shift' && r['company_id'] is List) _text(r['company_id']),
     ];
     return Card(
       color: Colors.white,
@@ -342,34 +390,36 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
         )
         .toList();
     return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        leading: widget.leading,
-        title: Text(widget.title ?? 'Công việc'),
-        actions: [
-          IconButton(
-            tooltip: 'Không gian nội bộ',
-            icon: const Icon(Icons.folder_shared_outlined),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => WorkspacePage(api: widget.api)),
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              automaticallyImplyLeading: false,
+              leading: widget.leading,
+              title: Text(widget.title ?? 'Công việc'),
+              actions: [
+                if (widget.only != 'shift')
+                  IconButton(
+                    tooltip: 'Không gian nội bộ',
+                    icon: const Icon(Icons.folder_shared_outlined),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => WorkspacePage(api: widget.api),
+                      ),
+                    ),
+                  ),
+                if (scheduled)
+                  TextButton(
+                    style: appBarTextButtonStyle,
+                    onPressed: toggleWeek,
+                    child: Text(weekly ? 'Lịch ngày' : 'Lịch tuần'),
+                  ),
+                IconButton(
+                  onPressed: load,
+                  icon: const Icon(Icons.refresh),
+                  tooltip: 'Tải lại',
+                ),
+              ],
             ),
-          ),
-          if (scheduled)
-            TextButton(
-              style: appBarTextButtonStyle,
-              onPressed: () {
-                weekly = !weekly;
-                load();
-              },
-              child: Text(weekly ? 'Lịch ngày' : 'Lịch tuần'),
-            ),
-          IconButton(
-            onPressed: load,
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Tải lại',
-          ),
-        ],
-      ),
       floatingActionButton: editable && !loading && error.isEmpty
           ? FloatingActionButton.extended(
               backgroundColor: odooPrimary,
@@ -433,17 +483,57 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
                     ),
                   ],
                 ),
+              if (model == 'shift' &&
+                  options != null &&
+                  branches(options!).length > 1)
+                DropdownButton<int>(
+                  isExpanded: true,
+                  value: branch,
+                  items: [
+                    const DropdownMenuItem(
+                      value: 0,
+                      child: Text('Tất cả chi nhánh'),
+                    ),
+                    for (final item in branches(options!))
+                      DropdownMenuItem(
+                        value: item['id'] as int,
+                        child: Text(_text(item['name'])),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    setState(() => branch = value ?? 0);
+                    load();
+                  },
+                ),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: TextField(
-                  controller: search,
-                  onChanged: (v) =>
-                      setState(() => query = v.trim().toLowerCase()),
-                  decoration: InputDecoration(
-                    hintText: 'Tìm trong ${titles[model] ?? "Công việc"}',
-                    prefixIcon: const Icon(Icons.search),
-                    isDense: true,
-                  ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: search,
+                        onChanged: (v) =>
+                            setState(() => query = v.trim().toLowerCase()),
+                        decoration: InputDecoration(
+                          hintText: 'Tìm trong ${titles[model] ?? "Công việc"}',
+                          prefixIcon: const Icon(Icons.search),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    if (widget.embedded) ...[
+                      IconButton(
+                        onPressed: toggleWeek,
+                        icon: Icon(weekly ? Icons.today : Icons.view_week),
+                        tooltip: weekly ? 'Lịch ngày' : 'Lịch tuần',
+                      ),
+                      IconButton(
+                        onPressed: load,
+                        icon: const Icon(Icons.refresh),
+                        tooltip: 'Tải lại',
+                      ),
+                    ],
+                  ],
                 ),
               ),
               Expanded(
@@ -505,8 +595,6 @@ class _EditorState extends State<_Editor> {
   DateTime? deadline;
   bool saving = false;
   String error = '';
-  bool get pay =>
-      widget.model == 'shift' && widget.options['pay_modes'] != null;
   bool get ticket => widget.model == 'ticket';
   bool get booking => widget.model == 'appointment';
   @override
@@ -522,10 +610,6 @@ class _EditorState extends State<_Editor> {
         'priority': r?['priority'] ?? '0',
         'resolution': _text(r?['resolution']),
       },
-      if (pay) ...{
-        'pay_mode': r?['pay_mode'] ?? 'monthly',
-        'pay_rate': r?['pay_rate'] ?? 0,
-      },
       if (booking) ...{
         'phone': _text(r?['phone']),
         'guests': r?['guests'] ?? 1,
@@ -539,7 +623,7 @@ class _EditorState extends State<_Editor> {
         : DateTime.utc(d.year, d.month, d.day, 9);
     end = r?['end_at'] is String
         ? shopTime(r!['end_at'])
-        : start.add(Duration(hours: booking ? 1 : 8));
+        : start.add(const Duration(hours: 1));
     if (r?['deadline'] is String) deadline = DateTime.parse(r!['deadline']);
   }
 
@@ -594,23 +678,11 @@ class _EditorState extends State<_Editor> {
             deadline?.toIso8601String().substring(0, 10) ?? false;
       } else {
         if (!end.isAfter(start)) throw 'Giờ kết thúc phải sau giờ bắt đầu.';
-        if (!booking && values['employee_id'] == false) {
-          throw 'Chọn nhân viên phụ trách.';
-        }
-        if (booking &&
-            values['table_id'] == false &&
-            values['employee_id'] == false) {
+        if (values['table_id'] == false && values['employee_id'] == false) {
           throw 'Chọn bàn hoặc nhân viên tiếp khách.';
         }
         values['start_at'] = serverTime(start);
         values['end_at'] = serverTime(end);
-      }
-      if (pay) {
-        if (values['pay_mode'] == 'monthly') {
-          values['pay_rate'] = 0;
-        } else if (values['pay_rate'] <= 0) {
-          throw 'Hãy nhập đơn giá lớn hơn 0.';
-        }
       }
       final id = widget.row?['id'];
       await widget.api.work(widget.model, id == null ? 'create' : 'write', [
@@ -628,7 +700,7 @@ class _EditorState extends State<_Editor> {
     }
   }
 
-  bool numeric(String key) => key == 'guests' || key == 'pay_rate';
+  bool numeric(String key) => key == 'guests';
   Widget field(String key, String label, {int lines = 1}) => TextFormField(
     key: ValueKey(key),
     initialValue: values[key].toString(),
@@ -727,17 +799,6 @@ class _EditorState extends State<_Editor> {
                   ] else ...[
                     dateField('start', 'Bắt đầu', start),
                     dateField('end', 'Kết thúc', end),
-                  ],
-                  if (pay) ...[
-                    select(
-                      'pay_mode',
-                      'Cách tính lương',
-                      Map<String, String>.from(widget.options['pay_modes']),
-                    ),
-                    if (values['pay_mode'] != 'monthly')
-                      field('pay_rate', 'Đơn giá (₫)'),
-                    if (widget.row != null)
-                      Text(_text(widget.row!['attendance_summary'])),
                   ],
                   if (booking) ...[
                     field('phone', 'Điện thoại'),

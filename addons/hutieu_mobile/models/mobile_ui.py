@@ -10,6 +10,7 @@ import pytz
 from lxml import etree
 
 from odoo import api, fields, models
+from odoo.fields import Domain
 from odoo.exceptions import UserError
 from odoo.tools import html2plaintext
 from odoo.tools.safe_eval import datetime as safe_datetime
@@ -21,6 +22,11 @@ FALSY = ("0", "False", "false", "")
 TRUTHY = ("1", "True", "true")
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 ROW_LIMIT = 50
+BROTH_PICKERS = {
+    ("hutieu.broth.batch", "product_id"): ("product.product", ()),
+    ("hutieu.broth.batch", "bom_id"): ("mrp.bom", ("product_id", "warehouse_id", "company_id")),
+    ("hutieu.broth.batch.line", "product_id"): ("product.product", ()),
+}
 
 
 class HutieuMobileUi(models.AbstractModel):
@@ -123,7 +129,15 @@ class HutieuMobileUi(models.AbstractModel):
         if atype == "ir.actions.act_url":
             return {"type": "url", "url": action.get("url"), "name": action.get("name") or ""}
         if atype == "ir.actions.report":
-            return {"type": "report", "name": action.get("name") or "", "report_name": action.get("report_name")}
+            # Mẫu in: app tải PDF qua /report/pdf/<mẫu>/<id> và xem ngay trong app.
+            ctx = action.get("context") or {}
+            if isinstance(ctx, str):
+                ctx = self._eval(ctx, {})
+            ids = ctx.get("active_ids") or (active or {}).get("active_ids") or []
+            if not ids and (active or {}).get("active_id"):
+                ids = [active["active_id"]]
+            return {"type": "report", "name": action.get("name") or "", "report_name": action.get("report_name"),
+                    "ids": [int(i) for i in ids if str(i).isdigit()]}
         if atype != "ir.actions.act_window":
             return {"type": "unsupported", "name": action.get("name") or "", "kind": atype}
         context = action.get("context") or {}
@@ -255,6 +269,7 @@ class HutieuMobileUi(models.AbstractModel):
                 elif n.tag == "field" and n.get("widget") == "statusbar":
                     out["statusbar"] = self._field_item(n, meta, models_meta)
                     out["statusbar"]["visible"] = (n.get("statusbar_visible") or "").split(",") if n.get("statusbar_visible") else []
+                    out["statusbar"]["clickable"] = "clickable" in (n.get("options") or "")
 
         def walk(node, target, label=None):
             """Gom field theo nhóm, giữ thứ tự xuất hiện."""
@@ -316,7 +331,7 @@ class HutieuMobileUi(models.AbstractModel):
             name = f.get("name")
             if name not in meta or any(c["name"] == name for c in cols):
                 continue
-            if self._static_hidden(f, "column_invisible") or self._static_hidden(f):
+            if self._static_hidden(f, "column_invisible") or self._static_hidden(f) or f.get("widget") == "handle":
                 continue
             info = self._field_meta(meta, name)
             if info["type"] in ("binary", "one2many", "html", "properties", "json"):
@@ -326,7 +341,7 @@ class HutieuMobileUi(models.AbstractModel):
         return cols
 
     @api.model
-    def mobile_view(self, model, view_type="list", view_id=False):
+    def mobile_view(self, model, view_type="list", view_id=False, has_kanban=False, kanban_id=False):
         if view_type == "form":
             arch, models_meta = self._views(model, "form", view_id)
             return {"type": "form", "model": model, "form": self._parse_form(arch, models_meta, model),
@@ -345,14 +360,30 @@ class HutieuMobileUi(models.AbstractModel):
         filters = []
         try:
             search, _m = self._views(model, "search", False)
-            for f in search.iter("filter"):
+            # Như web: bộ lọc giữa hai <separator/> là một nhóm, trong nhóm ghép HOẶC, giữa các nhóm ghép VÀ.
+            group = 0
+            for f in search.iter("filter", "separator", "group"):
+                if f.tag in ("separator", "group"):
+                    group += 1
+                    continue
                 if f.get("domain") and f.get("name") and not f.get("context"):
                     filters.append({"name": f.get("name"), "string": f.get("string") or f.get("name"),
-                                    "domain": f.get("domain")})
+                                    "domain": f.get("domain"), "group": group})
         except Exception:
             pass
+        # Kanban trên web chia cột theo giai đoạn/trạng thái -> trên app thành hàng nút nhóm có số lượng.
+        group_by = False
+        if has_kanban:
+            try:
+                karch, kmeta = self._views(model, "kanban", kanban_id)
+                name = karch.get("default_group_by")
+                meta = self.env[model].fields_get([name], ["type", "string"]) if name else {}
+                if name and (meta.get(name) or {}).get("type") in ("many2one", "selection"):
+                    group_by = {"name": name, "string": meta[name].get("string") or name}
+            except Exception:
+                group_by = False
         return {"type": "list", "model": model, "columns": cols[:8], "filters": filters[:12],
-                "can_create": self.env[model].has_access("create")}
+                "group_by": group_by, "can_create": self.env[model].has_access("create")}
 
     # ------------------------------------------------------------------ dữ liệu
     def _display(self, record, name, ftype, value, selection=None):
@@ -385,13 +416,49 @@ class HutieuMobileUi(models.AbstractModel):
 
     @api.model
     def mobile_list(self, model, domain=None, columns=None, search="", offset=0, limit=40, order=None,
-                    filter_domains=None, context=None):
+                    filter_domains=None, context=None, group_by=False, group_value="__all__", filter_groups=None):
         Model = self.env[model].with_context(self._clean_context(self._merge(context)))
         dom = list(domain or [])
         for fd in filter_domains or []:
             dom += self._eval(fd, [], context=context)
+        for grp in filter_groups or []:
+            parts = [Domain(self._eval(fd, [], context=context)) for fd in grp]
+            if parts:
+                dom = list(Domain.AND([Domain(dom), Domain.OR(parts)]))
         if search:
             dom += [("display_name", "ilike", search)]
+        groups = []
+        if group_by and group_by in Model._fields:
+            field = Model._fields[group_by]
+            counts = {}
+            for g in Model.formatted_read_group(dom, [group_by], ["__count"]):
+                v = g[group_by]
+                counts[v[0] if isinstance(v, (list, tuple)) else v] = (g["__count"], v)
+            if field.type == "many2one" and field.group_expand:
+                # như cột kanban: hiện cả giai đoạn chưa có phiếu
+                comodel = self.env[field.comodel_name]
+                expand = getattr(Model, field.group_expand)(comodel.search([]), dom) \
+                    if isinstance(field.group_expand, str) else comodel.browse()
+                for rec in expand:
+                    counts.setdefault(rec.id, (0, (rec.id, rec.display_name)))
+                rank = {rec.id: i for i, rec in enumerate(expand)}
+                keys = sorted(counts, key=lambda k: (rank.get(k, 10 ** 6), str(k)))
+            elif field.type == "selection":
+                options = field._description_selection(self.env)
+                for key, label in options:
+                    counts.setdefault(key, (0, key))
+                rank = {k: i for i, (k, _l) in enumerate(options)}
+                keys = sorted(counts, key=lambda k: rank.get(k, 10 ** 6))
+            else:
+                keys = list(counts)
+            labels = dict(field._description_selection(self.env)) if field.type == "selection" else {}
+            for key in keys:
+                n, raw = counts[key]
+                label = raw[1] if isinstance(raw, (list, tuple)) else labels.get(key, key)
+                groups.append({"value": key, "label": str(label) if key not in (False, None) else "Chưa có",
+                               "count": n})
+            if group_value != "__all__":
+                dom += [(group_by, "=", group_value)]
         cols = [c for c in (columns or []) if c in Model._fields]
         recs = Model.search(dom, offset=int(offset), limit=int(limit), order=order or None)
         total = Model.search_count(dom)
@@ -413,7 +480,12 @@ class HutieuMobileUi(models.AbstractModel):
                 row["values"][c] = v
             row["name"], row["title_col"] = self._row_title(rec, cols, row["values"])
             rows.append(row)
-        return {"rows": rows, "total": total, "offset": int(offset)}
+        if group_by and group_by in Model._fields and group_by not in cols:
+            for rec, row in zip(recs, rows):
+                v = rec[group_by]
+                row["group_label"] = v.display_name if hasattr(v, "display_name") else \
+                    dict(Model._fields[group_by]._description_selection(self.env)).get(v, v)
+        return {"rows": rows, "total": total, "offset": int(offset), "groups": groups}
 
     def _form_fields(self, form):
         items = list(form["title"])
@@ -434,11 +506,17 @@ class HutieuMobileUi(models.AbstractModel):
         form = view["form"]
         Model = self.env[model].with_context(ctx)
         items = self._form_fields(form)
+        picker_fields = []
+        for item in items:
+            picker = BROTH_PICKERS.get((model, item["name"]))
+            if picker:
+                item["picker_fields"] = list(picker[1])
+                picker_fields.extend(picker[1])
         names = [i["name"] for i in items]
         exprs = " ".join(str(x.get(k) or "") for x in items + form["buttons"] + form["footer"] + form["pages"]
                          for k in ("invisible", "readonly", "required"))
         extra = [n for n in set(IDENT.findall(exprs)) if n in Model._fields and n not in names]
-        read_names = list(dict.fromkeys(names + extra))
+        read_names = list(dict.fromkeys(names + extra + picker_fields))
         if res_id:
             rec = Model.browse(int(res_id)).exists()
             if not rec:
@@ -456,7 +534,7 @@ class HutieuMobileUi(models.AbstractModel):
             v = raw.get(n)
             eval_values[n] = v[0] if isinstance(v, (list, tuple)) and Model._fields[n].type == "many2one" else v
         eval_values["id"] = rec.id or False
-        values = {}
+        values = {name: {"raw": eval_values[name]} for name in picker_fields}
         for item in items:
             n, ftype = item["name"], item["type"]
             v = raw.get(n)
@@ -478,6 +556,14 @@ class HutieuMobileUi(models.AbstractModel):
             if ftype == "selection" and not sel:
                 sel = Model._fields[n]._description_selection(self.env)
             values[n] = {"raw": eval_values.get(n), "display": self._display(rec, n, ftype, v, sel)}
+        # Thanh giai đoạn kiểu many2one (vd. giai đoạn phiếu): gửi danh sách bước để app vẽ và bấm chọn.
+        sb = form.get("statusbar")
+        if sb and sb.get("type") == "many2one" and sb.get("relation"):
+            field = Model._fields.get(sb["name"])
+            Co = self.env[sb["relation"]]
+            expand = getattr(field, "group_expand", None)
+            steps = getattr(Model, expand)(Co.search([]), []) if isinstance(expand, str) else Co.search([], limit=12)
+            sb["selection"] = [[r.id, r.display_name] for r in steps]
         mods = {}
         for item in items:
             mods[item["name"]] = {
@@ -568,5 +654,32 @@ class HutieuMobileUi(models.AbstractModel):
         return self.mobile_action(action.id, context)
 
     @api.model
-    def mobile_name_search(self, model, query="", domain=None, limit=20):
-        return [{"id": i, "name": n} for i, n in self.env[model].name_search(query or "", domain or [], limit=limit)]
+    def mobile_name_search(self, model, query="", domain=None, limit=20, source=None):
+        domain = Domain(domain or [])
+        if isinstance(source, dict):
+            source_model, field = source.get("model"), source.get("field")
+            if isinstance(source_model, str) and isinstance(field, str):
+                picker = BROTH_PICKERS.get((source_model, field))
+                if picker and picker[0] == model:
+                    if field == "bom_id":
+                        domain &= self._broth_bom_picker_domain(source.get("values"))
+                    else:
+                        domain &= Domain(self.env[source_model]._fields[field].domain)
+        return [{"id": i, "name": n} for i, n in self.env[model].name_search(query or "", list(domain), limit=limit)]
+
+    def _broth_bom_picker_domain(self, values):
+        if not isinstance(values, dict):
+            return Domain.FALSE
+        ids = {name: values.get(name) for name in BROTH_PICKERS[("hutieu.broth.batch", "bom_id")][1]}
+        if any(type(value) is not int or not 0 < value <= 2147483647 for value in ids.values()):
+            return Domain.FALSE
+        if ids["company_id"] not in self.env.companies.ids:
+            return Domain.FALSE
+        warehouse = self.env["stock.warehouse"].search([
+            ("id", "=", ids["warehouse_id"]), ("company_id", "=", ids["company_id"]),
+        ], limit=1)
+        Batch = self.env["hutieu.broth.batch"]
+        product = self.env["product.product"].search(
+            Domain("id", "=", ids["product_id"]) & Domain(Batch._fields["product_id"].domain), limit=1,
+        )
+        return Batch.new(ids)._allowed_bom_domain() if warehouse and product else Domain.FALSE

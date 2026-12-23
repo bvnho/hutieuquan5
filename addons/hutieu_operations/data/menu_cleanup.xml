@@ -1,0 +1,6 @@
+<odoo>
+    <!-- Menu gốc của 3 app không còn trỏ tới bảng JS cũ: mở mục đầu tiên như app Odoo thật. -->
+    <record id="ticket_app" model="ir.ui.menu"><field name="action" eval="False"/></record>
+    <record id="shift_app" model="ir.ui.menu"><field name="action" eval="False"/></record>
+    <record id="appointment_app" model="ir.ui.menu"><field name="action" eval="False"/></record>
+</odoo>

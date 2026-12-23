@@ -12,6 +12,10 @@ import 'report.dart';
 import 'om_report.dart';
 import '../app/barcode.dart';
 import '../app/extras.dart';
+import '../app/sign_pdf.dart';
+import '../app/studio.dart';
+import '../app/pdf_view.dart';
+import '../app/leave_overview.dart';
 import 'form.dart';
 import 'ui_api.dart';
 
@@ -23,6 +27,7 @@ class ActionView extends StatefulWidget {
   final RowData context;
   final String title;
   final bool embedded;
+
   /// Nút góc trái (ví dụ "về màn hình chính" khi mở từ thanh dưới của module).
   final Widget? leading;
   const ActionView({
@@ -44,8 +49,12 @@ class ActionView extends StatefulWidget {
     String title = '',
   }) => Navigator.of(context).push<T>(
     MaterialPageRoute(
-      builder: (_) =>
-          ActionView(api: api, actionId: actionId, action: action, title: title),
+      builder: (_) => ActionView(
+        api: api,
+        actionId: actionId,
+        action: action,
+        title: title,
+      ),
     ),
   );
 
@@ -68,21 +77,43 @@ class _ActionViewState extends State<ActionView> {
   Widget frame(Widget body, [String? title]) => widget.embedded
       ? body
       : Scaffold(
-          appBar: AppBar(leading: widget.leading, title: Text(title ?? widget.title)),
+          appBar: AppBar(
+            leading: widget.leading,
+            title: Text(title ?? widget.title),
+          ),
           body: body,
         );
 
   Widget? _back() => Navigator.of(context).canPop() ? const BackButton() : null;
+
+  /// Mục không có màn hình riêng: báo rõ, không mở web trong app.
+  Widget notice(String text) => _Notice(icon: Icons.info_outline, text: text);
 
   /// Màn hình web viết bằng JS -> màn hình native tương ứng trên app.
   Widget? native(RowData a, String title) {
     final leading = widget.leading ?? _back();
     if (a['type'] == 'native') {
       return switch ('${a['screen']}') {
-        'discuss' => DiscussPage(api: widget.api, leading: leading, title: title),
-        'dashboards' => DashboardsPage(api: widget.api, leading: leading, title: title),
-        'bank_rec' => BankRecPage(api: widget.api, leading: leading, title: title),
-        'open_items' => OpenItemsPage(api: widget.api, leading: leading, title: title),
+        'discuss' => DiscussPage(
+          api: widget.api,
+          leading: leading,
+          title: title,
+        ),
+        'dashboards' => DashboardsPage(
+          api: widget.api,
+          leading: leading,
+          title: title,
+        ),
+        'bank_rec' => BankRecPage(
+          api: widget.api,
+          leading: leading,
+          title: title,
+        ),
+        'open_items' => OpenItemsPage(
+          api: widget.api,
+          leading: leading,
+          title: title,
+        ),
         'kiosk' => KioskPage(api: widget.api, leading: leading),
         'om_report' => OmReportView(
           api: widget.api,
@@ -91,13 +122,23 @@ class _ActionViewState extends State<ActionView> {
           title: title,
           leading: leading,
         ),
-        'barcode' => BarcodeApp(api: widget.api, leading: leading, title: title),
-        'academy' => AcademyPage(api: widget.api, leading: leading, title: title),
+        'barcode' => BarcodeApp(
+          api: widget.api,
+          leading: leading,
+          title: title,
+        ),
+        'academy' => AcademyPage(
+          api: widget.api,
+          leading: leading,
+          title: title,
+        ),
         'event_desk' => EventDeskPage(
           api: widget.api,
           leading: leading,
           title: title,
-          eventId: asMap(a['params'])['event_id'] is int ? asMap(a['params'])['event_id'] : null,
+          eventId: asMap(a['params'])['event_id'] is int
+              ? asMap(a['params'])['event_id']
+              : null,
         ),
         _ => null,
       };
@@ -137,6 +178,42 @@ class _ActionViewState extends State<ActionView> {
       switch (a['type']) {
         case 'window':
           final views = [for (final v in a['views'] as List) '${v[1]}'];
+          if (a['model'] == 'hutieu.shift' &&
+              views.isNotEmpty &&
+              views.first == 'calendar' &&
+              a['res_id'] is! int) {
+            return WorkPage(
+              api: widget.api,
+              only: 'shift',
+              title: title,
+              leading: widget.leading ?? _back(),
+              showWeek: true,
+              embedded: widget.embedded,
+            );
+          }
+          if (a['model'] == 'hr.leave.report.calendar' &&
+              views.isNotEmpty &&
+              views.first == 'calendar') {
+            return LeaveOverviewPage(
+              api: widget.api,
+              action: a,
+              openList: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      RecordList(api: widget.api, action: a, title: '$title'),
+                ),
+              ),
+            );
+          }
+          const nativeViews = {
+            'list',
+            'kanban',
+            'form',
+            'calendar',
+            'graph',
+            'pivot',
+          };
+          final needsWeb = views.any((type) => !nativeViews.contains(type));
           int? viewOf(String type) {
             for (final v in a['views'] as List) {
               if (v[1] == type && v[0] is int) return v[0];
@@ -145,7 +222,9 @@ class _ActionViewState extends State<ActionView> {
           }
 
           // Chỉ có biểu đồ/pivot (báo cáo phân tích) -> báo cáo nhóm native.
-          if (!views.any((v) => ['list', 'kanban', 'form', 'calendar'].contains(v)) &&
+          if (!views.any(
+                (v) => ['list', 'kanban', 'form', 'calendar'].contains(v),
+              ) &&
               views.any((v) => v == 'graph' || v == 'pivot')) {
             return ReportView(
               api: widget.api,
@@ -156,6 +235,17 @@ class _ActionViewState extends State<ActionView> {
             );
           }
           final resId = a['res_id'] is int ? a['res_id'] as int : null;
+          // Kiểu xem chỉ có trên web (gantt, hoạt động, bản đồ…): dùng danh sách/biểu mẫu native
+          // của cùng dữ liệu (Odoo luôn có danh sách mặc định cho mọi model).
+          if (needsWeb && !views.any(nativeViews.contains) && resId == null) {
+            return RecordList(
+              api: widget.api,
+              action: a,
+              title: title,
+              embedded: widget.embedded,
+              leading: widget.leading,
+            );
+          }
           final formOnly =
               resId != null ||
               a['target'] == 'new' ||
@@ -184,20 +274,47 @@ class _ActionViewState extends State<ActionView> {
             leading: widget.leading,
           );
         case 'url':
+          final path = signPath(widget.api, a['url']);
+          if (path != null) return SignPdfPage(api: widget.api, path: path);
+          // Liên kết nội bộ Odoo -> màn hình app tương ứng (PDF, hành động); không mở web trong app.
+          final link = odooLink(widget.api, a['url']);
+          if (link?.pdf != null) {
+            return PdfViewPage(api: widget.api, path: link!.pdf!, title: '$title');
+          }
+          if (link?.action != null) {
+            return ActionView(
+              api: widget.api,
+              actionId: link!.action,
+              title: '$title',
+              embedded: widget.embedded,
+              leading: widget.leading,
+            );
+          }
+          final uri = Uri.tryParse('${a['url']}');
+          final external = uri != null &&
+              uri.hasAuthority &&
+              uri.origin != widget.api.server.origin &&
+              ['http', 'https', 'tel', 'mailto'].contains(uri.scheme);
           return frame(
-            _Notice(
-              icon: Icons.link,
-              text: 'Liên kết ngoài: ${a['url']}',
-              action: 'Mở liên kết',
-              onTap: () => launchUrl(Uri.parse('${a['url']}')),
-            ),
+            external
+                ? _Notice(
+                    icon: Icons.link,
+                    text: 'Trang bên ngoài: ${uri.host}',
+                    action: 'Mở liên kết',
+                    onTap: () => launchUrl(uri, mode: LaunchMode.externalApplication),
+                  )
+                : notice('Liên kết "$title" chưa có màn hình trên app.'),
             title,
           );
         case 'notify':
           return frame(
             _Notice(
-              icon: a['level'] == 'danger' ? Icons.error_outline : Icons.check_circle_outline,
-              text: '${a['message'] ?? ''}'.isEmpty ? '$title' : '${a['message']}',
+              icon: a['level'] == 'danger'
+                  ? Icons.error_outline
+                  : Icons.check_circle_outline,
+              text: '${a['message'] ?? ''}'.isEmpty
+                  ? '$title'
+                  : '${a['message']}',
             ),
             title,
           );
@@ -210,19 +327,19 @@ class _ActionViewState extends State<ActionView> {
         case 'client':
           final page = native(a, '$title');
           if (page != null) return page;
-          return frame(
-            _Notice(
-              icon: Icons.widgets_outlined,
-              text: clientText('${a['tag']}', '$title'),
-            ),
-            title,
-          );
+          return frame(notice(clientText('${a['tag']}', '$title')), title);
         case 'report':
+          // Mẫu in: tải PDF từ Odoo và xem ngay trong app.
+          final ids = [for (final i in (a['ids'] as List? ?? [])) '$i'];
+          if (ids.isNotEmpty && a['report_name'] is String) {
+            return PdfViewPage(
+              api: widget.api,
+              path: '/report/pdf/${a['report_name']}/${ids.join(',')}',
+              title: '$title',
+            );
+          }
           return frame(
-            const _Notice(
-              icon: Icons.print_outlined,
-              text: 'Đây là mẫu in. Mở bản ghi cần in để xem nội dung.',
-            ),
+            notice('Đây là mẫu in. Mở bản ghi cần in rồi bấm nút In để xem PDF.'),
             title,
           );
         case 'empty':
@@ -231,13 +348,7 @@ class _ActionViewState extends State<ActionView> {
             title,
           );
         default:
-          return frame(
-            _Notice(
-              icon: Icons.info_outline,
-              text: 'Chức năng "$title" chưa hỗ trợ trên điện thoại.',
-            ),
-            title,
-          );
+          return frame(notice('Chức năng "$title" chưa có màn hình trên app.'), title);
       }
     },
   );
@@ -245,8 +356,8 @@ class _ActionViewState extends State<ActionView> {
 
 String clientText(String tag, String title) => switch (tag) {
   'pos.ui' => 'Bán hàng dùng tab "Bán hàng" ở màn hình chính của app.',
-  'mail.action_discuss' ||
-  'discuss' => 'Tin nhắn nội bộ chưa có trên app. Các mục khác của Thảo luận vẫn dùng được.',
+  'mail.action_discuss' || 'discuss' =>
+    'Tin nhắn nội bộ chưa có trên app. Các mục khác của Thảo luận vẫn dùng được.',
   'reload' || 'soft_reload' => 'Đã cập nhật.',
   _ => 'Màn hình "$title" là bảng điều khiển đặc biệt, chưa có bản điện thoại.',
 };
@@ -312,12 +423,15 @@ class _RecordListState extends State<RecordList> {
   final search = TextEditingController();
   Timer? debounce;
   int request = 0;
+  // Kanban theo giai đoạn trên web -> hàng nút nhóm trên app ('__all__' = tất cả).
+  Object? group = '__all__';
+  List<RowData> groups = [];
 
   String get model => widget.action['model'];
+  RowData get groupBy => asMap(view?['group_by']);
   RowData get ctx => asMap(widget.action['context']);
-  List<RowData> get columns => asList(view?['columns'])
-      .where((c) => c['optional'] != 'hide')
-      .toList();
+  List<RowData> get columns =>
+      asList(view?['columns']).where((c) => c['optional'] != 'hide').toList();
   List<RowData> get filters => asList(view?['filters']);
 
   @override
@@ -352,6 +466,10 @@ class _RecordListState extends State<RecordList> {
           'model': model,
           'view_type': viewId('list') != null ? 'list' : 'kanban',
           'view_id': viewId('list') ?? viewId('kanban') ?? false,
+          'has_kanban': (widget.action['views'] as List).any(
+            (v) => v[1] == 'kanban',
+          ),
+          'kanban_id': viewId('kanban') ?? false,
         });
         active = {
           for (final f in filters)
@@ -368,14 +486,25 @@ class _RecordListState extends State<RecordList> {
         'search': search.text.trim(),
         'offset': reset ? 0 : rows.length,
         'limit': 40,
-        'filter_domains': [
-          for (final f in filters)
-            if (active.contains(f['name'])) f['domain'],
+        // Như web: bộ lọc cùng nhóm ghép HOẶC, khác nhóm ghép VÀ.
+        'filter_groups': [
+          for (final g in {
+            for (final f in filters)
+              if (active.contains(f['name'])) f['group'] ?? f['name'],
+          })
+            [
+              for (final f in filters)
+                if (active.contains(f['name']) && (f['group'] ?? f['name']) == g)
+                  f['domain'],
+            ],
         ],
         'context': ctx,
+        'group_by': groupBy['name'] ?? false,
+        'group_value': group,
       });
       if (!mounted || my != request) return;
       setState(() {
+        groups = asList(res['groups']);
         rows = [if (!reset) ...rows, ...asList(res['rows'])];
         total = res['total'] ?? rows.length;
       });
@@ -407,9 +536,12 @@ class _RecordListState extends State<RecordList> {
     final cols = columns
         .where((c) => c['name'] != 'name' && c['name'] != 'display_name')
         .toList();
-    RowData? trailing = cols
-        .where((c) => c['type'] == 'monetary')
-        .firstOrNull;
+    RowData? trailing = cols.where((c) => c['type'] == 'monetary').firstOrNull;
+    if (trailing == null && '${row['group_label'] ?? ''}'.isNotEmpty) {
+      // Cột nhóm (vd. giai đoạn phiếu) không nằm trong danh sách: hiện dạng nhãn.
+      values['__group'] = row['group_label'];
+      trailing = {'name': '__group', 'type': 'selection'};
+    }
     trailing ??= cols
         .where((c) => c['name'] == 'state' || c['type'] == 'selection')
         .firstOrNull;
@@ -484,8 +616,41 @@ class _RecordListState extends State<RecordList> {
   @override
   Widget build(BuildContext context) {
     final canCreate = view?['can_create'] == true;
+    final reports = (widget.action['views'] as List).any(
+      (v) => v[1] == 'graph' || v[1] == 'pivot',
+    );
     final body = Column(
       children: [
+        if (model == 'om.pen.view' || reports)
+          Wrap(
+            spacing: 8,
+            children: [
+              if (reports)
+                TextButton.icon(
+                  icon: const Icon(Icons.pivot_table_chart),
+                  label: const Text('Phân tích'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => ReportView(
+                        api: widget.api,
+                        action: widget.action,
+                        title: widget.title,
+                      ),
+                    ),
+                  ),
+                ),
+              if (model == 'om.pen.view')
+                FilledButton.icon(
+                  icon: const Icon(Icons.dashboard_customize_outlined),
+                  label: const Text('Thiết kế biểu mẫu'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => StudioPage(api: widget.api),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
           child: TextField(
@@ -506,6 +671,39 @@ class _RecordListState extends State<RecordList> {
             ),
           ),
         ),
+        if (groups.isNotEmpty)
+          SizedBox(
+            height: 48,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+              children: [
+                for (final g in [
+                  {
+                    'value': '__all__',
+                    'label': 'Tất cả',
+                    'count': groups.fold<int>(
+                      0,
+                      (n, g) => n + ((g['count'] ?? 0) as int),
+                    ),
+                  },
+                  ...groups,
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text('${g['label']} · ${g['count']}'),
+                      selected: group == g['value'],
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) {
+                        setState(() => group = g['value']);
+                        load(reset: true);
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
         if (filters.isNotEmpty)
           SizedBox(
             height: 44,
@@ -536,9 +734,7 @@ class _RecordListState extends State<RecordList> {
         if (loading && rows.isEmpty)
           const Expanded(child: Center(child: CircularProgressIndicator()))
         else if (error.isNotEmpty && rows.isEmpty)
-          Expanded(
-            child: ErrorBox(error, onRetry: () => load(reset: true)),
-          )
+          Expanded(child: ErrorBox(error, onRetry: () => load(reset: true)))
         else
           Expanded(
             child: RefreshIndicator(

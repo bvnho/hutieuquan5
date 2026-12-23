@@ -34,6 +34,9 @@ class HutieuMobileMore(models.AbstractModel):
     # ------------------------------------------------------------------ chuyển client action -> màn hình app
     @api.model
     def _normalize_action(self, action, active=None):
+        if (isinstance(action, dict) and action.get("tag") == "hutieu_operations.board"
+                and (action.get("params") or {}).get("tab") == "shift"):
+            action = self.env["ir.actions.act_window"]._for_xml_id("hutieu_operations.action_shift")
         if isinstance(action, dict):
             atype, tag = action.get("type"), action.get("tag")
             if atype == "ir.actions.client" and tag in ("mail.discuss_notification_settings_action",
@@ -78,7 +81,10 @@ class HutieuMobileMore(models.AbstractModel):
                         "level": params.get("type") or "info"}
             if atype == "ir.actions.act_url" and "/hr_attendance/" in (action.get("url") or ""):
                 return {"type": "native", "screen": "kiosk", "name": action.get("name") or "Máy chấm công"}
-        return super()._normalize_action(action, active)
+        result = super()._normalize_action(action, active)
+        if result.get("model") == "hutieu.shift":
+            result["context"]["allowed_company_ids"] = (self.env.company | self.env.user.company_ids).ids
+        return result
 
     # ------------------------------------------------------------------ báo cáo biểu đồ / pivot
     def _group_label(self, value):
@@ -323,7 +329,15 @@ class HutieuMobileMore(models.AbstractModel):
     def mobile_people(self, query=""):
         users = self.env["res.users"].search([("share", "=", False), ("id", "!=", self.env.uid),
                                               ("name", "ilike", query or "")], limit=30)
-        return [{"partner_id": u.partner_id.id, "name": u.name} for u in users]
+        people = [{"partner_id": u.partner_id.id, "name": u.name} for u in users]
+        bot = self.env.ref("base.partner_root")
+        if (
+            self.env.user.has_group("base.group_user")
+            and (query or "").strip().casefold() in bot.name.casefold()
+            and not any(person["partner_id"] == bot.id for person in people)
+        ):
+            people.insert(0, {"partner_id": bot.id, "name": bot.name})
+        return people[:30]
 
     # ------------------------------------------------------------------ đối soát ngân hàng (Odoo Mates)
     @api.model
@@ -446,3 +460,17 @@ class HutieuMobileMore(models.AbstractModel):
             raise UserError("Không tìm thấy vé.")
         reg.action_set_done()
         return True
+
+
+    # ------------------------------------------------------------------ ký PDF: mã xác minh qua email (om_sign)
+    @api.model
+    def mobile_sign_code(self, signer_id, token, code=None):
+        """Gửi mã (code=None) hoặc kiểm tra mã người ký nhập, như trang /sign/<id>/<token>/code của web."""
+        if "sign.request.signer" not in self.env:
+            raise UserError("Chưa cài module ký tài liệu.")
+        signer = self.env["sign.request.signer"].sudo().browse(int(signer_id)).exists()
+        if not signer or not signer._check_token(str(token)) or signer.request_id.state == "draft":
+            raise UserError("Liên kết ký không hợp lệ.")
+        if code is None or code is False:
+            return {"sent": bool(signer._send_code()), "email": signer.partner_id.email or ""}
+        return {"ok": bool(signer._verify_code(str(code)))}

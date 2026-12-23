@@ -1,0 +1,41 @@
+# Mở Odoo ra Internet bằng HTTPS (Ingress + chứng chỉ Let's Encrypt qua cert-manager).
+# Tên miền KHÔNG ghi ở đây (repo công khai): chạy k8s\mo_link_https.ps1 -Kubeconfig <file> -Namespace <namespace> -Domain <tên miền>.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: hutieu-letsencrypt
+  labels: {app: hutieu}
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef: {name: hutieu-letsencrypt-account}
+    solvers:
+      - http01:
+          ingress: {ingressClassName: nginx}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hutieu-odoo
+  labels: {app: hutieu}
+  annotations:
+    cert-manager.io/issuer: hutieu-letsencrypt
+    nginx.ingress.kubernetes.io/proxy-body-size: "100m"
+    # /websocket (chat, gọi điện, đồng bộ thời gian thực) giữ kết nối lâu
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [DOMAIN_PLACEHOLDER]
+      secretName: hutieu-odoo-tls
+  rules:
+    - host: DOMAIN_PLACEHOLDER
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hutieu-odoo
+                port: {number: 8069}

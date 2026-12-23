@@ -37,6 +37,7 @@ class _RecordFormState extends State<RecordForm> {
   final changes = <String, dynamic>{};
   int rev = 0;
   int? id;
+  int? signerId;
 
   RowData get form => asMap(asMap(data?['view'])['form']);
   RowData get mods => asMap(data?['mods']);
@@ -62,15 +63,74 @@ class _RecordFormState extends State<RecordForm> {
         'view_id': widget.viewId ?? false,
         'context': widget.context,
       });
+      final signer = await ownSigner();
       if (!mounted) return;
       setState(() {
         data = d;
+        signerId = signer;
         changes.clear();
         editing = id == null;
         rev++;
       });
     } catch (e) {
       if (mounted) setState(() => error = '$e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<int?> ownSigner() async {
+    if (widget.model != 'sign.request' || id == null) return null;
+    try {
+      final rows = asList(
+        await widget.api.rpc('dataset/call_kw', {
+          'model': 'sign.request.signer',
+          'method': 'search_read',
+          'args': [
+            [
+              ['request_id', '=', id],
+              ['state', '=', 'to_sign'],
+            ],
+          ],
+          'kwargs': {
+            'fields': ['is_me'],
+            'context': widget.api.userContext,
+          },
+        }),
+      );
+      for (final row in rows) {
+        if (row['is_me'] == true && row['id'] is int) return row['id'] as int;
+      }
+    } catch (_) {
+      // The request remains readable even if the signer model is restricted.
+    }
+    return null;
+  }
+
+  Future<void> openSigning() async {
+    final signer = signerId;
+    if (signer == null || busy) return;
+    setState(() => busy = true);
+    try {
+      final result = asMap(
+        await widget.api.rpc('dataset/call_kw', {
+          'model': 'sign.request.signer',
+          'method': 'action_sign',
+          'args': [
+            [signer],
+          ],
+          'kwargs': {'context': widget.api.userContext},
+        }),
+      );
+      if (!mounted) return;
+      await ActionView.open(
+        context,
+        widget.api,
+        action: {'type': 'url', 'url': result['url']},
+      );
+      if (mounted) await load();
+    } catch (e) {
+      if (mounted) toast(context, '$e');
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -129,7 +189,13 @@ class _RecordFormState extends State<RecordForm> {
       final d = await widget.api.uiMap('save', {
         'model': widget.model,
         'res_id': id ?? false,
-        'vals': changes,
+        'vals': {
+          ...changes,
+          if (id != null &&
+              widget.model == 'hutieu.shift' &&
+              raw('revision') is String)
+            'revision': raw('revision'),
+        },
         'view_id': widget.viewId ?? false,
         'context': widget.context,
       });
@@ -182,7 +248,9 @@ class _RecordFormState extends State<RecordForm> {
   Future<void> handle(RowData res) async {
     switch (res['type']) {
       case 'notify':
-        final msg = '${res['message'] ?? ''}'.isEmpty ? '${res['name'] ?? ''}' : '${res['message']}';
+        final msg = '${res['message'] ?? ''}'.isEmpty
+            ? '${res['name'] ?? ''}'
+            : '${res['message']}';
         if (msg.isNotEmpty) toast(context, msg);
         if (widget.wizard) {
           Navigator.of(context).pop(true);
@@ -191,6 +259,7 @@ class _RecordFormState extends State<RecordForm> {
         }
       case 'window':
       case 'native':
+      case 'report':
         await Navigator.of(context).push(
           MaterialPageRoute(
             fullscreenDialog: res['target'] == 'new',
@@ -213,7 +282,13 @@ class _RecordFormState extends State<RecordForm> {
           await load();
         }
       case 'url':
-        toast(context, 'Liên kết: ${res['url']}');
+        await ActionView.open(
+          context,
+          widget.api,
+          action: res,
+          title: widget.title,
+        );
+        if (mounted) await load();
       default:
         if (widget.wizard) {
           Navigator.of(context).pop(true);
@@ -266,9 +341,21 @@ class _RecordFormState extends State<RecordForm> {
           for (final o in options)
             Padding(
               padding: const EdgeInsets.only(right: 4),
-              child: Chip(
+              child: ActionChip(
+                onPressed:
+                    sb['clickable'] == true &&
+                        canWrite &&
+                        !readonly(sb) &&
+                        o[0] != current
+                    ? () {
+                        // Như Odoo: bấm bước trên thanh trạng thái là chuyển luôn.
+                        setState(() => changes[sb['name']] = o[0]);
+                        if (!editing && id != null) save();
+                      }
+                    : null,
                 visualDensity: VisualDensity.compact,
                 backgroundColor: o[0] == current ? odooPrimary : Colors.white,
+                disabledColor: o[0] == current ? odooPrimary : Colors.white,
                 side: BorderSide(
                   color: o[0] == current ? odooPrimary : Colors.black12,
                 ),
@@ -293,7 +380,7 @@ class _RecordFormState extends State<RecordForm> {
 
   Widget headerButtons() {
     final buttons = visibleButtons('buttons');
-    if (buttons.isEmpty || id == null || widget.wizard) {
+    if ((buttons.isEmpty && signerId == null) || id == null || widget.wizard) {
       return const SizedBox.shrink();
     }
     return Padding(
@@ -302,6 +389,12 @@ class _RecordFormState extends State<RecordForm> {
         spacing: 8,
         runSpacing: 6,
         children: [
+          if (signerId != null && !editing)
+            FilledButton.icon(
+              onPressed: busy ? null : openSigning,
+              icon: const Icon(Icons.draw_outlined),
+              label: const Text('Ký PDF'),
+            ),
           for (final b in buttons)
             b['primary'] == true
                 ? FilledButton(
@@ -362,6 +455,11 @@ class _RecordFormState extends State<RecordForm> {
     final editable = editing && !readonly(item);
     final Widget valueWidget = editable
         ? editor(item)
+        : item['widget'] == 'priority' && type == 'selection'
+        ? Align(
+            alignment: Alignment.centerLeft,
+            child: stars(item, editable: false),
+          )
         : Text(
             changes.containsKey(name)
                 ? showValue(changes[name], type)
@@ -408,10 +506,45 @@ class _RecordFormState extends State<RecordForm> {
     );
   }
 
+  /// Ưu tiên dạng sao như Odoo (widget="priority").
+  Widget stars(RowData item, {required bool editable}) {
+    final name = '${item['name']}';
+    final options = [
+      for (final o in (item['selection'] as List? ?? [])) '${o[0]}',
+    ];
+    final current = options.indexOf('${raw(name)}');
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (int i = 1; i < options.length; i++)
+          InkWell(
+            onTap: editable
+                ? () => setState(
+                    () => changes[name] = options[current == i ? 0 : i],
+                  )
+                : null,
+            child: Padding(
+              padding: const EdgeInsets.all(2),
+              child: Icon(
+                i <= current ? Icons.star : Icons.star_border,
+                color: i <= current ? Colors.amber : Colors.black26,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget editor(RowData item) {
     final name = '${item['name']}';
     final type = '${item['type']}';
     final v = raw(name);
+    if (item['widget'] == 'priority' && type == 'selection') {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: stars(item, editable: true),
+      );
+    }
     switch (type) {
       case 'integer':
       case 'float':
@@ -467,11 +600,7 @@ class _RecordFormState extends State<RecordForm> {
         final shown = changes.containsKey(name)
             ? showValue(changes[name])
             : showValue(asMap(values[name])['display']);
-        return tapBox(
-          shown,
-          Icons.arrow_drop_down,
-          () => pickRecord(item),
-        );
+        return tapBox(shown, Icons.arrow_drop_down, () => pickRecord(item));
       default:
         return Text(showValue(asMap(values[name])['display'], type));
     }
@@ -486,8 +615,7 @@ class _RecordFormState extends State<RecordForm> {
     ),
   );
 
-  String fmtPlain(num n) =>
-      n == n.roundToDouble() ? '${n.round()}' : '$n';
+  String fmtPlain(num n) => n == n.roundToDouble() ? '${n.round()}' : '$n';
 
   String showDate(dynamic v, String type) {
     if (v is! String || v.isEmpty) return '—';
@@ -534,6 +662,8 @@ class _RecordFormState extends State<RecordForm> {
   }
 
   Future<void> pickRecord(RowData item) async {
+    final field = '${item['name']}';
+    final dependencies = item['picker_fields'];
     final picked = await showModalBottomSheet<RowData>(
       context: context,
       isScrollControlled: true,
@@ -543,12 +673,37 @@ class _RecordFormState extends State<RecordForm> {
         model: '${item['relation']}',
         title: '${item['string']}',
         allowClear: !required(item),
+        source: dependencies is List
+            ? {
+                'model': widget.model,
+                'field': field,
+                'values': {
+                  for (final name in dependencies.whereType<String>())
+                    name: relationId(name),
+                },
+              }
+            : null,
       ),
     );
     if (picked == null || !mounted) return;
-    setState(
-      () => changes[item['name']] = picked['id'] == false ? false : picked,
-    );
+    if (picked['id'] == relationId(field)) return;
+    setState(() {
+      changes[field] = picked['id'] == false ? false : picked;
+      for (final dependent in allItems()) {
+        final name = '${dependent['name']}';
+        final fields = dependent['picker_fields'];
+        if (fields is List &&
+            fields.contains(field) &&
+            relationId(name) is int) {
+          changes[name] = false;
+        }
+      }
+    });
+  }
+
+  dynamic relationId(String name) {
+    final value = raw(name);
+    return value is Map ? value['id'] : value;
   }
 
   Widget lines(RowData item) {
@@ -572,10 +727,7 @@ class _RecordFormState extends State<RecordForm> {
               Expanded(
                 child: Text(
                   '${item['string']} (${v['count'] ?? 0})',
-                  style: const TextStyle(
-                    color: Colors.black54,
-                    fontSize: 13,
-                  ),
+                  style: const TextStyle(color: Colors.black54, fontSize: 13),
                 ),
               ),
               if (canAdd)
@@ -683,7 +835,9 @@ class _RecordFormState extends State<RecordForm> {
             headerButtons(),
             for (final t in asList(form['title']))
               if (!hidden(t['name']))
-                editing && !readonly(t)
+                !['char', 'text'].contains(t['type'])
+                    ? field(t)
+                    : editing && !readonly(t)
                     ? Padding(
                         padding: const EdgeInsets.only(bottom: 6),
                         child: editorText(t, '${t['string']}'),
@@ -855,11 +1009,13 @@ class _RecordPicker extends StatefulWidget {
   final Odoo api;
   final String model, title;
   final bool allowClear;
+  final RowData? source;
   const _RecordPicker({
     required this.api,
     required this.model,
     required this.title,
     required this.allowClear,
+    this.source,
   });
   @override
   State<_RecordPicker> createState() => _RecordPickerState();
@@ -884,6 +1040,7 @@ class _RecordPickerState extends State<_RecordPicker> {
           'model': widget.model,
           'query': q,
           'limit': 30,
+          if (widget.source != null) 'source': widget.source,
         }),
       );
       if (mounted && my == request) setState(() => rows = r);

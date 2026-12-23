@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data' show BytesBuilder, Uint8List;
 import 'package:flutter/foundation.dart';
 
 typedef RowData = Map<String, dynamic>;
@@ -9,25 +10,111 @@ class Odoo {
   final _client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
   Cookie? cookie;
   String user = '', accountKey = '';
+  String? _busVersion;
+
   /// Ngữ cảnh người dùng (ngôn ngữ, múi giờ) Odoo trả về khi đăng nhập.
   Map<String, dynamic> userContext = {};
   Odoo(this.server) {
     if (server.host.isEmpty ||
         server.userInfo.isNotEmpty ||
         (server.scheme != 'https' &&
-            !(kDebugMode &&
-                server.scheme == 'http' &&
-                [
-                  '10.0.2.2',
-                  'localhost',
-                  '127.0.0.1',
-                ].contains(server.host)))) {
+            !(kDebugMode && server.scheme == 'http' && isLocalHost(server.host)))) {
       throw 'Nhập địa chỉ HTTPS của Odoo.';
     }
   }
+  /// Bản chạy thử (debug) cho phép HTTP tới máy trong mạng nội bộ: máy ảo Android (10.0.2.2),
+  /// máy ảo iPhone (localhost), iPhone/điện thoại thật vào Odoo qua máy tính (`tên-máy.local`, 192.168.x.x…).
+  /// Bản phát hành luôn bắt buộc HTTPS.
+  static bool isLocalHost(String host) {
+    if (const ['10.0.2.2', 'localhost', '127.0.0.1'].contains(host)) return true;
+    if (host.endsWith('.local')) return true;
+    final p = host.split('.').map(int.tryParse).toList();
+    if (p.length != 4 || p.any((x) => x == null || x < 0 || x > 255)) return false;
+    return p[0] == 10 ||
+        (p[0] == 192 && p[1] == 168) ||
+        (p[0] == 172 && p[1]! >= 16 && p[1]! <= 31);
+  }
+
   Future<dynamic> rpc(String path, RowData params) async {
+    return _rpc(server.resolve('/web/$path'), params);
+  }
+
+  Future<dynamic> callRpc(String path, RowData params) {
+    const paths = {
+      '/discuss/channel/ping',
+      '/mail/rtc/channel/join_call',
+      '/mail/rtc/channel/leave_call',
+      '/mail/rtc/session/notify_call_members',
+      '/mail/rtc/session/update_and_broadcast',
+      '/websocket/peek_notifications',
+    };
+    if (!paths.contains(path)) throw ArgumentError.value(path);
+    return _rpc(server.resolve(path), params);
+  }
+
+  Future<WebSocket> connectBus() async {
+    final session = cookie;
+    if (session == null) throw StateError('Phiên Odoo chưa đăng nhập.');
+    final uri = server.resolve('/websocket').replace(
+      scheme: server.scheme == 'https' ? 'wss' : 'ws',
+      queryParameters: {'version': _busVersion},
+    );
+    return WebSocket.connect(
+      uri.toString(),
+      headers: {HttpHeaders.cookieHeader: '${session.name}=${session.value}'},
+      customClient: _client,
+    );
+  }
+
+  Future<dynamic> signRpc(String path, RowData params) {
+    if (!RegExp(
+      r'^/sign/[0-9]+/[A-Za-z0-9_-]+/(fields|fields/submit|accept)$',
+    ).hasMatch(path)) {
+      throw 'Đường dẫn ký không hợp lệ.';
+    }
+    return _rpc(server.resolve(path), params);
+  }
+
+  /// PDF mẫu in của Odoo (`/report/pdf/<mẫu>/<id>`) hoặc tệp đính kèm PDF (`/web/content/...`),
+  /// tải bằng phiên đăng nhập để xem ngay trong app.
+  Future<Uint8List> odooPdf(String path) {
+    if (!RegExp(r'^/report/pdf/[A-Za-z0-9_.]+/[0-9,]+$').hasMatch(path) &&
+        !RegExp(r'^/web/content/[A-Za-z0-9_./?=&%-]+$').hasMatch(path)) {
+      throw 'Đường dẫn PDF không hợp lệ.';
+    }
+    return _pdf(path);
+  }
+
+  Future<Uint8List> signPdf(String path) {
+    if (!RegExp(r'^/sign/[0-9]+/[A-Za-z0-9_-]+/document$').hasMatch(path)) {
+      throw 'Đường dẫn PDF không hợp lệ.';
+    }
+    return _pdf(path);
+  }
+
+  Future<Uint8List> _pdf(String path) async {
+    final request = await _client.getUrl(server.resolve(path));
+    request.followRedirects = false;
+    if (cookie != null) request.cookies.add(cookie!);
+    final response = await request.close().timeout(const Duration(seconds: 30));
+    if (response.statusCode != 200 ||
+        response.headers.contentType?.mimeType != 'application/pdf') {
+      await response.drain<void>();
+      throw 'Không tải được PDF. Kiểm tra quyền truy cập tài liệu.';
+    }
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in response.timeout(const Duration(seconds: 30))) {
+      if (bytes.length + chunk.length > 30 * 1024 * 1024) {
+        throw 'PDF vượt quá 30 MB, không mở được trên điện thoại.';
+      }
+      bytes.add(chunk);
+    }
+    return bytes.takeBytes();
+  }
+
+  Future<dynamic> _rpc(Uri uri, RowData params) async {
     try {
-      final request = await _client.postUrl(server.resolve('/web/$path'));
+      final request = await _client.postUrl(uri);
       request.followRedirects = false;
       request.headers.contentType = ContentType.json;
       if (cookie != null) request.cookies.add(cookie!);
@@ -55,7 +142,7 @@ class Odoo {
         final name = data['error']['data']?['name'];
         // API giao diện native: báo đúng thông báo Odoo (thiếu quyền, dữ liệu sai…).
         final message = data['error']['data']?['message'];
-        if (params['model'] == 'hutieu.mobile.ui' &&
+        if (['hutieu.mobile.ui', 'om.pen.studio'].contains(params['model']) &&
             data['error']['code'] != 100 &&
             message is String &&
             message.isNotEmpty) {
@@ -68,7 +155,7 @@ class Odoo {
             ].contains(name)) {
           throw data['error']['data']['message'] ?? 'Kiểm tra lại dữ liệu.';
         }
-        if (path == 'dataset/call_kw' &&
+        if (uri.path == '/web/dataset/call_kw' &&
             params['model'] == 'pos.order' &&
             [
               'odoo.exceptions.UserError',
@@ -105,6 +192,7 @@ class Odoo {
       'password': password,
     });
     if (info?['uid'] is! int || cookie == null) throw 'Đăng nhập thất bại.';
+    _busVersion = info['websocket_worker_version']?.toString();
     accountKey = base64Url.encode(
       utf8.encode(jsonEncode([server.origin, db, info['uid']])),
     );

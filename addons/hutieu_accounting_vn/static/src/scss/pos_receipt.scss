@@ -1,0 +1,18 @@
+.pos-receipt {
+    font-family: "Hutieu Roboto", Roboto, "DejaVu Sans", Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.35;
+    font-variant-numeric: lining-nums tabular-nums;
+
+    .font-monospace {
+        font-family: inherit !important;
+    }
+
+    .pos-receipt-right-align {
+        white-space: nowrap;
+    }
+
+    .receipt-total {
+        font-size: 1.125em;
+    }
+}

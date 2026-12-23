@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../generic/ui_api.dart';
 import '../odoo.dart';
 import '../style.dart';
+import 'discuss_calls.dart';
 
 /// Thảo luận: danh sách kênh/tin nhắn riêng và khung chat native.
 class DiscussPage extends StatefulWidget {
@@ -34,9 +35,11 @@ class _DiscussPageState extends State<DiscussPage> {
     super.dispose();
   }
 
-  Future<void> open(int id, String name) async {
+  Future<void> open(int id, String name, {required bool direct}) async {
     await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => ChatPage(api: widget.api, channelId: id, title: name)),
+      MaterialPageRoute(builder: (_) => ChatPage(
+        api: widget.api, channelId: id, title: name, direct: direct,
+      )),
     );
     if (mounted) setState(() => future = load());
   }
@@ -51,7 +54,7 @@ class _DiscussPageState extends State<DiscussPage> {
     if (person == null || !mounted) return;
     try {
       final id = await widget.api.ui('chat_with', {'partner_id': person['partner_id']}) as int;
-      await open(id, '${person['name']}');
+      await open(id, '${person['name']}', direct: true);
     } catch (e) {
       if (mounted) toast(context, '$e');
     }
@@ -85,7 +88,7 @@ class _DiscussPageState extends State<DiscussPage> {
             children: [
               for (final c in channels)
                 Panel(
-                  onTap: () => open(c['id'], '${c['name']}'),
+                  onTap: () => open(c['id'], '${c['name']}', direct: c['type'] == 'chat'),
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                   child: Row(
                     children: [
@@ -137,7 +140,8 @@ class ChatPage extends StatefulWidget {
   final Odoo api;
   final int channelId;
   final String title;
-  const ChatPage({super.key, required this.api, required this.channelId, required this.title});
+  final bool direct;
+  const ChatPage({super.key, required this.api, required this.channelId, required this.title, this.direct = false});
   @override
   State<ChatPage> createState() => _ChatPageState();
 }
@@ -215,7 +219,25 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.title)),
+    appBar: AppBar(
+      title: Text(widget.title),
+      actions: [
+        if (widget.direct)
+          IconButton(
+            tooltip: 'Gọi thoại',
+            icon: const Icon(Icons.call_outlined),
+            onPressed: () => DiscussCalls.of(widget.api).dial(widget.channelId, widget.title),
+          ),
+        if (widget.direct)
+          IconButton(
+            tooltip: 'Gọi video',
+            icon: const Icon(Icons.videocam_outlined),
+            onPressed: () => DiscussCalls.of(widget.api).dial(
+              widget.channelId, widget.title, video: true,
+            ),
+          ),
+      ],
+    ),
     body: Column(
       children: [
         Expanded(

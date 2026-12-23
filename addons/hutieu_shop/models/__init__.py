@@ -3,3 +3,4 @@ from . import broth_batch
 from . import pos_order_line
 from . import mobile_pos
 from . import mobile_attendance
+from . import mail_bot

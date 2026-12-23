@@ -88,3 +88,13 @@ Danh sách đang mở trên web và app tự tải dữ liệu lại mỗi 15 gi
 | Cho thuê | Chọn sản phẩm bán được có số sê-ri trong Kho. Quản lý giữ chỗ theo ngày, xác nhận giao và trả, rồi có thể lập hóa đơn nháp theo số ngày đã đặt. Các khoảng giữ chỗ và đang thuê được kiểm tra trùng số sê-ri. Phiếu dùng để quản lý lịch và bàn giao. |
 
 Hóa đơn tạo từ Thuê bao và Cho thuê ở trạng thái nháp để kế toán kiểm tra rồi xác nhận. Số tiền trên phiếu dùng tiền tệ công ty.
+
+## Gọi trong Thảo luận
+
+Web và Flutter lấy cấu hình TURN từ cùng phiên gọi Odoo. Khi dựng cụm riêng, quản trị viên có thể triển khai máy chuyển tiếp và đăng ký nó với cơ sở dữ liệu bằng lệnh sau.
+
+```powershell
+python k8s/deploy_discuss_turn.py --kubeconfig "<kubeconfig>" --namespace "<namespace>" --database hutieu
+```
+
+Máy gọi và máy nhận cần truy cập được cổng TCP của TURN qua mạng nội bộ hoặc VPN. Dùng `--host` khi địa chỉ nút nhìn thấy từ máy triển khai khác với địa chỉ dành cho các thiết bị gọi.

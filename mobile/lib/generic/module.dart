@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../odoo.dart';
 import '../style.dart';
+import '../app/studio.dart';
 import 'records.dart';
 import 'ui_api.dart';
 
@@ -13,7 +14,9 @@ class ModulePage extends StatefulWidget {
 
   static Future<void> open(BuildContext context, Odoo api, RowData app) =>
       Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute(builder: (_) => ModulePage(api: api, app: app)),
+        MaterialPageRoute(
+          builder: (_) => ModulePage(api: api, app: app),
+        ),
       );
 
   @override
@@ -26,11 +29,18 @@ class _ModulePageState extends State<ModulePage> {
   late final List<RowData> sections = () {
     final children = asList(widget.app['children']);
     if (children.isEmpty) return [widget.app];
+    final action = widget.app['action'];
+    bool hasAction(RowData menu) =>
+        menu['action'] == action || asList(menu['children']).any(hasAction);
+    if (action is int && !children.any(hasAction)) {
+      return [
+        {...widget.app, 'name': 'Tổng quan', 'children': []},
+        ...children,
+      ];
+    }
     return children;
   }();
-  late final keys = [
-    for (final _ in sections) GlobalKey<NavigatorState>(),
-  ];
+  late final keys = [for (final _ in sections) GlobalKey<NavigatorState>()];
   final built = <int>{0};
 
   bool get overflow => sections.length > maxTabs;
@@ -86,7 +96,11 @@ class _ModulePageState extends State<ModulePage> {
   @override
   Widget build(BuildContext context) {
     final destinations = [
-      for (int i = 0; i < sections.length && i < (overflow ? maxTabs - 1 : maxTabs); i++)
+      for (
+        int i = 0;
+        i < sections.length && i < (overflow ? maxTabs - 1 : maxTabs);
+        i++
+      )
         NavigationDestination(
           icon: Icon(menuIcon('${sections[i]['name']}')),
           label: '${sections[i]['name']}',
@@ -120,8 +134,7 @@ class _ModulePageState extends State<ModulePage> {
             ? null
             : NavigationBar(
                 height: 64,
-                labelBehavior:
-                    NavigationDestinationLabelBehavior.alwaysShow,
+                labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
                 selectedIndex: barIndex,
                 onDestinationSelected: (i) =>
                     overflow && i == maxTabs - 1 ? more() : select(i),
@@ -167,7 +180,9 @@ class _SectionHome extends StatelessWidget {
         ],
       ),
     );
-    if (children.isEmpty && section['action'] is int && section['action_model'] != 'ir.actions.act_window') {
+    if (children.isEmpty &&
+        section['action'] is int &&
+        section['action_model'] != 'ir.actions.act_window') {
       // Bảng điều khiển đặc biệt: màn hình native tự vẽ thanh tiêu đề của nó.
       return ActionView(
         api: api,
@@ -193,7 +208,11 @@ class _SectionHome extends StatelessWidget {
       appBar: appBar,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-        children: [for (final c in children) ..._entries(context, c, 0)],
+        children: [
+          if (section['action'] is int)
+            ..._entries(context, {...section, 'children': []}, 0),
+          for (final c in children) ..._entries(context, c, 0),
+        ],
       ),
     );
   }
@@ -241,6 +260,8 @@ class _SectionHome extends StatelessWidget {
           ),
         ),
       ),
+      if (m['action'] is int)
+        ..._entries(context, {...m, 'children': []}, depth),
       for (final c in children) ..._entries(context, c, depth + 1),
     ];
   }
@@ -258,12 +279,36 @@ class _AppsPageState extends State<AppsPage> {
   late Future<List<RowData>> future = load();
   String query = '';
 
-  Future<List<RowData>> load() async =>
-      asList(await widget.api.ui('menus'));
+  Future<List<RowData>> load() async {
+    final apps = asList(await widget.api.ui('menus'));
+    final uid = widget.api.userContext['uid'];
+    if (uid is int) {
+      try {
+        final allowed = await widget.api.rpc('dataset/call_kw', {
+          'model': 'res.users',
+          'method': 'has_group',
+          'args': [
+            [uid],
+            'om_pen.group_customizer',
+          ],
+          'kwargs': const {},
+        });
+        if (allowed == true) {
+          return [
+            {'name': 'Studio', 'native_studio': true},
+            ...apps,
+          ];
+        }
+      } catch (_) {
+        // Studio may be absent on other Odoo databases.
+      }
+    }
+    return apps;
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Ứng dụng')),
+    appBar: MainTabAppBar('Ứng dụng'),
     body: FutureBuilder<List<RowData>>(
       future: future,
       builder: (context, s) {
@@ -304,15 +349,24 @@ class _AppsPageState extends State<AppsPage> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
                 sliver: SliverGrid.builder(
-                  gridDelegate:
-                      const SliverGridDelegateWithMaxCrossAxisExtent(
-                        maxCrossAxisExtent: 110,
-                        mainAxisExtent: 112,
-                      ),
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 110,
+                    mainAxisExtent: 112,
+                  ),
                   itemCount: apps.length,
                   itemBuilder: (_, i) => InkWell(
                     borderRadius: BorderRadius.circular(14),
-                    onTap: () => ModulePage.open(context, widget.api, apps[i]),
+                    onTap: () {
+                      if (apps[i]['native_studio'] == true) {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => StudioPage(api: widget.api),
+                          ),
+                        );
+                      } else {
+                        ModulePage.open(context, widget.api, apps[i]);
+                      }
+                    },
                     child: Padding(
                       padding: const EdgeInsets.all(6),
                       child: Column(

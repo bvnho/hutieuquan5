@@ -14,7 +14,7 @@ env = dict(l.split("=", 1) for l in (root / ".env").read_text().split() if "=" i
 from_source = (root / "odoo" / "odoo-bin").is_file()
 
 
-def conf(addons_path, *, list_db=False):
+def conf(addons_path, *, list_db=False, proxy_mode=False):
     return f"""[options]
 addons_path = {addons_path}
 data_dir = /var/lib/odoo
@@ -22,7 +22,7 @@ admin_passwd = {env['ODOO_MASTER_PASSWORD']}
 db_name = hutieu
 dbfilter = ^hutieu$
 list_db = {list_db}
-proxy_mode = False
+proxy_mode = {proxy_mode}
 http_interface = 0.0.0.0
 """
 
@@ -31,5 +31,6 @@ http_interface = 0.0.0.0
 THIRD_PARTY = "/mnt/third-party/odoomates,/mnt/third-party/oca-payroll"
 local_paths = ("/opt/odoo-src/odoo/addons,/opt/odoo-src/addons," if from_source else "") + "/mnt/extra-addons," + THIRD_PARTY
 (root / "config" / "odoo.conf").write_text(conf(local_paths, list_db=True), encoding="utf-8")
-(root / "config" / "odoo.k8s.conf").write_text(conf("/mnt/extra-addons," + THIRD_PARTY), encoding="utf-8")
+# Cụm: Odoo nằm sau Ingress (HTTPS) nên bật proxy_mode để nhận đúng https và IP người dùng.
+(root / "config" / "odoo.k8s.conf").write_text(conf("/mnt/extra-addons," + THIRD_PARTY, proxy_mode=True), encoding="utf-8")
 print("config/odoo.conf written (%s), config/odoo.k8s.conf written" % ("chạy từ mã nguồn ./odoo" if from_source else "dùng Odoo trong image"))

@@ -4,7 +4,8 @@ Tạo 3 file trong thư mục đích (mặc định %TEMP%/hutieu-pack):
   hutieu_addons.tgz  : module của dự án (addons/)
   odoomates.tgz      : Odoo Mates cần cho Kế toán đầy đủ
   payroll.tgz        : OCA payroll
-Bỏ ảnh giới thiệu (static/description, trừ icon.png), tài liệu doc/, bản dịch khác tiếng Việt và file .pot
+Bỏ ảnh giới thiệu (static/description, trừ icon.png), kiểm thử Python của bên thứ ba,
+tài liệu doc/, bản dịch khác tiếng Việt và file .pot
 để vừa giới hạn ConfigMap.
 """
 import ast
@@ -22,7 +23,7 @@ LIMIT = 760 * 1024  # base64 trong ConfigMap tăng ~33%, phải dưới 1 MiB
 OWN = [m for m in ["hutieu_shop", "hutieu_operations", "hutieu_accounting_vn", "hutieu_payroll_vn", "hutieu_shift_payroll", "hutieu_workspace", "hutieu_mobile"]
        if (ROOT / "addons" / m / "__manifest__.py").exists()]
 SOURCES = {
-    "odoomates.tgz": (ROOT / "third_party" / "odoomates", ["om_account_accountant"]),
+    "odoomates.tgz": (ROOT / "third_party" / "odoomates", ["om_account_accountant", "om_dynamic_reports"]),
     "payroll.tgz": (ROOT / "third_party" / "oca-payroll", ["payroll", "payroll_account"]),
 }
 
@@ -65,7 +66,7 @@ def pack(base, modules, target):
         for module in modules:
             for path in sorted((base / module).rglob("*")):
                 rel = path.relative_to(base)
-                if path.is_file() and keep(rel):
+                if path.is_file() and keep(rel) and not (base.name != "addons" and rel.parts[1] == "tests"):
                     tar.add(path, arcname=rel.as_posix())
     data = buf.getvalue()
     if len(data) > LIMIT:

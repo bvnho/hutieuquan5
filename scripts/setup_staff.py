@@ -1,5 +1,5 @@
 # Nhân viên mẫu cho demo quán hủ tiếu (chạy sau setup_pos.py). Chạy lại nhiều lần không sao.
-# - 2 thu ngân: chỉ có hồ sơ nhân viên + PIN, đăng nhập máy bán hàng (POS) bằng PIN, không cần tài khoản Odoo.
+# - 2 thu ngân: Nguyễn Văn An có tài khoản "thungan" (demo vai trò thu ngân trên app); Trần Thị Bình chỉ có PIN cho máy POS.
 # - 1 bếp, 1 quản lý: có tài khoản Odoo (đăng nhập web) gắn với hồ sơ nhân viên.
 # - Mọi người chấm công ở "Máy chấm công" bằng PIN.
 # Mật khẩu tài khoản bep / quanly lấy từ biến ODOO_STAFF_PASSWORD (file .env). PIN là số mẫu cho demo, đổi khi dùng thật.
@@ -13,7 +13,7 @@ G = lambda x: env.ref("hutieu_shop.group_hutieu_" + x)
 
 STAFF = [
     # tên, chức vụ, PIN, vai trò, login (None = không có tài khoản web)
-    ("Nguyễn Văn An", "Thu ngân", "1111", "cashier", None),
+    ("Nguyễn Văn An", "Thu ngân", "1111", "cashier", "thungan"),  # tài khoản demo vai trò thu ngân
     ("Trần Thị Bình", "Thu ngân", "2222", "cashier", None),
     ("Lê Văn Hùng", "Bếp - nấu nước lèo", "3333", "kitchen", "bep"),
     ("Phạm Thị Lan", "Quản lý quán", "9999", "manager", "quanly"),
@@ -31,7 +31,9 @@ for name, job, pin, role, login in STAFF:
             vals["password"] = staff_pw
         user = user.write(vals) and user if user else Users.create(vals)
     emp = Employee.search([("name", "=", name)], limit=1)
-    evals = {"name": name, "job_title": job, "pin": pin, "company_id": company.id}
+    evals = {"name": name, "job_title": job, "company_id": company.id}
+    if not emp.pin:
+        evals["pin"] = pin  # PIN mẫu chỉ đặt lần đầu; PIN đã đổi (vd. trước khi mở link công khai) được giữ
     if user:
         emp = emp or user.employee_id
         evals["user_id"] = user.id

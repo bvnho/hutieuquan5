@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <!-- Ai thấy menu nào: Thu ngân = POS; Bếp = nồi nước lèo + kho; Quản lý = tất cả -->
-    <menuitem id="menu_hutieu_root" name="Quán hủ tiếu" web_icon="hutieu_shop,static/description/icon.png" sequence="5"
+    <menuitem id="menu_hutieu_root" name="Quán hủ tiếu" web_icon="hutieu_shop,static/img/logo.png" sequence="5"
               groups="group_hutieu_cashier,group_hutieu_kitchen"/>
 
     <menuitem id="menu_hutieu_operations" name="Vận hành" parent="menu_hutieu_root" sequence="10"/>

@@ -1,6 +1,6 @@
 """Integration test on an isolated copy only. Run with Odoo shell."""
 from datetime import datetime, date, timedelta
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 assert env.cr.dbname.startswith("hutieu_shift_test_")
 manager = env["res.users"].search([("login", "=", "quanly")], limit=1)
@@ -14,8 +14,11 @@ hour = timedelta(hours=1)
 
 
 def shift(start, end, mode="hourly", rate=30000, emp=employee):
-    return Shift.create(dict(name="Ca thử", employee_id=emp.id, state="done",
-                             start_at=start, end_at=end, pay_mode=mode, pay_rate=rate))
+    record = Shift.create(dict(name="Ca thử", employee_id=emp.id,
+                               start_at=start, end_at=end, pay_mode=mode, pay_rate=rate))
+    record.action_publish()
+    record.action_complete()
+    return record
 
 
 def punch(start, end):
@@ -26,7 +29,7 @@ def reject(method, *args):
     try:
         with env.cr.savepoint():
             method(*args)
-    except (AccessError, ValidationError):
+    except (AccessError, UserError, ValidationError):
         return
     raise AssertionError(f"Should reject {method}")
 

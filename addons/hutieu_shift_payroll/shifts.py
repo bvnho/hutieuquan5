@@ -172,6 +172,27 @@ class Shift(models.Model):
                 "lines": [f"{fields.Datetime.from_string(r['start']) + VN:%d/%m} · {r['name']} · {r['summary']}" for r in rows],
                 "revision": self._digest(rows)}
 
+    def action_open_shift_payroll(self):
+        self.ensure_one()
+        preview = self.payroll_preview()
+        wizard = self.env["hutieu.shift.payroll.preview"].create({
+            "shift_id": self.id,
+            "summary": preview["summary"],
+            "details": "\n".join(preview["lines"]),
+            "notice": preview["notice"],
+            "revision": preview["revision"],
+            "can_prepare": preview["ready"] and self.env.user.has_group("payroll.group_payroll_manager")
+                           and self.env.user.has_group("hutieu_shop.group_hutieu_manager"),
+        })
+        return {
+            "type": "ir.actions.act_window",
+            "name": preview["title"],
+            "res_model": wizard._name,
+            "res_id": wizard.id,
+            "views": [(False, "form")],
+            "target": "new",
+        }
+
     @staticmethod
     def _digest(rows):
         import hashlib
@@ -184,9 +205,7 @@ class Shift(models.Model):
         if not (self.env.user.has_group("hutieu_shop.group_hutieu_manager") and
                 self.env.user.has_group("payroll.group_payroll_manager")):
             raise AccessError("Chỉ quản lý lương được lập phiếu.")
-        if self.company_id != self.env.company:
-            raise ValidationError("Chọn đúng công ty của ca.")
-        self = self.with_context({}, allowed_company_ids=[self.env.company.id], lang=self.env.lang)
+        self = self.with_context({}, allowed_company_ids=[self.company_id.id], lang=self.env.lang)
         first, last, rows = self._month_data()
         if self._digest(rows) != revision:
             raise ValidationError("Công hoặc đơn giá đã đổi. Hãy mở lại bảng công.")
@@ -212,6 +231,32 @@ class Shift(models.Model):
             slip.contract_id = contracts
         slip.compute_sheet()
         return {"number": slip.number, "state": slip.state, "amount": slip.shift_basic}
+
+
+class ShiftPayrollPreview(models.TransientModel):
+    _name = "hutieu.shift.payroll.preview"
+    _description = "Bảng công tháng theo ca"
+
+    shift_id = fields.Many2one("hutieu.shift", required=True, readonly=True, ondelete="cascade")
+    summary = fields.Char("Tổng công", readonly=True)
+    details = fields.Text("Chi tiết ca", readonly=True)
+    notice = fields.Text("Trạng thái", readonly=True)
+    revision = fields.Char(readonly=True)
+    can_prepare = fields.Boolean(readonly=True)
+
+    def action_prepare(self):
+        self.ensure_one()
+        self.check_access("read")
+        slip = self.shift_id.prepare_shift_slip(self.revision)
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "message": f"Phiếu {slip['number']} đang chờ duyệt.",
+                "type": "success",
+                "next": {"type": "ir.actions.act_window_close"},
+            },
+        }
 
 
 class Attendance(models.Model):

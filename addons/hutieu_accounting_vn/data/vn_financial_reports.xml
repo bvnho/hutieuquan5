@@ -3,6 +3,7 @@
 <odoo>
     <record id="b02" model="account.financial.report">
         <field name="name">Báo cáo kết quả hoạt động kinh doanh (B02-DN)</field>
+        <field name="dynamic_total" eval="False"/>
         <field name="sequence">1</field>
         <field name="type">sum</field>
         <field name="sign">-1</field>
@@ -366,6 +367,8 @@
     </record>
     <record id="b01" model="account.financial.report">
         <field name="name">Bảng cân đối kế toán (B01-DN)</field>
+        <field name="dynamic_date_mode">as_of</field>
+        <field name="dynamic_total" eval="False"/>
         <field name="sequence">2</field>
         <field name="type">sum</field>
         <field name="sign">1</field>

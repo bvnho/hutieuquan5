@@ -33,12 +33,12 @@ class Operation(models.AbstractModel):
 
 class Ticket(models.Model):
     _name = "hutieu.ticket"
-    _inherit = "hutieu.operation"
+    _inherit = ["hutieu.operation", "mail.thread", "mail.activity.mixin"]
     _description = "Phiếu hỗ trợ"
     _order = "priority desc, id desc"
 
     priority = fields.Selection([("0", "Thường"), ("1", "Cao"), ("2", "Khẩn")],
-                                string="Ưu tiên", required=True, default="0")
+                                string="Ưu tiên", required=True, default="0", tracking=True)
     state = fields.Selection([("new", "Mới"), ("doing", "Đang xử lý"), ("done", "Đã xử lý"),
                               ("cancel", "Đã hủy")], string="Trạng thái", default="new",
                              required=True, group_expand=True)
@@ -49,6 +49,7 @@ class Ticket(models.Model):
     def mobile_options(self):
         self.check_access("read")
         company = self.env.company
+        planning_companies = company | self.env.user.company_ids
         booking = self.env["hutieu.appointment"].has_access("read")
         employees = self.env["hr.employee.public"].search([("company_id", "=", company.id)])
         tables = self.env["restaurant.table"].search([
@@ -58,7 +59,7 @@ class Ticket(models.Model):
         tabs = {}
         for key, title, extra in [
             ("ticket", "Helpdesk", ["priority", "deadline", "resolution"]),
-            ("shift", "Kế hoạch", ["start_at", "end_at"]),
+            ("shift", "Kế hoạch", ["company_id", "start_at", "end_at"]),
             ("appointment", "Lịch hẹn", ["start_at", "end_at", "phone", "guests", "table_id"]),
         ]:
             if key == "appointment" and not booking:
@@ -78,6 +79,7 @@ class Ticket(models.Model):
                 "cancel": ["#ebedef", "#49525b"],
             },
             "company": company.id, "booking": booking,
+            "planning_companies": [{"id": branch.id, "name": branch.name} for branch in planning_companies],
             "plan": self.env["hutieu.shift"].has_access("create"),
             "employees": [{"id": e.id, "name": e.name} for e in employees],
             "tables": [{"id": t.id, "name": t.display_name, "seats": t.seats} for t in tables],
@@ -105,7 +107,7 @@ class Shift(models.Model):
     _description = "Kế hoạch làm việc"
 
     employee_id = fields.Many2one(required=True)
-    state = fields.Selection([("new", "Dự kiến"), ("ready", "Đã xếp ca"), ("done", "Hoàn tất"),
+    state = fields.Selection([("new", "Nháp"), ("ready", "Đã công bố"), ("done", "Hoàn tất"),
                               ("cancel", "Đã hủy")], string="Trạng thái", default="new", required=True)
     # PostgreSQL serializes conflicting reservations, including two simultaneous RPCs.
     # Half-open intervals let the next shift start exactly as the last one ends.

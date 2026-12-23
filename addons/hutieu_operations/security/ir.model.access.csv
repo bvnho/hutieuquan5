@@ -5,3 +5,21 @@ shift_cashier,shift cashier,model_hutieu_shift,hutieu_shop.group_hutieu_cashier,
 shift_kitchen,shift kitchen,model_hutieu_shift,hutieu_shop.group_hutieu_kitchen,1,0,0,0
 shift_manager,shift manager,model_hutieu_shift,hutieu_shop.group_hutieu_manager,1,1,1,0
 appointment_cashier,appointment cashier,model_hutieu_appointment,hutieu_shop.group_hutieu_cashier,1,1,1,0
+team_user,team user,model_hutieu_helpdesk_team,hutieu_shop.group_hutieu_kitchen,1,0,0,0
+team_cashier,team cashier,model_hutieu_helpdesk_team,hutieu_shop.group_hutieu_cashier,1,0,0,0
+team_manager,team manager,model_hutieu_helpdesk_team,hutieu_shop.group_hutieu_manager,1,1,1,1
+stage_user,stage user,model_hutieu_helpdesk_stage,base.group_user,1,0,0,0
+stage_manager,stage manager,model_hutieu_helpdesk_stage,hutieu_shop.group_hutieu_manager,1,1,1,1
+sla_user,sla user,model_hutieu_helpdesk_sla,base.group_user,1,0,0,0
+sla_manager,sla manager,model_hutieu_helpdesk_sla,hutieu_shop.group_hutieu_manager,1,1,1,1
+tag_user,tag user,model_hutieu_helpdesk_tag,base.group_user,1,0,0,0
+tag_manager,tag manager,model_hutieu_helpdesk_tag,hutieu_shop.group_hutieu_manager,1,1,1,1
+ttype_user,ticket type user,model_hutieu_helpdesk_ticket_type,base.group_user,1,0,0,0
+ttype_manager,ticket type manager,model_hutieu_helpdesk_ticket_type,hutieu_shop.group_hutieu_manager,1,1,1,1
+ticket_manager,ticket manager,model_hutieu_ticket,hutieu_shop.group_hutieu_manager,1,1,1,1
+role_user,role user,model_hutieu_planning_role,base.group_user,1,0,0,0
+role_manager,role manager,model_hutieu_planning_role,hutieu_shop.group_hutieu_manager,1,1,1,1
+template_user,template user,model_hutieu_shift_template,base.group_user,1,0,0,0
+template_manager,template manager,model_hutieu_shift_template,hutieu_shop.group_hutieu_manager,1,1,1,1
+atype_user,appointment type user,model_hutieu_appointment_type,base.group_user,1,0,0,0
+atype_manager,appointment type manager,model_hutieu_appointment_type,hutieu_shop.group_hutieu_manager,1,1,1,1

@@ -5,8 +5,11 @@ import pytz
 
 from odoo import Command, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.fields import Domain
 
 MANAGER = "hutieu_shop.group_hutieu_manager"
+BROTH_DOMAIN = [("hutieu_type", "=", "broth"), ("is_storable", "=", True), ("active", "=", True)]
+INGREDIENT_DOMAIN = [("hutieu_type", "=", "ingredient"), ("is_storable", "=", True), ("active", "=", True)]
 
 
 class HutieuBrothBatch(models.Model):
@@ -34,16 +37,17 @@ class HutieuBrothBatch(models.Model):
     user_id = fields.Many2one("res.users", "Người nấu", default=lambda self: self.env.user, tracking=True)
     product_id = fields.Many2one(
         "product.product", "Nước lèo", required=True, check_company=True,
-        domain=[("hutieu_type", "=", "broth")],
-        default=lambda self: self.env["product.product"].search([("hutieu_type", "=", "broth")], limit=1),
+        domain=BROTH_DOMAIN,
+        default=lambda self: self.env["product.product"].search(BROTH_DOMAIN, limit=1),
     )
     uom_id = fields.Many2one(related="product_id.uom_id", string="Đơn vị")
     bom_id = fields.Many2one(
         "mrp.bom", "Công thức",
-        domain="[('product_tmpl_id', '=', product_tmpl_id), ('type', '=', 'normal')]",
+        domain="[('id', 'in', allowed_bom_ids)]",
         compute="_compute_bom_id", store=True, readonly=False, check_company=True,
     )
     product_tmpl_id = fields.Many2one(related="product_id.product_tmpl_id")
+    allowed_bom_ids = fields.Many2many("mrp.bom", compute="_compute_allowed_bom_ids")
     qty_planned = fields.Float("Số lít dự kiến", digits="Product Unit", default=50.0)
     qty_cooked = fields.Float("Số lít nấu được", digits="Product Unit", tracking=True)
     line_ids = fields.One2many("hutieu.broth.batch.line", "batch_id", "Nguyên liệu đã dùng", copy=True)
@@ -66,13 +70,42 @@ class HutieuBrothBatch(models.Model):
     )
     note = fields.Text("Ghi chú")
 
+    def _allowed_bom_domain(self):
+        self.ensure_one()
+        picking_type = self.warehouse_id.manu_type_id
+        if not self.product_id or not self.company_id or not picking_type:
+            return Domain.FALSE
+        return self.env["mrp.bom"]._bom_find_domain(
+            self.product_id, picking_type=picking_type,
+            company_id=self.company_id.id, bom_type="normal",
+        )
+
+    @api.depends("product_id", "company_id", "warehouse_id.manu_type_id")
+    def _compute_allowed_bom_ids(self):
+        Bom = self.env["mrp.bom"]
+        for batch in self:
+            batch.allowed_bom_ids = Bom.search(batch._allowed_bom_domain()) if Bom.has_access("read") else Bom
+
     @api.depends("product_id", "company_id", "warehouse_id")
     def _compute_bom_id(self):
         for batch in self:
-            batch.bom_id = self.env["mrp.bom"]._bom_find(
-                batch.product_id, picking_type=batch.warehouse_id.manu_type_id,
-                company_id=batch.company_id.id, bom_type="normal",
-            )[batch.product_id] if batch.product_id else False
+            batch.bom_id = self.env["mrp.bom"].search(
+                batch._allowed_bom_domain(), order="sequence, product_id, id", limit=1,
+            )
+
+    @api.constrains("product_id", "bom_id", "company_id", "warehouse_id")
+    def _check_broth_and_bom(self):
+        for batch in self:
+            if not batch.product_id.filtered_domain(BROTH_DOMAIN):
+                raise ValidationError("Chọn sản phẩm Nước lèo đang hoạt động và có theo dõi tồn kho.")
+            if batch.bom_id and not batch.bom_id.filtered_domain(batch._allowed_bom_domain()):
+                raise ValidationError("Chọn công thức sản xuất phù hợp với loại nước lèo và chi nhánh của nồi.")
+
+    def _require_bom(self):
+        self.ensure_one()
+        self._check_broth_and_bom()
+        if not self.bom_id:
+            raise UserError("Chọn công thức sản xuất nước lèo trước khi tiếp tục.")
 
     @api.depends("line_ids.cost", "qty_cooked")
     def _compute_cost(self):
@@ -112,7 +145,9 @@ class HutieuBrothBatch(models.Model):
             vals.update(state="draft", production_id=False)
             if vals.get("name", "Mới") == "Mới":
                 vals["name"] = self.env["ir.sequence"].next_by_code("hutieu.broth.batch") or "Mới"
-        return super().create(vals_list)
+        batches = super().create(vals_list)
+        batches._check_broth_and_bom()
+        return batches
 
     @api.constrains("qty_cooked", "qty_planned")
     def _check_volume(self):
@@ -146,10 +181,7 @@ class HutieuBrothBatch(models.Model):
         """Điền nguyên liệu theo công thức, nhân theo số lít dự kiến."""
         self._check_open_batch()
         for batch in self:
-            if batch.state != "draft":
-                raise UserError("Chỉ điền công thức khi nồi đang chuẩn bị.")
-            if not batch.bom_id:
-                raise UserError("Chưa có công thức (BOM) cho %s." % batch.product_id.display_name)
+            batch._require_bom()
             bom = batch.bom_id
             bom_qty = bom.product_uom_id._compute_quantity(bom.product_qty, batch.uom_id)
             factor = (batch.qty_planned or bom_qty) / bom_qty
@@ -168,6 +200,8 @@ class HutieuBrothBatch(models.Model):
         for batch in self:
             if batch.state != "draft":
                 continue
+            batch._require_bom()
+            batch.line_ids._check_ingredient()
             if batch.qty_cooked <= 0:
                 raise UserError("Nhập số lít nấu được trước khi hoàn tất.")
             if not any(line.qty > 0 for line in batch.line_ids):
@@ -241,12 +275,21 @@ class HutieuBrothBatchLine(models.Model):
 
     batch_id = fields.Many2one("hutieu.broth.batch", required=True, ondelete="cascade", index=True)
     product_id = fields.Many2one(
-        "product.product", "Nguyên liệu", required=True, domain=[("hutieu_type", "=", "ingredient")]
+        "product.product", "Nguyên liệu", required=True, domain=INGREDIENT_DOMAIN,
     )
     qty = fields.Float("Số lượng", digits="Product Unit", required=True, default=1.0)
     uom_id = fields.Many2one(related="product_id.uom_id", string="Đơn vị")
     currency_id = fields.Many2one(related="batch_id.currency_id")
     cost = fields.Monetary("Chi phí", compute="_compute_cost", store=True, groups=MANAGER)
+
+    @api.constrains("product_id", "batch_id")
+    def _check_ingredient(self):
+        for line in self:
+            product = line.product_id
+            if not product.filtered_domain(INGREDIENT_DOMAIN):
+                raise ValidationError("Chỉ chọn nguyên liệu đang hoạt động và có theo dõi tồn kho.")
+            if not product.filtered_domain(product._check_company_domain(line.batch_id.company_id)):
+                raise ValidationError("Nguyên liệu phải dùng được tại công ty của nồi nước lèo.")
 
     @api.constrains("qty")
     def _check_quantity(self):

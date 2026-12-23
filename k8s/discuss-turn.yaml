@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hutieu-discuss-turn
+  labels: {app: hutieu, component: discuss-turn}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: hutieu, component: discuss-turn}
+  template:
+    metadata:
+      labels: {app: hutieu, component: discuss-turn}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: turn
+          image: coturn/coturn:4.19.2-r0@sha256:ccdbc51e6f072130b0fc9eebda21f8d026d0a25581746c52557e887818011a3f
+          command: [turnserver]
+          args:
+            - -n
+            - --realm=hutieu-discuss
+            - --lt-cred-mech
+            - --user=$(TURN_USER):$(TURN_PASSWORD)
+            - --listening-ip=$(POD_IP)
+            - --relay-ip=$(POD_IP)
+            - --listening-port=3478
+            - --min-port=49160
+            - --max-port=49223
+            # Both clients use this pod's relay. Deny forwarding to other hosts.
+            - --allowed-peer-ip=$(POD_IP)
+            - --denied-peer-ip=0.0.0.0-255.255.255.255
+            - --no-udp
+            - --no-tcp-relay
+            - --no-tls
+            - --no-multicast-peers
+            - --total-quota=32
+            - --max-bps=2000000
+            - --relay-threads=2
+            - --log-file=stdout
+          env:
+            - name: POD_IP
+              valueFrom: {fieldRef: {fieldPath: status.podIP}}
+            - name: TURN_USER
+              valueFrom: {secretKeyRef: {name: hutieu-discuss-turn, key: username}}
+            - name: TURN_PASSWORD
+              valueFrom: {secretKeyRef: {name: hutieu-discuss-turn, key: credential}}
+          ports:
+            - {name: turn, containerPort: 3478, protocol: TCP}
+          readinessProbe:
+            tcpSocket: {port: turn}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL], add: [NET_BIND_SERVICE]}
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {cpu: "1", memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hutieu-discuss-turn
+  labels: {app: hutieu, component: discuss-turn}
+spec:
+  # ClusterIP theo yêu cầu quản trị cụm: không mở NodePort. Ra Internet do hạ tầng trỏ một cổng TCP công khai
+  # vào service này (vd. qua ingress-nginx tcp-services), rồi đăng ký địa chỉ công khai đó cho Odoo
+  # bằng deploy_discuss_turn.py --public-host <tên miền> --public-port <cổng>.
+  type: ClusterIP
+  selector: {app: hutieu, component: discuss-turn}
+  ports:
+    - {name: turn, port: 3478, targetPort: turn, protocol: TCP}

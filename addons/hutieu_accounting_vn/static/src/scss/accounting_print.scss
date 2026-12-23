@@ -1,0 +1,132 @@
+.o_hutieu_accounting_print,
+.o_om_report {
+    font-family: "Hutieu Roboto", Roboto, "DejaVu Sans", sans-serif;
+    font-variant-numeric: lining-nums tabular-nums;
+    line-height: 1.35;
+}
+
+.o_hutieu_document_print {
+    font-size: 10pt;
+
+    .address {
+        margin-bottom: 4mm !important;
+    }
+
+    .page > h3:first-child {
+        margin-top: 0;
+    }
+}
+
+.o_hutieu_report_brand {
+    width: 100%;
+    margin-bottom: 3mm;
+    color: #4b5563;
+    font-size: 8.5pt;
+    border: 0 !important;
+
+    td {
+        vertical-align: middle;
+        padding: 0;
+        border: 0 !important;
+    }
+
+    .o_hutieu_brand_logo {
+        width: 27mm;
+        padding-right: 4mm;
+
+        img {
+            max-width: 23mm;
+            max-height: 17mm;
+        }
+    }
+
+    strong {
+        color: #2b2b2b;
+        font-size: 11pt;
+    }
+
+    .o_hutieu_brand_tagline {
+        width: 36%;
+        padding-left: 4mm;
+        text-align: right;
+    }
+}
+
+.o_hutieu_accounting_print {
+    h2,
+    h3 {
+        page-break-after: avoid;
+    }
+
+    .o_hutieu_report_filter {
+        display: inline-block;
+        min-width: 20%;
+        max-width: 100%;
+        padding: 0 1.5em 0.35em 0;
+        vertical-align: top;
+    }
+
+    .o_om_report .o_hutieu_report_filters {
+        margin-top: 8px;
+        margin-bottom: 5px;
+    }
+
+    .o_omr_lines {
+        thead {
+            display: table-header-group;
+        }
+
+        tr {
+            page-break-inside: avoid;
+        }
+
+        thead th {
+            text-align: left;
+        }
+
+        .o_omr_num {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .o_omr_head_group {
+            text-align: center;
+        }
+
+        .o_omr_group,
+        .o_omr_section {
+            font-weight: 700;
+        }
+
+        .o_omr_opening,
+        .o_omr_closing {
+            font-style: italic;
+        }
+
+        .o_omr_negative {
+            color: #b42318;
+        }
+    }
+
+    .o_omr_pdf[dir="rtl"] .o_omr_lines thead th:not(.o_omr_head_group):not(.o_omr_num) {
+        text-align: right;
+    }
+
+    .o_omr_pdf[dir="rtl"] .o_omr_lines .o_omr_num {
+        text-align: left;
+    }
+}
+
+.o_hutieu_report_footer {
+    padding-top: 1.5mm;
+    border-top: 1px solid #d1d5db;
+    color: #6b7280;
+    font-size: 8pt;
+    text-align: right;
+
+    .o_hutieu_footer_meta {
+        float: left;
+        max-width: 82%;
+        text-align: left;
+    }
+}
