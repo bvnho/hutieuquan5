@@ -7,17 +7,17 @@
 Sau khi cập nhật mã Python trong addons/hutieu_shop, chạy docker compose restart odoo vào lúc quầy rảnh để nạp API. Không chạy lại init_db.ps1 vì lệnh đó xóa dữ liệu. Không cần thay đổi cấu trúc dữ liệu.
 
 1. Đăng nhập bằng tài khoản Odoo có quyền POS và hồ sơ nhân viên. Tài khoản chỉ có PIN máy tính tiền cần được liên kết với tài khoản nội bộ trước khi dùng trên app.
-2. Nhấn **Bán hàng**. Nếu chưa có ca, bắt đầu ca tại quầy trên Odoo. Khi ca chờ kiểm tiền, người phụ trách hoặc quản lý có thể nhập số dư và xác nhận mở ca ngay trong app.
-3. Chọn món, món thêm và nước uống. Bấm **Xem đơn** để kiểm tra số lượng và tổng. Giỏ trước khi thanh toán chỉ nằm trong bộ nhớ, thoát màn hình bán hàng sẽ bỏ giỏ.
+2. Mở tab **Bán hàng**. Nếu quầy chưa mở ca, vào mục **Ca**, nhập tiền đầu ca và bấm **Mở ca**. Cuối ngày cũng ở mục **Ca**: xem tổng kết, nhập tiền mặt đếm được rồi **Đóng ca**.
+3. Chọn **Mang về** hoặc bàn và số khách. Bấm món hủ tiếu để chọn topping, số tô và ghi chú cho bếp; đồ uống bấm là thêm luôn. Bấm **Xem đơn & thanh toán** để kiểm tra. Giỏ trước khi thanh toán chỉ nằm trong bộ nhớ.
 4. Với tiền mặt, nhập số tiền thực nhận để tính tiền trả khách. Với thẻ hoặc phương thức ngân hàng thủ công, phải kiểm tra giao dịch bên ngoài thành công rồi mới xác nhận. Ứng dụng không thu thập thông tin thẻ, không tự gửi yêu cầu trừ tiền tới ngân hàng.
-5. Bấm **Đã nhận tiền · Hoàn tất đơn**. Odoo tạo đơn POS đã thanh toán kèm dòng tiền thừa nếu có, xuất kho theo quầy và định lượng kit, cập nhật báo cáo. Biên nhận hiển thị mã đơn và phiếu xuất. Nếu xuất kho lỗi, Odoo hoàn tác đơn và thanh toán nội bộ. Đối chiếu riêng tiền đã thu bên ngoài.
+5. Bấm **Thanh toán**. Odoo tạo đơn POS đã thanh toán kèm dòng tiền thừa nếu có, xuất kho theo quầy và định lượng kit, cập nhật báo cáo. Biên nhận hiển thị mã đơn và phiếu xuất. Nếu xuất kho lỗi, Odoo hoàn tác đơn và thanh toán nội bộ. Đối chiếu riêng tiền đã thu bên ngoài.
 6. Khi mất kết nối, mở lại **Bán hàng** trên cùng thiết bị, máy chủ, database và tài khoản, nhấn **Đồng bộ lại**. Mã giao dịch được lưu trước khi gửi. Không thu tiền lần nữa hay tạo đơn mới trên máy khác khi chưa đối chiếu.
 
 Hỗ trợ cấu hình của quán dùng VND, giá niêm yết nguyên đồng, không thuế, không bảng giá riêng, không làm tròn tiền mặt và xuất kho tức thời. Chỉ hiện sản phẩm thuộc danh mục quầy có theo dõi tồn hoặc có công thức kit, không quản lý lô. Món chưa đủ điều kiện cần cấu hình trên Odoo. Việc xuất kho tuân theo Odoo và có thể khiến tồn kho âm. Chưa hỗ trợ bán ngoại tuyến, ghi nợ hoặc thiết bị thanh toán tích hợp.
 
 ## Chạy thử
 
-Khởi động Odoo bằng docker compose up -d trong thư mục hutieu. Từ mobile chạy flutter pub get rồi flutter run với máy ảo đang mở. Android Emulator dùng http://10.0.2.2:8069 và database hutieu. iOS Simulator dùng http://localhost:8069 nếu Odoo chạy trên cùng máy Mac. Trên điện thoại thật dùng địa chỉ HTTPS có chứng chỉ hợp lệ và truy cập được từ thiết bị. Docker hiện chỉ mở cổng trên localhost.
+Khởi động Odoo bằng docker compose up -d trong thư mục hutieu (cổng 8071), hoặc nối lên cụm bằng k8s/ket_noi_cum.ps1 (cổng 8069). Từ mobile chạy flutter pub get rồi flutter run với máy ảo đang mở. Máy ảo Android dùng http://10.0.2.2:<cổng> (trong máy ảo, localhost là chính máy ảo). Máy ảo iPhone dùng http://localhost:<cổng>. Điện thoại thật ở bản chạy thử dùng địa chỉ máy tính trong cùng Wi-Fi (ten-may.local hoặc 192.168.x.x). Bản phát hành chỉ nhận HTTPS; điền sẵn địa chỉ khi build bằng --dart-define=ODOO_URL=https://... Build iOS xem HUONG_DAN_BUILD_IOS.md.
 
 ## Kiểm tra và đóng gói
 
@@ -32,9 +32,9 @@ Trên Windows, đặt JAVA_HOME trỏ đến JDK 21 trong phiên PowerShell trư
 Chỉ dùng bản sao riêng có tên bắt đầu bằng hutieu_mobile_test_. Script scripts/check_mobile_pos.py chạy trong odoo shell của bản sao để kiểm tra định lượng, quyền thu ngân, tiền thừa và chống trùng rồi rollback. Test test/pos_rpc_test.dart ghi một đơn thật vào bản sao khi đặt TEST_POS_DISPOSABLE_DB bằng tên bản sao và TEST_ODOO_PASSWORD bằng mật khẩu admin. Máy chủ thử nghiệm phải nghe tại 127.0.0.1 cổng 18069 và chỉ phục vụ database đó.
 ## Công việc trên Odoo và điện thoại
 
-Vào **Quán hủ tiếu → Công việc** trên web hoặc **Công việc** trên Android và iOS. Đăng nhập cùng máy chủ và cùng cơ sở dữ liệu. Màn hình dùng chung tên mục, trường dữ liệu, màu và trạng thái từ module hutieu_operations.
+Helpdesk, Kế hoạch và Lịch hẹn là **ba app riêng** như Odoo. Trên web chọn app trong danh sách ứng dụng; trên Android và iOS mở tab **Ứng dụng** rồi chọn app, thanh dưới đổi thành menu của app (vd. Helpdesk: Tổng quan · Phiếu · Báo cáo · Cấu hình). Đăng nhập cùng máy chủ và cùng cơ sở dữ liệu. Màn hình dùng chung trường dữ liệu và trạng thái từ module hutieu_operations.
 
-- **Helpdesk** cho phép tạo phiếu, chọn ưu tiên, hạn xử lý, người phụ trách và ghi cách giải quyết. Nhân viên thấy phiếu tự tạo hoặc được giao. Quản lý xem tất cả trong công ty. Web có thêm bảng kéo thả theo trạng thái.
+- **Helpdesk** cho phép tạo phiếu theo đội hỗ trợ, chọn khách hàng, loại phiếu, thẻ, ưu tiên (sao), hạn xử lý, người phụ trách và ghi cách giải quyết. Phiếu đi qua các giai đoạn Mới → Đang xử lý → Đã giải quyết; hạn SLA tự tính theo ưu tiên. Trên app, hàng nút giai đoạn thay cho cột kanban. Nhân viên thấy phiếu tự tạo hoặc được giao. Quản lý xem tất cả trong công ty. Web có thêm bảng kéo thả theo trạng thái.
 - **Kế hoạch** là lịch làm việc và phân ca. Quản lý chọn ngày, bấm Mới, đặt tên ca, chọn nhân viên, giờ bắt đầu và kết thúc rồi chọn Đã xếp ca và lưu. Chuyển giữa lịch ngày và tuần bằng nút trên thanh công cụ. Tìm theo tên nhân viên. Nhân viên chỉ đọc được ca của mình, kể cả ca dự kiến. Cần liên kết tài khoản nội bộ với hồ sơ nhân viên để xem lịch trên app. Hồ sơ chỉ có PIN vẫn được xếp ca.
 - **Lịch hẹn** dành cho thu ngân và quản lý. Ghi tên khách, điện thoại, thời gian, số khách và chọn bàn POS hoặc nhân viên tiếp khách. Các lịch riêng không đặt bàn được kiểm tra trùng theo nhân viên. Đặt bàn kiểm tra số chỗ và trùng giờ theo bàn. Đây là lịch nội bộ của quán.
 
@@ -48,7 +48,7 @@ Khi có mạng, hai phía đọc cùng bản ghi. Màn hình tổng quan cập n
 
 ### Từ lịch làm việc đến phiếu lương
 
-1. Trong **Công việc → Kế hoạch**, quản lý mở ca và chọn **Cách tính lương**. Mặc định là **Lương tháng**. Nếu chọn **Theo giờ** hoặc **Cố định theo ca**, nhập đơn giá bằng đồng rồi lưu.
+1. Trong app **Kế hoạch → Lịch ca**, quản lý mở ca và chọn **Cách tính lương**. Mặc định là **Lương tháng**. Nếu chọn **Theo giờ** hoặc **Cố định theo ca**, nhập đơn giá bằng đồng rồi lưu.
 2. Nhân viên vào và ra ca trong **Chấm công**. Mục **Kế hoạch hôm nay** trong app hiển thị các ca đã xếp hoặc đã hoàn tất. Odoo đối chiếu các lần chấm công của đúng nhân viên, chỉ tính phần nằm trong giờ đã xếp và loại khoảng trùng. Ca qua đêm thuộc tháng bắt đầu ca theo giờ Việt Nam.
 3. Quản lý đánh dấu ca hoàn tất sau khi kiểm tra giờ ra. Ca theo giờ tính theo thời gian thực làm trong ca, ca cố định trả đủ đơn giá khi có thời gian thực làm. Không tự cộng tiền ngoài giờ hay hệ số ca đêm. Ca đã hủy được bỏ qua.
 4. Bấm **Bảng công tháng** ngay trên thẻ ca để xem tổng tiền trước phụ cấp và khấu trừ. Nhân viên chỉ xem được bảng công của mình. Để lập phiếu theo ca, nhân viên cần một hợp đồng hiệu lực trong kỳ và mọi ca chưa hủy trong tháng phải đã hoàn tất, có đơn giá và đủ chấm công. Không gộp lương tháng và lương ca cho cùng kỳ.
@@ -62,7 +62,7 @@ Kiểm thử lương ca dùng bản sao riêng có tên bắt đầu bằng huti
 
 ## Không gian nội bộ
 
-Trên Odoo web, mở **Quán hủ tiếu → Không gian nội bộ**. Trên app, mở **Công việc** rồi bấm biểu tượng thư mục ở góc trên. Máy chủ cần cài `hutieu_workspace`. App dùng cùng cơ sở dữ liệu, trạng thái và phân quyền với web.
+Trên Odoo web, mở **Quán hủ tiếu → Không gian nội bộ**. Trên app, mở tab **Ứng dụng → Quán hủ tiếu → Không gian nội bộ**. Máy chủ cần cài `hutieu_workspace`. App dùng cùng cơ sở dữ liệu, trạng thái và phân quyền với web.
 
 - **Tài liệu** cho phép quản lý tải một tệp tối đa 5 MB cho mỗi tài liệu. Nhân viên có thể tải tài liệu đã công bố.
 - **Kiến thức** lưu bài viết theo chủ đề. Quản lý soạn, công bố và lưu trữ bài.
@@ -97,4 +97,4 @@ Web và Flutter lấy cấu hình TURN từ cùng phiên gọi Odoo. Khi dựng 
 python k8s/deploy_discuss_turn.py --kubeconfig "<kubeconfig>" --namespace "<namespace>" --database hutieu
 ```
 
-Máy gọi và máy nhận cần truy cập được cổng TCP của TURN qua mạng nội bộ hoặc VPN. Dùng `--host` khi địa chỉ nút nhìn thấy từ máy triển khai khác với địa chỉ dành cho các thiết bị gọi.
+Service TURN chạy dạng ClusterIP và chỉ cần một cổng TCP. Khi hạ tầng đã trỏ một cổng TCP công khai vào service, thêm `--public-host <tên miền> --public-port <cổng>` để Odoo báo đúng địa chỉ cho các thiết bị gọi. Chưa có cổng công khai thì chat vẫn dùng được, gọi điện chỉ chạy khi hai máy cùng mạng Wi-Fi.
