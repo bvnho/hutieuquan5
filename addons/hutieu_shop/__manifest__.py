@@ -1,6 +1,6 @@
 {
     "name": "Quản lý quán hủ tiếu",
-    "version": "19.0.1.1.0",
+    "version": "19.0.1.2.0",
     "category": "Sales/Point of Sale",
     "summary": "Thực đơn, định lượng, nồi nước lèo, tồn kho nguyên liệu và báo cáo doanh số cho quán / chuỗi quán hủ tiếu",
     "description": """
@@ -22,6 +22,7 @@ Quản lý quán hủ tiếu trên Odoo Community
         "data/product_data.xml",
         "data/bom_data.xml",
         "data/server_actions.xml",
+        "data/viet_hoa.xml",
         "views/product_views.xml",
         "views/broth_batch_views.xml",
         "report/sale_report_views.xml",

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Mỗi lần cập nhật module: đổi tên "Walk-in Customer" thành "Khách lẻ", sửa nhãn "Khóa học" -> "Đợt món" -->
+    <function model="pos.config" name="_hutieu_viet_hoa"/>
+</odoo>
