@@ -37,3 +37,59 @@ $ht-action-tint: #eaf2ff;
         --ht-canvas: light-dark(#f4f7fb, #192130);
     }
 }
+
+@mixin ht-primary-button {
+    --btn-color: var(--ht-on-primary);
+    --btn-bg: var(--ht-primary);
+    --btn-border-color: var(--ht-primary);
+    --btn-hover-color: var(--ht-on-primary);
+    --btn-hover-bg: var(--ht-primary-hover);
+    --btn-hover-border-color: var(--ht-primary-hover);
+    --btn-active-color: var(--ht-on-primary);
+    --btn-active-bg: var(--ht-primary-active);
+    --btn-active-border-color: var(--ht-primary-active);
+    --btn-disabled-color: var(--ht-on-primary);
+    --btn-disabled-bg: var(--ht-primary);
+    --btn-disabled-border-color: var(--ht-primary);
+}
+
+@mixin ht-secondary-button {
+    --btn-color: var(--ht-text);
+    --btn-bg: var(--ht-header);
+    --btn-border-color: var(--ht-control-border);
+    --btn-hover-color: var(--ht-blue);
+    --btn-hover-bg: var(--ht-hover);
+    --btn-hover-border-color: var(--ht-blue);
+    --btn-active-color: var(--ht-blue);
+    --btn-active-bg: var(--ht-hover);
+    --btn-active-border-color: var(--ht-blue);
+    --btn-disabled-color: var(--ht-muted);
+    --btn-disabled-bg: var(--ht-header);
+    --btn-disabled-border-color: var(--ht-border);
+}
+
+@mixin ht-pos-palette {
+    $steel: #344e70;
+    --ht-primary: #{$steel};
+    --ht-primary-hover: #2b4262;
+    --ht-primary-active: #233750;
+    --ht-blue: #{$steel};
+    --ht-text: #263347;
+    --ht-muted: #52657d;
+    --ht-canvas: #eef2f7;
+    --ht-border: #d7e0eb;
+    --ht-control-border: #697e98;
+    --ht-hover: #e2eaf4;
+    --primary-rgb: #{red($steel)}, #{green($steel)}, #{blue($steel)};
+    --primary-bg-subtle: var(--ht-hover);
+
+    @supports (color: light-dark(white, black)) {
+        --ht-blue: light-dark(#{$steel}, #a9c3e4);
+        --ht-text: light-dark(#263347, #edf3ff);
+        --ht-muted: light-dark(#52657d, #b0c7e5);
+        --ht-canvas: light-dark(#eef2f7, #192130);
+        --ht-border: light-dark(#d7e0eb, #36465d);
+        --ht-control-border: light-dark(#697e98, #8096b5);
+        --ht-hover: light-dark(#e2eaf4, #293f62);
+    }
+}

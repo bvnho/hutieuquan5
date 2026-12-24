@@ -1,7 +1,6 @@
 # Hợp đồng lương mẫu cho demo (chạy sau setup_staff.py). Số liệu ước lượng, sửa theo thực tế.
 from datetime import date
 struct = env.ref("hutieu_payroll_vn.structure_vn_monthly")
-cal = env.company.resource_calendar_id
 SAMPLE = {  # tên: (lương tháng, đóng BH, người phụ thuộc, phụ cấp)
     "Phạm Thị Lan": (14_000_000, True, 1, 1_000_000),
     "Lê Văn Hùng": (9_000_000, True, 2, 500_000),
@@ -14,7 +13,7 @@ for name, (wage, insured, deps, alw) in SAMPLE.items():
         continue
     emp.write({"hutieu_insured": insured, "hutieu_dependents": deps, "hutieu_allowance": alw})
     version = emp.version_id
-    vals = {"wage": wage, "struct_id": struct.id, "resource_calendar_id": cal.id}
+    vals = {"wage": wage, "struct_id": struct.id, "resource_calendar_id": emp.company_id.resource_calendar_id.id}
     if not version.contract_date_start:
         vals["contract_date_start"] = date(date.today().year, 1, 1)
     version.write(vals)

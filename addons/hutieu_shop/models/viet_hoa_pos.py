@@ -9,8 +9,20 @@ from odoo import api, models
 SUA_DICH_WEB = {
     "point_of_sale": {
         "Register": "Quầy",
+        "Backend": "Về trang quản trị",
+        "Customer": "Khách",
+        ": Add ": ": ",
+        "Add a ": "",
+        "UNSELECT": "Bỏ chọn",
+        "Need an invoice?": "Cần xuất hóa đơn?",
+        "Optional Products": "Thêm topping?",
+        "Order saved for later": "Đã lưu đơn. Mở lại ở mục Đơn hàng.",
+        "Local Network Access": "Truy cập mạng nội bộ",
     },
     "pos_restaurant": {
+        "New": "Đơn mới",
+        "Guests": "Số khách",
+        "Fired": "Đã gửi bếp",
         "Course": "Đợt món",
         "Course %s fired": "Đã gửi bếp đợt %s",
         "Fire %s": "Gửi bếp %s",
@@ -18,6 +30,15 @@ SUA_DICH_WEB = {
         'Transfer all products of "%s" into:': 'Chuyển tất cả món của "%s" sang:',
         "Set Tab": "Đặt tên đơn",
     },
+}
+
+
+# Ghi chú nhanh mẫu của Odoo (tiếng Anh) -> ghi chú hay dùng ở quán hủ tiếu
+GHI_CHU_NHANH = {
+    "Wait": "Ít bánh",
+    "To Serve": "Không hành",
+    "Emergency": "Không giá",
+    "No Dressing": "Ít béo",
 }
 
 
@@ -46,6 +67,14 @@ class PosConfig(models.Model):
         khach = self.env.ref("l10n_vn_edi_viettel_pos.partner_walk_in_customer", raise_if_not_found=False)
         if khach and khach.name == "Walk-in Customer":
             khach.name = "Khách lẻ"
+        # Chỉ đổi khi còn tên mẫu, để không ghi đè ghi chú quán đã tự sửa.
+        ghi_chu = self.env["pos.note"].search([])
+        ten = set(ghi_chu.mapped("name"))
+        mau = ghi_chu.filtered(lambda n: n.name in GHI_CHU_NHANH and GHI_CHU_NHANH[n.name] not in ten)
+        for note in mau:
+            note.name = GHI_CHU_NHANH[note.name]
+        if mau and "Mang về" not in ten:
+            self.env["pos.note"].create({"name": "Mang về", "sequence": 5, "color": 5})
         # Nhãn trường / lựa chọn trong phần quản lý (bản dịch lưu trong CSDL).
         fields_ = self.env["ir.model.fields"]
         for model, name in (("pos.order", "course_ids"), ("pos.order.line", "course_id")):

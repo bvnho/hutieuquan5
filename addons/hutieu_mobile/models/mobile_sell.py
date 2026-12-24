@@ -2,7 +2,7 @@
 
 Dùng lại các bước kiểm tra của hutieu_shop (quyền thu ngân, ca, thực đơn, phương thức thanh toán).
 """
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytz
 
@@ -45,7 +45,7 @@ class HutieuMobileSell(models.Model):
         menu = {p.id: p for p in products}
         commands, total = [], 0
 
-        def add(row, prefix="", note=""):
+        def add(row, prefix="", note="", uuid=None, dish_uuid=False):
             nonlocal total
             if not isinstance(row, dict):
                 raise UserError("Dòng hàng không hợp lệ.")
@@ -59,18 +59,20 @@ class HutieuMobileSell(models.Model):
                 "product_id": product.id, "full_product_name": prefix + product.display_name, "qty": qty,
                 "price_unit": price, "price_subtotal": subtotal, "price_subtotal_incl": subtotal,
                 "customer_note": (note or "")[:200] or False,
+                "uuid": uuid or str(uuid4()), "hutieu_dish_uuid": dish_uuid,
             }))
             return product
 
         for row in lines:
-            dish = add(row, note=str(row.get("note") or "").strip())
+            dish_uuid = str(uuid4())
+            dish = add(row, note=str(row.get("note") or "").strip(), uuid=dish_uuid)
             toppings = row.get("toppings") or []
             if not isinstance(toppings, list) or len(toppings) > 20:
                 raise UserError("Topping không hợp lệ.")
             for t in toppings:
                 if not isinstance(t, dict) or menu.get(t.get("id")) is None or menu[t["id"]].hutieu_type != "topping":
                     raise UserError("Topping không có trong thực đơn.")
-                add(t, prefix="  + ", note=f"Thêm cho {dish.display_name}")
+                add(t, prefix="  + ", note=f"Thêm cho {dish.display_name}", dish_uuid=dish_uuid)
         return commands, total
 
     @api.model
@@ -144,7 +146,7 @@ class HutieuMobileSell(models.Model):
             "note": self.general_customer_note or "",
             "lines": [{"name": l.full_product_name or l.product_id.display_name, "qty": l.qty,
                        "price": int(l.price_unit), "total": int(l.price_subtotal_incl),
-                       "note": l.customer_note or ""} for l in self.lines],
+                       "note": l.customer_note or ""} for l in self.lines._hutieu_theo_to()],
             "pickings": self.picking_ids.mapped("name"),
         }
 

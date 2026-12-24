@@ -1,25 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <odoo>
-    <template id="homepage" name="Giao diện trang chủ Mikademy" inherit_id="website.homepage">
+    <template id="homepage" name="Giao diện trang chủ Hủ tiếu Quận 5" inherit_id="website.homepage">
         <xpath expr="//div[@id='wrap']" position="attributes">
             <attribute name="class" add="ht_ui_home" separator=" "/>
         </xpath>
         <xpath expr="//div[@id='wrap']" position="inside">
             <section class="ht_ui_hero o_not_editable">
                 <div class="container">
-                    <h1>Mikademy</h1>
-                    <p>Chúng tôi tạo ra những sản phẩm tuyệt vời để giải quyết các vấn đề kinh doanh của bạn.</p>
+                    <h1>Hủ tiếu Quận 5</h1>
+                    <p>Hủ tiếu, mì, bánh canh, hoành thánh cùng nhiều loại topping cho bạn tự chọn.</p>
                     <a href="#bottom" class="btn ht_ui_about">Về chúng tôi <i class="fa fa-arrow-down ms-2" aria-hidden="true"/></a>
                 </div>
             </section>
         </xpath>
     </template>
 
-    <template id="default_logo" name="Logo mặc định Mikademy" inherit_id="website.option_header_brand_logo">
+    <template id="default_logo" name="Logo mặc định Hủ tiếu Quận 5" inherit_id="website.option_header_brand_logo">
         <xpath expr="//span[@t-field='website.logo']" position="before">
             <img t-if="not editable and (not website.logo or website.logo == website._default_logo())"
-                class="ht_ui_website_logo img-fluid" src="/hutieu_shop/static/img/mikademy.png"
-                alt="Mikademy" width="256" height="80"/>
+                class="ht_ui_website_logo img-fluid" src="/hutieu_shop/static/img/hutieu_quan5.png"
+                alt="Hủ tiếu Quận 5" width="256" height="80"/>
         </xpath>
         <xpath expr="//span[@t-field='website.logo']" position="attributes">
             <attribute name="t-if">editable or (website.logo and website.logo != website._default_logo())</attribute>

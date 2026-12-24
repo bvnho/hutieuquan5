@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- Ô món: giá bán ngay trên ô -->
+    <t t-name="hutieu_shop.ProductCard" t-inherit="point_of_sale.ProductCard" t-inherit-mode="extension">
+        <xpath expr="//article/t[@t-slot='quantityButtons']" position="before">
+            <div t-if="props.htGia" class="ht_gia px-2 pb-1" t-out="props.htGia"/>
+        </xpath>
+    </t>
+
+    <t t-name="hutieu_shop.ProductScreen" t-inherit="point_of_sale.ProductScreen" t-inherit-mode="extension">
+        <xpath expr="//ProductCard" position="attributes">
+            <attribute name="htGia">product.displayPriceUnit</attribute>
+        </xpath>
+    </t>
+
+    <t t-name="hutieu_shop.OptionalProductPopup" t-inherit="point_of_sale.OptionalProductPopup" t-inherit-mode="extension">
+        <xpath expr="//img[hasclass('product-img')]" position="attributes">
+            <attribute name="t-if">pos.config.show_product_images and optional_product.product_tmpl_id.image_128</attribute>
+        </xpath>
+        <xpath expr="//h5[hasclass('product-name')]" position="after">
+            <div class="ht_gia mb-1" t-out="'+' + optional_product.product_tmpl_id.displayPriceUnit"/>
+        </xpath>
+        <xpath expr="//button[@t-on-click='confirm']" position="replace">
+            <button class="btn btn-primary btn-lg lh-lg w-50" t-on-click="confirm" t-att-disabled="buttonDisabled">Xong</button>
+        </xpath>
+        <xpath expr="//button[@t-on-click='cancel']" position="replace">
+            <button class="btn btn-secondary btn-lg lh-lg w-50" t-on-click="cancel">Không thêm</button>
+        </xpath>
+    </t>
+
+    <t t-name="hutieu_shop.ControlButtons" t-inherit="point_of_sale.ControlButtons" t-inherit-mode="extension">
+        <xpath expr="//button[i[hasclass('fa-upload')]]" position="inside">
+            <span class="ms-2">Lưu đơn</span>
+        </xpath>
+        <xpath expr="//button[hasclass('more-btn')]" position="attributes">
+            <attribute name="aria-label">Thêm thao tác</attribute>
+        </xpath>
+        <!-- Đợt món ít dùng ở quán hủ tiếu: chuyển vào nút ⋮ -->
+        <xpath expr="//button[hasclass('course-btn')]" position="replace"/>
+        <xpath expr="//div[hasclass('control-buttons-modal')]" position="inside">
+            <button t-if="pos.config.module_pos_restaurant and pos.getOrder() and !pos.getOrder().isRefund" t-att-class="buttonClass"
+                    t-att-disabled="pos.getOrder().htLyDoChuaThemDot"
+                    t-on-click="() => { this.pos.addCourse(); this.props.close?.(); }">
+                <i class="fa fa-list-ol me-1"/>Thêm đợt món
+                <div t-if="pos.getOrder().htLyDoChuaThemDot" class="ht_ly_do" t-out="pos.getOrder().htLyDoChuaThemDot"/>
+            </button>
+        </xpath>
+    </t>
+
+    <t t-name="hutieu_shop.ActionpadWidget" t-inherit="point_of_sale.ActionpadWidget" t-inherit-mode="extension">
+        <xpath expr="//button[i[hasclass('fa-upload')]]" position="inside">
+            <span class="ms-2">Lưu đơn</span>
+        </xpath>
+        <xpath expr="//button[hasclass('mobile-more-button')]" position="attributes">
+            <attribute name="aria-label">Thêm thao tác</attribute>
+        </xpath>
+        <xpath expr="//button[span[text()='Course']]" position="replace"/>
+    </t>
+
+    <t t-name="hutieu_shop.OrderCourse" t-inherit="pos_restaurant.OrderCourse" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('order-course-name')]" position="inside">
+            <button t-if="course.isEmpty() and !course.fired" type="button" class="ht_bo_dot btn btn-secondary ms-auto"
+                    t-att-aria-label="'Bỏ ' + course.name" t-on-click.stop="() => course.order_id.htBoDotTrong(course)">
+                <i class="fa fa-times me-1" aria-hidden="true"/>Bỏ đợt
+            </button>
+        </xpath>
+    </t>
+
+    <t t-name="hutieu_shop.PartnerLine" t-inherit="point_of_sale.PartnerLine" t-inherit-mode="extension">
+        <xpath expr="//tr//button[hasclass('dropdown-toggle')]" position="attributes">
+            <attribute name="aria-label">Thao tác với khách này</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('partner-info')]//button[hasclass('dropdown-toggle')]" position="attributes">
+            <attribute name="aria-label">Thao tác với khách này</attribute>
+        </xpath>
+    </t>
+
+    <t t-name="hutieu_shop.KhachDua">
+        <div t-if="htKhachDua.length" class="ht_khach_dua" role="group" aria-label="Khách đưa">
+            <span class="ht_khach_dua_nhan">Khách đưa</span>
+            <button t-foreach="htKhachDua" t-as="muc" t-key="muc.soTien" type="button" class="btn btn-secondary btn-lg"
+                    t-att-class="{ active: muc.dangChon }" t-att-aria-pressed="muc.dangChon ? 'true' : 'false'"
+                    t-on-click="() => this.htDatTien(muc.soTien)" t-out="muc.nhan"/>
+        </div>
+    </t>
+
+    <t t-name="hutieu_shop.PaymentScreen" t-inherit="point_of_sale.PaymentScreen" t-inherit-mode="extension">
+        <xpath expr="//Numpad" position="attributes">
+            <attribute name="onClick.bind">htBamSo</attribute>
+        </xpath>
+        <xpath expr="(//PaymentScreenStatus)[1]" position="before">
+            <t t-call="hutieu_shop.KhachDua"/>
+        </xpath>
+        <xpath expr="(//PaymentScreenStatus)[2]" position="before">
+            <t t-call="hutieu_shop.KhachDua"/>
+        </xpath>
+    </t>
+
+    <t t-name="hutieu_shop.ReceiptScreenEmail" t-inherit="point_of_sale.ReceiptScreen" t-inherit-mode="extension">
+        <xpath expr="//input[hasclass('send-receipt-email-input')]" position="attributes">
+            <attribute name="t-attf-placeholder">Email của khách</attribute>
+        </xpath>
+    </t>
+</templates>

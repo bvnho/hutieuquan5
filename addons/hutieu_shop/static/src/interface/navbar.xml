@@ -13,7 +13,7 @@
                     <span class="ht_ui_fold_icon" t-att-class="{ 'ht_ui_fold_compact': hutieuNav.compact }" aria-hidden="true"/>
                 </button>
                 <a href="/" class="ht_ui_logo" title="Trang chủ">
-                    <img src="/hutieu_shop/static/img/mikademy.png" alt="Mikademy" width="256" height="80"/>
+                    <img src="/hutieu_shop/static/img/hutieu_quan5.png" alt="Hủ tiếu Quận 5" width="256" height="80"/>
                 </a>
             </div>
         </xpath>
@@ -25,7 +25,7 @@
                 t-att-class="{ 'ht_ui_rail_compact': hutieuNav.compact }">
                 <nav t-if="hutieuIsBranch" t-att-aria-label="currentApp.name">
                     <div class="ht_ui_rail_title">
-                        <img t-if="currentApp.webIconData" t-att-src="currentApp.webIconData" alt=""/>
+                        <img t-if="currentApp.webIconData" t-att-src="currentApp.webIconData" width="33" height="33" alt=""/>
                         <span t-esc="currentApp.name" class="ht_ui_label"/>
                     </div>
                     <t t-foreach="currentAppSections" t-as="section" t-key="section.id">
@@ -39,7 +39,7 @@
                             class="{ 'ht_ui_rail_item': true, 'ht_ui_active': currentApp?.id === app.id }"
                             onSelected="() => this.onNavBarDropdownItemSelection(app)"
                             attrs="{ href: getMenuItemHref(app), title: app.name, 'aria-label': app.name, 'aria-current': currentApp?.id === app.id ? 'page' : undefined }">
-                            <img t-if="app.webIconData" t-att-src="app.webIconData" alt=""/>
+                            <img t-if="app.webIconData" t-att-src="app.webIconData" width="24" height="24" alt=""/>
                             <i t-else="" class="fa fa-th-large" aria-hidden="true"/>
                             <span class="ht_ui_label" t-esc="app.name"/>
                         </DropdownItem>
@@ -56,6 +56,7 @@
         <xpath expr="//button[@data-hotkey='h']" position="attributes">
             <attribute name="class" add="ht_ui_launcher" separator=" "/>
             <attribute name="title">Chuyển ứng dụng</attribute>
+            <attribute name="aria-label">Chuyển ứng dụng</attribute>
         </xpath>
         <xpath expr="//button[@data-hotkey='h']/i" position="after">
             <span>Ứng dụng</span>
@@ -66,7 +67,7 @@
         </xpath>
         <xpath expr="//div[hasclass('o_navbar_apps_menu')]//DropdownItem[@t-as='app']" position="inside">
             <span class="ht_ui_app_glyph">
-                <img t-if="app.webIconData" t-att-src="app.webIconData" alt=""/>
+                <img t-if="app.webIconData" t-att-src="app.webIconData" width="23" height="23" alt=""/>
                 <i t-else="" class="fa fa-th-large" aria-hidden="true"/>
             </span>
             <span t-esc="app.name"/>
@@ -77,7 +78,10 @@
         <xpath expr="//t[@t-call='web.NavBar.AppsMenu']" position="after">
             <div class="ht_ui_mobile_brand" t-if="this.ui.isSmall and !isScopedApp and !shouldDisplayWebsiteSystray">
                 <a href="/" title="Trang chủ" class="ht_ui_mobile_logo">
-                    <img src="/hutieu_shop/static/img/mikademy.png" alt="Mikademy" width="256" height="80"/>
+                    <picture>
+                        <source media="(max-width: 490px)" srcset="/hutieu_shop/static/img/logo.png" width="36" height="36"/>
+                        <img src="/hutieu_shop/static/img/hutieu_quan5.png" alt="Hủ tiếu Quận 5" width="256" height="80"/>
+                    </picture>
                 </a>
                 <button type="button" class="ht_ui_launcher" aria-label="Chuyển ứng dụng"
                     t-att-aria-expanded="state.isAppMenuSidebarOpened and state.isAllAppsMenuOpened ? 'true' : 'false'"

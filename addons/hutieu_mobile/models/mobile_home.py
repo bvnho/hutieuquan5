@@ -48,7 +48,7 @@ class HutieuMobileHome(models.AbstractModel):
         return {
             "user": {"id": user.id, "name": user.name, "login": user.login, "lang": user.lang, "tz": user.tz},
             "employee": {"id": emp.id, "name": emp.name, "job": emp.job_title or "",
-                         "department": emp.department_id.name or "", "company": user.company_id.name} if emp else False,
+                         "department": emp.department_id.name or "", "company": self.env.company.name} if emp else False,
             "roles": roles,
             "hours_week": round(hours_week, 2),
             "payslips": slips,

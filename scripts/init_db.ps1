@@ -41,6 +41,8 @@ docker compose run --rm -T -e ODOO_STAFF_PASSWORD=$($envVars["ODOO_STAFF_PASSWOR
 if ($LASTEXITCODE -ne 0) { throw "Tạo nhân viên lỗi" }
 docker compose run --rm -T --entrypoint bash odoo -c "odoo shell -d hutieu --no-http --db_host db --db_user odoo --db_password `$PASSWORD < /mnt/scripts/setup_payroll.py"
 if ($LASTEXITCODE -ne 0) { throw "Hợp đồng lương lỗi" }
+docker compose run --rm -T --entrypoint bash odoo -c "odoo shell -d hutieu --no-http --db_host db --db_user odoo --db_password `$PASSWORD < /mnt/scripts/tao_chi_nhanh.py"
+if ($LASTEXITCODE -ne 0) { throw "Tạo chi nhánh lỗi" }
 docker compose up -d odoo | Out-Null
 Write-Host "Xong. Mở http://localhost:8071 (Odoo dev trên máy; 8069 dành cho port-forward tới cụm) , đăng nhập admin, mật khẩu là ODOO_ADMIN_PASSWORD trong file .env"
 

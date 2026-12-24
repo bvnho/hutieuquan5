@@ -1,18 +1,5 @@
 // Match native Odoo actions on login, portal and Website.
-#wrapwrap .btn-primary {
-    --btn-color: var(--ht-on-primary);
-    --btn-bg: var(--ht-primary);
-    --btn-border-color: var(--ht-primary);
-    --btn-hover-color: var(--ht-on-primary);
-    --btn-hover-bg: var(--ht-primary-hover);
-    --btn-hover-border-color: var(--ht-primary-hover);
-    --btn-active-color: var(--ht-on-primary);
-    --btn-active-bg: var(--ht-primary-active);
-    --btn-active-border-color: var(--ht-primary-active);
-    --btn-disabled-color: var(--ht-on-primary);
-    --btn-disabled-bg: var(--ht-primary);
-    --btn-disabled-border-color: var(--ht-primary);
-}
+#wrapwrap .btn-primary { @include ht-primary-button; }
 
 #wrapwrap .btn-outline-primary {
     --btn-color: var(--ht-blue);
@@ -28,19 +15,12 @@
 }
 
 #wrapwrap {
-    :is(.oe_login_form, .oe_signup_form, .oe_reset_password_form) {
+    :is(.oe_login_form, .oe_signup_form, .oe_reset_password_form, .o_portal_wrap, .s_website_form, .oe_website_jobs) {
         color: var(--ht-text);
 
-        :is(a:not(.btn):not(.passkey_login_link), .btn-link) {
-            color: var(--ht-blue);
+        :is(.btn-secondary, .btn-outline-secondary) { @include ht-secondary-button; }
 
-            &:hover {
-                text-decoration: underline;
-                text-underline-offset: 3px;
-            }
-        }
-
-        .form-control {
+        :is(.form-control, .form-select) {
             color: var(--ht-text);
             background-color: var(--ht-header);
 
@@ -49,12 +29,34 @@
             }
         }
 
-        &:not(.was-validated) .form-control:not(.is-invalid):not(.is-valid) {
+        :is(.form-control, .form-select):not(.is-invalid, .is-valid, .border-danger, :disabled, [readonly]):not(.was-validated *) {
             border-color: var(--ht-control-border);
 
             &:focus {
                 border-color: var(--ht-blue);
                 box-shadow: 0 0 0 .18rem var(--ht-focus-halo);
+            }
+        }
+    }
+
+    .oe_website_jobs {
+        .o_wevent_index_topbar_filters .btn-light { @include ht-secondary-button; }
+
+        .o_jobs_topbar_search_bar .oe_search_box {
+            background-color: var(--ht-header) !important;
+            border: 1px solid var(--ht-control-border) !important;
+
+            &:focus { border-color: var(--ht-blue) !important; }
+        }
+    }
+
+    :is(.oe_login_form, .oe_signup_form, .oe_reset_password_form, .o_portal_wrap) {
+        :is(a:not(.btn):not(.passkey_login_link):not(.dropdown-item), .btn-link) {
+            color: var(--ht-blue);
+
+            &:hover {
+                text-decoration: underline;
+                text-underline-offset: 3px;
             }
         }
 
@@ -79,11 +81,15 @@
         }
     }
 
-    :is(.btn-primary, .btn-outline-primary, .passkey_login_link,
-        .oe_login_form a, .oe_signup_form a, .oe_reset_password_form a,
-        .o_show_password, .oe_login_form .form-control, .oe_signup_form .form-control,
-        .oe_reset_password_form .form-control):focus-visible {
+    :is(.btn, .passkey_login_link, .o_show_password, .form-control, .form-select,
+        .o_portal_wrap a, .oe_login_form a, .oe_signup_form a, .oe_reset_password_form a,
+        header .nav-link, header .navbar-brand):focus-visible {
         outline: 2px solid var(--ht-blue);
         outline-offset: 2px;
+    }
+
+    @media (max-width: 767.98px) {
+        :is(.oe_login_form, .oe_signup_form, .oe_reset_password_form, .o_portal_wrap, .s_website_form, .oe_website_jobs)
+        :is(.form-control, .form-select) { font-size: 16px; }
     }
 }

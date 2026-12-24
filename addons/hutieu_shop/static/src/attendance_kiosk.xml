@@ -56,7 +56,7 @@
                 </span>
                 <span t-else="" class="ht_kiosk_status badge bg-light text-body">Ngoài ca</span>
                 <span class="d-flex align-items-center gap-2 w-100">
-                    <img class="rounded-circle flex-shrink-0" alt="" loading="lazy" t-att-src="employee.avatar"/>
+                    <img class="rounded-circle flex-shrink-0" alt="" loading="lazy" width="44" height="44" t-att-src="employee.avatar"/>
                     <span class="d-flex flex-column ht_kiosk_employee_name">
                         <strong t-esc="employee.display_name"/>
                         <small class="text-muted" t-if="employee.job_id" t-esc="employee.job_id"/>

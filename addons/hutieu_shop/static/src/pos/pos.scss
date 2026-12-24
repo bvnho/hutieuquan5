@@ -1,0 +1,64 @@
+// Bố cục thao tác bán hàng. Màu lấy từ biến --ht-* (palette.scss).
+.pos {
+    .ht_gia {
+        color: var(--ht-muted);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rightpane .product {
+        .product-name { font-size: 16px; }
+
+        // Món chưa có ảnh: tên và giá xếp dọc, không chừa chỗ ảnh trống
+        &:not(:has(.product-img)) {
+            min-height: 92px;
+
+            .product-content { height: auto !important; flex: 1 1 auto; padding-block-start: 8px; }
+            .product-name.no-image { aspect-ratio: auto; justify-content: flex-start !important; align-items: flex-start !important; text-align: start !important; }
+        }
+    }
+
+    .orderline.ht-topping {
+        padding-inline-start: 28px;
+
+        .product-name { color: var(--ht-muted); }
+        .product-name .text-wrap::before { content: "+ "; }
+        .qty { min-width: 1.5rem; }
+    }
+
+    // Tên trên biên nhận đã có sẵn dấu +
+    .pos-receipt .orderline.ht-topping .product-name .text-wrap::before { content: none; }
+
+    // Nút bấm bằng ngón tay: ghi chú nhanh, thêm topping
+    .modal :is(.toggle-button, .cart-buttons .btn, .cart-buttons input) { min-block-size: 44px !important; min-inline-size: 44px; }
+
+    // Danh sách khách: "Bỏ chọn" nằm một dòng, cao bằng nút bên cạnh
+    .partner-list :is(.unselect-tag, .unselect-tag-mobile) { min-block-size: 48px; font-size: 16px !important; white-space: nowrap; }
+    .partner-list .partner-info .dropdown-toggle { min-block-size: 48px; min-inline-size: 48px; }
+
+    // Đợt món
+    .order-course-name { align-items: center; min-block-size: 44px; }
+    .ht_bo_dot { min-block-size: 44px; margin-block: -4px; white-space: nowrap; }
+    .ht_ly_do { font-size: 14px; font-weight: 400; }
+
+    .ht_khach_dua {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+
+        .btn { min-block-size: 48px; font-variant-numeric: tabular-nums; }
+        .btn.active { background: var(--ht-hover); border-color: var(--ht-blue); color: var(--ht-blue); }
+    }
+
+    .ht_khach_dua_nhan { color: var(--ht-muted); }
+
+    .paymentline .delete-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-inline-size: 48px;
+        min-block-size: 48px;
+    }
+}

@@ -1,8 +1,8 @@
 {
     "name": "Giao diện trang chủ Hủ Tiếu",
-    "version": "19.0.1.1.0",
+    "version": "19.0.1.2.0",
     "category": "Website/Website",
-    "summary": "Giao diện trang chủ theo nhận diện Mikademy",
+    "summary": "Giao diện trang chủ theo nhận diện Hủ tiếu Quận 5",
     "author": "Hủ tiếu Quận 5",
     "depends": ["hutieu_shop", "website"],
     "auto_install": True,

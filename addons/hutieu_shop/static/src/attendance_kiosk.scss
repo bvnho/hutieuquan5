@@ -1,23 +1,44 @@
 .o_hr_attendance_kiosk_body {
+    .btn-primary { @include ht-primary-button; }
+    :is(.btn-secondary, .btn-outline-secondary) { @include ht-secondary-button; }
+
     .o_attendance_background,
     .ht_kiosk_manual {
-        background: $o-view-background-color;
+        background: var(--ht-canvas);
+        color: var(--ht-text);
     }
 
     .ht_kiosk_toolbar {
         min-height: 64px;
-        background-color: $o-brand-odoo;
-        color: white;
+        background-color: var(--ht-navy);
+        color: var(--ht-on-navy);
 
         .o_control_panel_main {
             min-width: 0;
         }
+
+        .ht_kiosk_identity img {
+            padding: 3px;
+            border-radius: 6px;
+            background: var(--ht-on-primary);
+        }
+
+        :is(button, a, input):focus-visible {
+            outline: 2px solid var(--ht-focus-on-navy);
+            outline-offset: 2px;
+        }
     }
 
     .ht_kiosk_search {
-        color: $body-color;
-        background: white;
-        border-radius: $border-radius-sm;
+        color: var(--ht-text);
+        background: var(--ht-header);
+        border: 1px solid var(--ht-control-border);
+        border-radius: 6px;
+
+        &:focus-within {
+            outline: 2px solid var(--ht-focus-on-navy);
+            outline-offset: 2px;
+        }
 
         > div {
             border-radius: inherit !important;
@@ -25,6 +46,8 @@
 
         input {
             min-height: 44px;
+
+            &::placeholder { color: var(--ht-muted); }
         }
     }
 
@@ -47,21 +70,32 @@
 
         .list-group-item {
             cursor: pointer;
+
+            &:not(.active):hover { background-color: var(--ht-hover); }
+            &.active {
+                color: var(--ht-on-primary);
+                background-color: var(--ht-primary);
+                border-color: var(--ht-primary);
+            }
         }
     }
 
     .ht_kiosk_employee {
         min-height: 104px;
         gap: 8px;
-        border-radius: $border-radius-sm;
+        border-radius: 8px;
+        border-color: var(--ht-border);
+        background: var(--ht-header);
+        color: var(--ht-text);
 
         &:hover {
-            border-color: $o-brand-odoo;
+            border-color: var(--ht-blue);
+            background-color: var(--ht-hover);
         }
 
         &:focus-visible {
-            outline: 2px solid $o-brand-odoo;
-            outline-offset: -2px;
+            outline: 2px solid var(--ht-blue);
+            outline-offset: 2px;
         }
 
         img {
@@ -80,9 +114,17 @@
         align-self: flex-end;
     }
 
+    .o_attendance_background :is(button, a, input):focus-visible:not(.ht_kiosk_toolbar *),
+    .ht_kiosk_content button:focus-visible {
+        outline: 2px solid var(--ht-blue);
+        outline-offset: 2px;
+    }
+
     @include media-breakpoint-down(md) {
         .ht_kiosk_toolbar .o_control_panel_main {
             flex-basis: 100%;
         }
+
+        .ht_kiosk_search input { font-size: 16px; }
     }
 }

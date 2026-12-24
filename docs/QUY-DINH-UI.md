@@ -1,4 +1,4 @@
-# Quy định UI Hủ Tiếu · Mikademy
+# Quy định UI Hủ tiếu Quận 5
 
 Áp dụng cho giao diện web Odoo 19 của Hủ Tiếu, từ Website, đăng nhập và tài khoản đến quản trị tổng và chi nhánh. Mục tiêu là giúp người dùng nhận ra ngay thao tác chính, vị trí đang làm việc và trạng thái của dữ liệu.
 
@@ -22,7 +22,7 @@ Nguồn màu dùng chung là [`palette.scss`](../addons/hutieu_shop/static/src/i
 
 - Xanh lá, vàng và đỏ tiếp tục thể hiện thành công, cảnh báo và lỗi theo thành phần ngữ nghĩa của Odoo. Đi cùng màu là nhãn hoặc biểu tượng có tên, ví dụ **Đã vào sổ**, **Chờ duyệt**, **Thiếu thông tin**.
 - Dùng kiểu chữ sans-serif theo cấu hình Odoo, bảo đảm hiển thị đủ dấu tiếng Việt. Với màn hình mới, dùng cỡ 12px cho chú thích, 14px cho chữ thường trên máy tính, 16px cho ô nhập trên điện thoại và 20–24px cho tiêu đề phân hệ. Giữ khoảng cách theo bội của 4px, thường dùng 8, 12, 16, 24 và 32px.
-- Dùng logo Mikademy đúng tỷ lệ trên nền sáng. Giữ logo quán trong mục Quán hủ tiếu. Các biểu tượng ứng dụng và dấu hiệu trạng thái giữ vai trò riêng.
+- Thương hiệu chính là **Hủ tiếu Quận 5** (công ty mẹ), các chi nhánh dùng chung. Dùng logo tô hủ tiếu (`hutieu_shop/static/img/hutieu_quan5.png`, bản chỉ có hình: `logo.png`) đúng tỷ lệ và màu gốc, trên nền sáng. Các biểu tượng ứng dụng và dấu hiệu trạng thái giữ vai trò riêng.
 
 ## 2. Thành phần và trạng thái
 

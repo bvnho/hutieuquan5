@@ -11,7 +11,8 @@ class HrPayslip(models.Model):
     @api.model
     def _hutieu_default_journal(self):
         Journal = self.env["account.journal"]
-        return Journal.search([("code", "=", "LUONG"), ("company_id", "=", self.env.company.id)], limit=1) \
+        # parent_of: chi nhánh dùng chung sổ lương của công ty mẹ
+        return Journal.search([("code", "=", "LUONG"), ("company_id", "parent_of", self.env.company.id)], limit=1) \
             or Journal.search([("type", "=", "general")], limit=1)
 
     def _hutieu_basic_amount(self, monthly_basic):

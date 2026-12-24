@@ -1,6 +1,6 @@
 {
     "name": "Quản lý quán hủ tiếu",
-    "version": "19.0.1.3.0",
+    "version": "19.0.1.5.0",
     "category": "Sales/Point of Sale",
     "summary": "Thực đơn, định lượng, nồi nước lèo, tồn kho nguyên liệu và báo cáo doanh số cho quán / chuỗi quán hủ tiếu",
     "description": """
@@ -43,7 +43,14 @@ Quản lý quán hủ tiếu trên Odoo Community
             "hutieu_shop/static/src/interface/palette.scss",
             "hutieu_shop/static/src/interface/frontend.scss",
         ],
+        "point_of_sale._assets_pos": [
+            "hutieu_shop/static/src/interface/palette.scss",
+            "hutieu_shop/static/src/interface/pos.scss",
+            "hutieu_shop/static/src/interface/pos.xml",
+            "hutieu_shop/static/src/pos/*",
+        ],
         "hr_attendance.assets_public_attendance": [
+            "hutieu_shop/static/src/interface/palette.scss",
             "hutieu_shop/static/src/attendance_kiosk.xml",
             "hutieu_shop/static/src/attendance_kiosk.scss",
         ],

@@ -1,0 +1,153 @@
+body.pos { @include ht-pos-palette; }
+
+.pos {
+    background: var(--ht-canvas);
+    color: var(--ht-text);
+
+    .btn-primary { @include ht-primary-button; }
+    :is(.btn-secondary, .btn-outline-secondary, .pos-topheader .btn-light) { @include ht-secondary-button; }
+    :is(.text-primary, .text-action) { color: var(--ht-blue) !important; }
+
+    :is(.btn, [role="button"], .o_input, .form-control, .dropdown-item):focus-visible {
+        outline: 2px solid var(--ht-blue);
+        outline-offset: -2px;
+    }
+
+    :is(.input-container, .send-receipt-email-input, .send-receipt-phone-input):not(.is-invalid) {
+        border-color: var(--ht-control-border) !important;
+
+        &:focus-within { border-color: var(--ht-blue) !important; }
+    }
+
+    .pos-topheader {
+        min-height: 56px;
+        background: var(--ht-header) !important;
+        border-color: var(--ht-border) !important;
+
+        .navbar-menu { gap: 4px; }
+    }
+
+    .ht_pos_brand {
+        display: block;
+        width: 128px;
+        height: 40px;
+        object-fit: contain;
+        border-radius: 4px;
+        background: var(--ht-on-primary);
+    }
+
+    .login-overlay {
+        background: var(--ht-canvas);
+        color: var(--ht-text);
+
+        .open-register-btn {
+            @include ht-primary-button;
+            flex-direction: row !important;
+            justify-content: center;
+            gap: 12px !important;
+            min-block-size: 64px;
+            padding: 16px 24px !important;
+            text-wrap: balance;
+            border-radius: 10px !important;
+
+            .fa { font-size: 1.25em; }
+        }
+
+        .select-logout { @include ht-secondary-button; }
+
+        .screen-login-logo img,
+        .pos-logo {
+            background-color: var(--ht-on-primary);
+            border-radius: 8px;
+        }
+
+        .screen-login-logo img { padding: 8px; }
+
+        .pos-logo {
+            inline-size: 288px !important;
+            max-inline-size: 85%;
+            background-image: url("/hutieu_shop/static/img/hutieu_quan5.png");
+            background-size: 90% auto;
+        }
+
+        :is(.open-register-btn, .select-logout):focus-visible { outline-offset: 3px; }
+    }
+
+    :is(.floor-screen, .product-screen, .product-screen .rightpane, .payment-screen, .payment-screen .main-content, .receipt-screen) {
+        background-color: var(--ht-canvas) !important;
+    }
+
+    .floor-screen {
+        --table-bg-color: var(--ht-header);
+        --table-color: var(--ht-text);
+        --tableOccupied-bg-color: var(--ht-hover);
+        --tableOccupied-color: var(--ht-text);
+
+        .ht_pos_floor_toolbar {
+            background-color: var(--ht-header) !important;
+            border-color: var(--ht-border) !important;
+        }
+
+        .floor-table {
+            &:not(.occupied):hover, &:focus-visible { box-shadow: inset 0 0 0 2px var(--ht-blue); }
+            &.occupied .label { font-weight: 800 !important; }
+        }
+    }
+
+    .product:not([class*="o_colorlist_item_color_transparent_"]) {
+        @include ht-secondary-button;
+    }
+
+    .payment-screen {
+        .paymentmethods, .paymentline { min-width: 0; }
+
+        .paymentline:not(.electronic_payment).selected {
+            background: var(--ht-hover);
+            border: 1px solid var(--ht-blue);
+        }
+
+        .paymentlines-container .total {
+            color: var(--ht-text) !important;
+            font-size: clamp(2rem, 7vw, 5.5rem);
+            font-variant-numeric: tabular-nums;
+            overflow-wrap: anywhere;
+        }
+
+        :is(.payment-amount, .payment-status) { font-variant-numeric: tabular-nums; }
+    }
+
+    .receipt-screen {
+        .pos-receipt-container {
+            min-block-size: 0;
+            background: var(--ht-canvas) !important;
+
+            > div {
+                inline-size: 26rem !important;
+                max-inline-size: 100%;
+                border-color: var(--ht-border) !important;
+            }
+        }
+
+        .notice:empty { display: none; }
+    }
+
+    @media (max-width: 991.98px) {
+        .receipt-screen .default-view > .actions {
+            flex-basis: auto !important;
+            flex-shrink: 0 !important;
+            max-block-size: 46%;
+            overflow-y: auto;
+            border-inline-end: 0 !important;
+            border-block-end: 1px solid var(--ht-border);
+        }
+    }
+
+    @media (max-width: 767.98px) {
+        :is(.send-receipt-email-input, .send-receipt-phone-input, .input-container input) { font-size: 16px; }
+    }
+}
+
+.pos-receipt {
+    .pos-receipt-logo { max-inline-size: 120px; object-fit: contain; }
+    .receipt-total { border-top: 1px solid currentColor; padding-block-start: 4px; }
+}

@@ -10,6 +10,8 @@ cfg = Config.search([], limit=1) or Config.create({"name": "Quầy - Chi nhánh 
 categs = env["pos.category"].search([])
 wanted = {"name": "Quầy - Chi nhánh Quận 5", "module_pos_restaurant": True, "limit_categories": True,
           "is_header_or_footer": True, "receipt_header": "Hủ tiếu quận 5"}
+if not cfg.session_ids:
+    wanted["restrict_price_control"] = True  # quầy mới: chỉ quản lý được sửa giá, giảm giá
 # Chỉ ghi trường khác giá trị hiện tại (Odoo chặn sửa một số trường khi đang có phiên bán mở)
 vals = {k: v for k, v in wanted.items() if cfg[k] != v}
 if cfg.iface_available_categ_ids != categs:

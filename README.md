@@ -2,7 +2,7 @@
 
 Bộ module Odoo 19 Community và app Flutter (Android, iOS) để quản lý một quán hoặc chuỗi quán hủ tiếu: bán hàng tại quầy,
 định lượng món và tồn kho nguyên liệu, nồi nước lèo, nhân viên và chấm công, kế toán và lương theo Việt Nam,
-Helpdesk, Kế hoạch ca, Lịch hẹn. Web dùng giao diện Mikademy trên Odoo; app điện thoại có **mọi module của web bằng màn hình native**
+Helpdesk, Kế hoạch ca, Lịch hẹn. Web dùng giao diện riêng của quán trên Odoo; app điện thoại có **mọi module của web bằng màn hình native**
 (không nhúng web).
 
 ## Tính năng
@@ -75,7 +75,7 @@ docker compose stop       # tắt
 
 - Lõi Odoo nằm ở `odoo/`, tải bằng script và **không sửa**. Code của dự án nằm ở `addons/`, tùy biến bằng cách kế thừa.
 - Thanh điều hướng web và màu giao diện quản trị nằm trong `hutieu_shop/static/src/interface/`. Danh sách ứng dụng và menu chi nhánh lấy trực tiếp từ Odoo theo quyền tài khoản.
-- Xem [Quy định UI Hủ Tiếu · Mikademy](docs/QUY-DINH-UI.md) khi đổi bảng màu hoặc thêm màn hình.
+- Xem [Quy định UI Hủ tiếu Quận 5](docs/QUY-DINH-UI.md) khi đổi bảng màu hoặc thêm màn hình.
 - Giao diện trang chủ nằm trong `hutieu_website_style`. Mô-đun này tự cài khi đã có Website và Hủ Tiếu. Nền giới thiệu hiển thị trên trang chủ mặc định còn trống. Các khối nội dung đã biên tập vẫn hiển thị theo cấu hình của Website.
 - Để cập nhật cả hai phần trên database đã cài Website, nâng cấp `hutieu_shop` cùng `hutieu_website_style`. Nếu lần đầu áp dụng giao diện trang chủ, cài `hutieu_website_style` từ danh sách mô-đun.
 - Sau khi sửa model, view hoặc data, nâng cấp module rồi khởi động lại:

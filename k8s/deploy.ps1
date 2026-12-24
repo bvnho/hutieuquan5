@@ -55,7 +55,7 @@ if ($LASTEXITCODE -ne 0) { throw "Đóng gói module lỗi" }
 Set-KubeObject @("configmap", "hutieu-addon", "--from-file=hutieu_addons.tgz=$pack\hutieu_addons.tgz")
 Set-KubeObject @("configmap", "hutieu-tp-odoomates", "--from-file=odoomates.tgz=$pack\odoomates.tgz")
 Set-KubeObject @("configmap", "hutieu-tp-payroll", "--from-file=payroll.tgz=$pack\payroll.tgz")
-Set-KubeObject @("configmap", "hutieu-scripts", "--from-file=scripts/setup_company.py", "--from-file=scripts/setup_pos.py", "--from-file=scripts/setup_staff.py", "--from-file=scripts/setup_payroll.py")
+Set-KubeObject @("configmap", "hutieu-scripts", "--from-file=scripts/setup_company.py", "--from-file=scripts/setup_pos.py", "--from-file=scripts/setup_staff.py", "--from-file=scripts/setup_payroll.py", "--from-file=scripts/tao_chi_nhanh.py")
 
 Write-Host "4/6 PostgreSQL"
 Invoke-Kube apply -f k8s/postgres.yaml
@@ -85,7 +85,7 @@ Start-Sleep -Seconds 15; Wait-Ready deployment/hutieu-odoo 10
 if ($Upgrade) {
     Write-Host "   Nâng cấp module dự án + cài Kế toán, Lương nếu chưa có"
     # gọi kubectl trực tiếp: truyền qua hàm PowerShell (@args) sẽ mất dấu "--"
-    kubectl exec deployment/hutieu-odoo -c odoo -- bash -c 'odoo -d hutieu -i hutieu_operations,hutieu_accounting_vn,hutieu_payroll_vn,hutieu_shift_payroll,hutieu_workspace,hutieu_mobile -u hutieu_shop,hutieu_operations,hutieu_accounting_vn,hutieu_payroll_vn,hutieu_shift_payroll,hutieu_workspace,hutieu_mobile --stop-after-init --no-http --db_host $HOST --db_user $USER --db_password $PASSWORD'
+    kubectl exec deployment/hutieu-odoo -c odoo -- bash -c 'odoo -d hutieu -i hutieu_operations,hutieu_accounting_vn,hutieu_payroll_vn,hutieu_shift_payroll,hutieu_workspace,hutieu_mobile,hutieu_website_style -u hutieu_shop,hutieu_operations,hutieu_accounting_vn,hutieu_payroll_vn,hutieu_shift_payroll,hutieu_workspace,hutieu_mobile,hutieu_website_style --stop-after-init --no-http --db_host $HOST --db_user $USER --db_password $PASSWORD'
     if ($LASTEXITCODE -ne 0) { throw "Nâng cấp module lỗi" }
     Write-Host "   Cập nhật nhân viên mẫu"
     kubectl exec deployment/hutieu-odoo -c odoo -- bash -c 'odoo shell -d hutieu --no-http --db_host $HOST --db_user $USER --db_password $PASSWORD < /mnt/scripts/setup_staff.py'
