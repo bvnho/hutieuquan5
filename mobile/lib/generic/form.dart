@@ -354,16 +354,16 @@ class _RecordFormState extends State<RecordForm> {
                       }
                     : null,
                 visualDensity: VisualDensity.compact,
-                backgroundColor: o[0] == current ? odooPrimary : Colors.white,
-                disabledColor: o[0] == current ? odooPrimary : Colors.white,
+                backgroundColor: o[0] == current ? brandFill : brandSurface,
+                disabledColor: o[0] == current ? brandFill : brandSurface,
                 side: BorderSide(
-                  color: o[0] == current ? odooPrimary : Colors.black12,
+                  color: o[0] == current ? odooPrimary : brandBorder,
                 ),
                 label: Text(
                   '${o[1]}',
                   style: TextStyle(
                     fontSize: 12,
-                    color: o[0] == current ? Colors.white : Colors.black54,
+                    color: o[0] == current ? Colors.white : brandMuted,
                   ),
                 ),
               ),
@@ -399,7 +399,7 @@ class _RecordFormState extends State<RecordForm> {
             b['primary'] == true
                 ? FilledButton(
                     style: FilledButton.styleFrom(
-                      backgroundColor: odooPrimary,
+                      backgroundColor: brandFill,
                       visualDensity: VisualDensity.compact,
                     ),
                     onPressed: busy ? null : () => press(b),
@@ -433,7 +433,7 @@ class _RecordFormState extends State<RecordForm> {
               padding: const EdgeInsets.only(top: 4, bottom: 2),
               child: Text(
                 '${s['label']}'.toUpperCase(),
-                style: const TextStyle(
+                style: TextStyle(
                   color: odooPrimary,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -481,7 +481,7 @@ class _RecordFormState extends State<RecordForm> {
             width: 128,
             child: Text(
               label,
-              style: const TextStyle(color: Colors.black54, fontSize: 13),
+              style: TextStyle(color: brandMuted, fontSize: 13),
             ),
           ),
           Expanded(child: valueWidget),
@@ -527,7 +527,7 @@ class _RecordFormState extends State<RecordForm> {
               padding: const EdgeInsets.all(2),
               child: Icon(
                 i <= current ? Icons.star : Icons.star_border,
-                color: i <= current ? Colors.amber : Colors.black26,
+                color: i <= current ? Colors.amber : controlBorder,
               ),
             ),
           ),
@@ -727,7 +727,7 @@ class _RecordFormState extends State<RecordForm> {
               Expanded(
                 child: Text(
                   '${item['string']} (${v['count'] ?? 0})',
-                  style: const TextStyle(color: Colors.black54, fontSize: 13),
+                  style: TextStyle(color: brandMuted, fontSize: 13),
                 ),
               ),
               if (canAdd)
@@ -752,7 +752,7 @@ class _RecordFormState extends State<RecordForm> {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xfff6f7f9),
+                  color: brandCanvas,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Column(
@@ -771,8 +771,8 @@ class _RecordFormState extends State<RecordForm> {
                                 c['name'] != r['title_col'])
                               '${c['string']}: ${showValue(asMap(r['values'])[c['name']], c['type'])}',
                         ].join(' · '),
-                        style: const TextStyle(
-                          color: Colors.black54,
+                        style: TextStyle(
+                          color: brandMuted,
                           fontSize: 12,
                         ),
                       ),
@@ -785,7 +785,7 @@ class _RecordFormState extends State<RecordForm> {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 '… và ${(v['count'] ?? 0) - rows.length} dòng nữa',
-                style: const TextStyle(color: Colors.black45, fontSize: 12),
+                style: TextStyle(color: brandMuted, fontSize: 12),
               ),
             ),
         ],
@@ -856,11 +856,11 @@ class _RecordFormState extends State<RecordForm> {
             for (final p in pages)
               Card(
                 elevation: 0,
-                color: Colors.white,
+                color: brandSurface,
                 margin: const EdgeInsets.symmetric(vertical: 5),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
-                  side: const BorderSide(color: Color(0xffe7e7ee)),
+                  side: BorderSide(color: brandBorder),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: ExpansionTile(
@@ -890,7 +890,7 @@ class _RecordFormState extends State<RecordForm> {
             ),
             for (final b in footer)
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: odooPrimary),
+                style: FilledButton.styleFrom(backgroundColor: brandFill),
                 onPressed: busy ? null : () => press(b),
                 child: Text('${b['string']}'),
               ),
@@ -926,7 +926,7 @@ class _RecordFormState extends State<RecordForm> {
               child: const Text('Hủy'),
             ),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: odooPrimary),
+              style: FilledButton.styleFrom(backgroundColor: brandFill),
               onPressed: busy ? null : save,
               child: Text(busy ? 'Đang lưu…' : 'Lưu'),
             ),
@@ -986,9 +986,9 @@ class _BottomBar extends StatelessWidget {
   Widget build(BuildContext context) => SafeArea(
     child: Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xffe7e7ee))),
+      decoration: BoxDecoration(
+        color: brandSurface,
+        border: Border(top: BorderSide(color: brandBorder)),
       ),
       child: Row(
         children: [

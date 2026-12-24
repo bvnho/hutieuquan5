@@ -117,8 +117,8 @@ class _OmReportViewState extends State<OmReportView> {
         child: Container(
           padding: EdgeInsets.fromLTRB(8.0 + level * 14, 9, 10, 9),
           decoration: BoxDecoration(
-            color: level == 0 ? const Color(0xfff1f0f7) : Colors.white,
-            border: const Border(bottom: BorderSide(color: Color(0xffeeeef2))),
+            color: level == 0 ? brandTint : brandSurface,
+            border: Border(bottom: BorderSide(color: brandBorder)),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -126,7 +126,7 @@ class _OmReportViewState extends State<OmReportView> {
               SizedBox(
                 width: 20,
                 child: group
-                    ? Icon(open.contains(id) ? Icons.expand_more : Icons.chevron_right, size: 18, color: Colors.black54)
+                    ? Icon(open.contains(id) ? Icons.expand_more : Icons.chevron_right, size: 18, color: brandMuted)
                     : null,
               ),
               Expanded(
@@ -198,14 +198,14 @@ class _OmReportViewState extends State<OmReportView> {
                       Expanded(
                         child: Text(
                           [if (options['date_from'] is String) '${options['date_from']}', if (options['date_to'] is String) '${options['date_to']}'].join(' → '),
-                          style: const TextStyle(color: Colors.black54, fontSize: 12),
+                          style: TextStyle(color: brandMuted, fontSize: 12),
                         ),
                       ),
                       if (loading) const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
                     ],
                   ),
                 ),
-                if (error.isNotEmpty) Text(error, style: const TextStyle(color: Colors.red)),
+                if (error.isNotEmpty) Text(error, style: TextStyle(color: errorRed)),
                 Expanded(
                   child: RefreshIndicator(
                     onRefresh: load,
@@ -216,7 +216,7 @@ class _OmReportViewState extends State<OmReportView> {
                         if (asList(r['lines']).isEmpty)
                           const Padding(padding: EdgeInsets.all(24), child: Text('Không có số liệu trong kỳ này.', textAlign: TextAlign.center)),
                         if ('${r['notice'] ?? ''}'.isNotEmpty && r['notice'] != false)
-                          Padding(padding: const EdgeInsets.all(12), child: Text('${r['notice']}', style: const TextStyle(color: Colors.black54))),
+                          Padding(padding: const EdgeInsets.all(12), child: Text('${r['notice']}', style: TextStyle(color: brandMuted))),
                       ],
                     ),
                   ),

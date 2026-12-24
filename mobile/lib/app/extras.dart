@@ -3,6 +3,7 @@ import '../generic/ui_api.dart';
 import '../odoo.dart';
 import '../style.dart';
 import 'scan.dart';
+import '../ui/motion.dart';
 
 /// Academy (khóa học tự làm module của Odoo Mates): đọc khóa học, từng bước, mã nguồn mẫu.
 class AcademyPage extends StatefulWidget {
@@ -26,7 +27,7 @@ class _AcademyPageState extends State<AcademyPage> {
       future: future,
       builder: (context, s) {
         if (s.hasError) return ErrorBox('${s.error}');
-        if (!s.hasData) return const Center(child: CircularProgressIndicator());
+        if (!s.hasData) return const SkeletonList();
         final courses = asList(s.requireData['courses']);
         return ListView(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
@@ -43,10 +44,10 @@ class _AcademyPageState extends State<AcademyPage> {
                       children: [
                         Expanded(child: Text('${c['name']}', style: const TextStyle(fontWeight: FontWeight.bold))),
                         if (c['done'] is num && c['steps'] is num)
-                          Text('${c['done']}/${c['steps']} bước', style: const TextStyle(color: odooPrimary, fontSize: 12)),
+                          Text('${c['done']}/${c['steps']} bước', style: TextStyle(color: odooPrimary, fontSize: 12)),
                       ],
                     ),
-                    Text('${c['summary']}', style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                    Text('${c['summary']}', style: TextStyle(fontSize: 13, color: brandMuted)),
                     Text('${c['level']} · ${c['minutes']} phút', style: const TextStyle(fontSize: 12)),
                   ],
                 ),
@@ -69,7 +70,7 @@ class _Course extends StatelessWidget {
       future: _ac(api, 'academy_open', [keyName]).then(asMap),
       builder: (context, s) {
         if (s.hasError) return ErrorBox('${s.error}');
-        if (!s.hasData) return const Center(child: CircularProgressIndicator());
+        if (!s.hasData) return const SkeletonList();
         return ListView(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
           children: [
@@ -81,7 +82,7 @@ class _Course extends StatelessWidget {
                 child: Row(
                   children: [
                     Icon(st['done'] == true ? Icons.check_circle : Icons.circle_outlined,
-                        color: st['done'] == true ? successGreen : Colors.black26, size: 20),
+                        color: st['done'] == true ? successGreen : controlBorder, size: 20),
                     const SizedBox(width: 10),
                     Expanded(child: Text('${(st['index'] ?? 0) + 1}. ${st['title']}')),
                   ],
@@ -116,7 +117,7 @@ class _Step extends StatelessWidget {
                   Text('${st['explain']}', style: const TextStyle(fontSize: 15, height: 1.4)),
                   for (final note in [st['code_note'], st['live_note']])
                     if (note is String && note.isNotEmpty)
-                      Padding(padding: const EdgeInsets.only(top: 8), child: Text(note, style: const TextStyle(color: Colors.black54))),
+                      Padding(padding: const EdgeInsets.only(top: 8), child: Text(note, style: TextStyle(color: brandMuted))),
                   for (final f in asList(st['files']))
                     if (f['empty'] != true)
                       Panel(
@@ -204,7 +205,7 @@ class _EventDeskPageState extends State<EventDeskPage> {
             child: Row(
               children: [
                 Icon(r['ok'] == true ? Icons.check_circle : Icons.info_outline,
-                    color: r['ok'] == true ? successGreen : Colors.deepOrange),
+                    color: r['ok'] == true ? successGreen : warnOrange),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -212,7 +213,7 @@ class _EventDeskPageState extends State<EventDeskPage> {
                     children: [
                       Text('${r['message']}', style: const TextStyle(fontWeight: FontWeight.w600)),
                       Text([r['name'], r['event'], r['code']].where((x) => '${x ?? ''}'.isNotEmpty && x != false).join(' · '),
-                          style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                          style: TextStyle(fontSize: 12, color: brandMuted)),
                     ],
                   ),
                 ),

@@ -14,6 +14,42 @@ class Odoo {
 
   /// Ngữ cảnh người dùng (ngôn ngữ, múi giờ) Odoo trả về khi đăng nhập.
   Map<String, dynamic> userContext = {};
+
+  /// Các công ty/chi nhánh tài khoản được phép làm việc (giống nút chọn công ty trên web).
+  List<RowData> companies = [];
+  int? companyId;
+
+  /// Dữ liệu xem lần trước, hiện ngay khi mở lại màn hình trong lúc tải bản mới.
+  /// Chỉ giữ trong bộ nhớ, tách theo chi nhánh, mất khi đăng xuất.
+  final _seen = <String, dynamic>{};
+  dynamic seen(String key) => _seen['$companyId|$key'];
+  void remember(String key, dynamic value) {
+    if (_seen.length > 60) _seen.remove(_seen.keys.first);
+    _seen['$companyId|$key'] = value;
+  }
+
+  /// Chọn chi nhánh: mọi lệnh gọi sau đó chạy với dữ liệu của chi nhánh này.
+  void switchCompany(int id) {
+    if (!companies.any((c) => c['id'] == id)) throw 'Bạn không có quyền ở chi nhánh này.';
+    companyId = id;
+  }
+
+  RowData _withCompany(String path, RowData params) {
+    if (companies.length < 2 || companyId == null || !path.startsWith('dataset/')) return params;
+    final kwargs = params['kwargs'] is Map ? params['kwargs'] as Map : const {};
+    final context = kwargs['context'] is Map ? kwargs['context'] as Map : const {};
+    return {
+      ...params,
+      'kwargs': {
+        ...kwargs,
+        'context': {
+          'allowed_company_ids': [companyId],
+          ...context,
+        },
+      },
+    };
+  }
+
   Odoo(this.server) {
     if (server.host.isEmpty ||
         server.userInfo.isNotEmpty ||
@@ -36,7 +72,7 @@ class Odoo {
   }
 
   Future<dynamic> rpc(String path, RowData params) async {
-    return _rpc(server.resolve('/web/$path'), params);
+    return _rpc(server.resolve('/web/$path'), _withCompany(path, params));
   }
 
   Future<dynamic> callRpc(String path, RowData params) {
@@ -199,6 +235,14 @@ class Odoo {
     user = info['name'] ?? login;
     if (info['user_context'] is Map) {
       userContext = Map<String, dynamic>.from(info['user_context']);
+    }
+    final own = info['user_companies'];
+    if (own is Map && own['allowed_companies'] is Map) {
+      companies = [
+        for (final c in (own['allowed_companies'] as Map).values)
+          if (c is Map) {'id': c['id'], 'name': c['name']},
+      ];
+      companyId = own['current_company'] is int ? own['current_company'] as int : null;
     }
   }
 

@@ -4,6 +4,7 @@ import '../generic/ui_api.dart';
 import '../odoo.dart';
 import '../style.dart';
 import 'discuss_calls.dart';
+import '../ui/motion.dart';
 
 /// Thảo luận: danh sách kênh/tin nhắn riêng và khung chat native.
 class DiscussPage extends StatefulWidget {
@@ -65,7 +66,7 @@ class _DiscussPageState extends State<DiscussPage> {
     appBar: AppBar(leading: widget.leading, title: Text(widget.title)),
     floatingActionButton: FloatingActionButton.extended(
       heroTag: null,
-      backgroundColor: odooPrimary,
+      backgroundColor: brandFill,
       foregroundColor: Colors.white,
       onPressed: newChat,
       icon: const Icon(Icons.edit_outlined),
@@ -75,7 +76,7 @@ class _DiscussPageState extends State<DiscussPage> {
       future: future,
       builder: (context, s) {
         if (s.hasError) return ErrorBox('${s.error}', onRetry: () => setState(() => future = load()));
-        if (!s.hasData) return const Center(child: CircularProgressIndicator());
+        if (!s.hasData) return const SkeletonList();
         final channels = s.requireData;
         return RefreshIndicator(
           onRefresh: () async {
@@ -112,7 +113,7 @@ class _DiscussPageState extends State<DiscussPage> {
                                 '${'${c['last_author']}'.isEmpty ? '' : '${c['last_author']}: '}${'${c['last']}'.replaceAll('\n', ' ')}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Colors.black54, fontSize: 13),
+                                style: TextStyle(color: brandMuted, fontSize: 13),
                               ),
                           ],
                         ),
@@ -120,7 +121,7 @@ class _DiscussPageState extends State<DiscussPage> {
                       if ((c['unread'] ?? 0) > 0)
                         CircleAvatar(
                           radius: 11,
-                          backgroundColor: odooPrimary,
+                          backgroundColor: brandFill,
                           child: Text('${c['unread']}', style: const TextStyle(color: Colors.white, fontSize: 11)),
                         ),
                     ],
@@ -257,7 +258,7 @@ class _ChatPageState extends State<ChatPage> {
                     if (m['system'] == true) {
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Text('${m['body']}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.black45, fontSize: 12)),
+                        child: Text('${m['body']}', textAlign: TextAlign.center, style: TextStyle(color: brandMuted, fontSize: 12)),
                       );
                     }
                     final mine = m['mine'] == true;
@@ -268,19 +269,19 @@ class _ChatPageState extends State<ChatPage> {
                         margin: const EdgeInsets.symmetric(vertical: 3),
                         padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
                         decoration: BoxDecoration(
-                          color: mine ? odooPrimary : Colors.white,
+                          color: mine ? brandFill : brandSurface,
                           borderRadius: BorderRadius.circular(14),
-                          border: mine ? null : Border.all(color: const Color(0xffe7e7ee)),
+                          border: mine ? null : Border.all(color: brandBorder),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             if (!mine)
-                              Text('${m['author']}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: odooPrimary)),
-                            Text('${m['body']}', style: TextStyle(color: mine ? Colors.white : Colors.black87)),
+                              Text('${m['author']}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: odooPrimary)),
+                            Text('${m['body']}', style: TextStyle(color: mine ? Colors.white : brandText)),
                             for (final a in (m['attachments'] as List? ?? []))
-                              Text('📎 $a', style: TextStyle(fontSize: 12, color: mine ? Colors.white70 : Colors.black54)),
-                            Text('${m['time']}', style: TextStyle(fontSize: 10, color: mine ? Colors.white70 : Colors.black38)),
+                              Text('📎 $a', style: TextStyle(fontSize: 12, color: mine ? Colors.white70 : brandMuted)),
+                            Text('${m['time']}', style: TextStyle(fontSize: 10, color: mine ? Colors.white70 : brandMuted)),
                           ],
                         ),
                       ),
@@ -292,7 +293,7 @@ class _ChatPageState extends State<ChatPage> {
           top: false,
           child: Container(
             padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
-            color: Colors.white,
+            color: brandSurface,
             child: Row(
               children: [
                 Expanded(
@@ -306,7 +307,7 @@ class _ChatPageState extends State<ChatPage> {
                 ),
                 IconButton(
                   onPressed: sending ? null : send,
-                  icon: const Icon(Icons.send, color: odooPrimary),
+                  icon: Icon(Icons.send, color: odooPrimary),
                 ),
               ],
             ),

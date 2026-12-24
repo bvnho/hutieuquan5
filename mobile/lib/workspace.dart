@@ -201,7 +201,7 @@ class _WorkspacePageState extends State<WorkspacePage>
               child: ListTile(
                 title: Text(
                   row['name'],
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: odooPrimary,
                     fontWeight: FontWeight.w600,
                   ),

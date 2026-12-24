@@ -247,7 +247,7 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
               children: [
                 Text(
                   data['summary'],
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.bold,
                     color: odooPrimary,
                   ),
@@ -314,7 +314,7 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
       if (model == 'shift' && r['company_id'] is List) _text(r['company_id']),
     ];
     return Card(
-      color: Colors.white,
+      color: brandSurface,
       elevation: 0,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -329,7 +329,7 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
                   Expanded(
                     child: Text(
                       r['name'],
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
                         color: odooPrimary,
@@ -422,7 +422,7 @@ class _WorkState extends State<WorkPage> with LivePage<WorkPage> {
             ),
       floatingActionButton: editable && !loading && error.isEmpty
           ? FloatingActionButton.extended(
-              backgroundColor: odooPrimary,
+              backgroundColor: brandFill,
               foregroundColor: Colors.white,
               onPressed: () => edit(),
               icon: const Icon(Icons.add),
@@ -737,8 +737,8 @@ class _EditorState extends State<_Editor> {
   }
 
   Widget dateField(String key, String label, DateTime? value) => ListTile(
-    tileColor: Colors.white,
-    leading: const Icon(Icons.event, color: odooPrimary),
+    tileColor: brandSurface,
+    leading: Icon(Icons.event, color: odooPrimary),
     title: Text(label),
     subtitle: Text(
       value == null
@@ -772,7 +772,7 @@ class _EditorState extends State<_Editor> {
           if (error.isNotEmpty)
             Padding(
               padding: const EdgeInsets.all(12),
-              child: Text(error, style: const TextStyle(color: Colors.red)),
+              child: Text(error, style: TextStyle(color: errorRed)),
             ),
           Expanded(
             child: ListView(

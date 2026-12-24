@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../odoo.dart';
 import '../style.dart';
 import 'ui_api.dart';
+import '../ui/motion.dart';
 
 /// Thanh ngang tỉ lệ: biểu đồ gọn cho điện thoại.
 class BarList extends StatelessWidget {
@@ -13,9 +14,9 @@ class BarList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (groups.isEmpty) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.all(16),
-        child: Text('Chưa có dữ liệu.', style: TextStyle(color: Colors.black54)),
+        child: Text('Chưa có dữ liệu.', style: TextStyle(color: brandMuted)),
       );
     }
     final maxV = groups
@@ -53,8 +54,8 @@ class BarList extends StatelessWidget {
                     child: LinearProgressIndicator(
                       minHeight: 8,
                       value: maxV == 0 ? 0 : ((g['value'] ?? 0) as num).abs() / maxV,
-                      backgroundColor: const Color(0xffeeeef4),
-                      color: ((g['value'] ?? 0) as num) < 0 ? Colors.redAccent : odooPrimary,
+                      backgroundColor: brandTint,
+                      color: ((g['value'] ?? 0) as num) < 0 ? errorRed : odooPrimary,
                     ),
                   ),
                 ],
@@ -171,10 +172,10 @@ class _ReportViewState extends State<ReportView> {
                     children: [
                       Row(
                         children: [
-                          const Expanded(child: Text('Tổng', style: TextStyle(color: Colors.black54))),
+                          Expanded(child: Text('Tổng', style: TextStyle(color: brandMuted))),
                           Text(
                             d['money'] == true ? money_(d['total']) : fmtNum(d['total'] ?? 0),
-                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: odooPrimary),
+                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: odooPrimary),
                           ),
                         ],
                       ),
@@ -214,7 +215,7 @@ class _DashboardsPageState extends State<DashboardsPage> {
       future: future,
       builder: (context, s) {
         if (s.hasError) return ErrorBox('${s.error}', onRetry: () => setState(() => future = load()));
-        if (!s.hasData) return const Center(child: CircularProgressIndicator());
+        if (!s.hasData) return const SkeletonList();
         return ListView(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
           children: [
@@ -223,7 +224,7 @@ class _DashboardsPageState extends State<DashboardsPage> {
                 padding: const EdgeInsets.fromLTRB(4, 14, 4, 4),
                 child: Text(
                   '${g['name']}'.toUpperCase(),
-                  style: const TextStyle(color: Colors.black54, fontSize: 12, fontWeight: FontWeight.w700),
+                  style: TextStyle(color: brandMuted, fontSize: 12, fontWeight: FontWeight.w700),
                 ),
               ),
               for (final d in asList(g['dashboards']))
@@ -233,10 +234,10 @@ class _DashboardsPageState extends State<DashboardsPage> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.insights, color: odooPrimary),
+                      Icon(Icons.insights, color: odooPrimary),
                       const SizedBox(width: 12),
                       Expanded(child: Text('${d['name']}')),
-                      const Icon(Icons.chevron_right, color: Colors.black38),
+                      Icon(Icons.chevron_right, color: brandMuted),
                     ],
                   ),
                 ),
@@ -270,7 +271,7 @@ class _DashboardViewState extends State<DashboardView> {
       future: future,
       builder: (context, s) {
         if (s.hasError) return ErrorBox('${s.error}', onRetry: () => setState(() => future = load()));
-        if (!s.hasData) return const Center(child: CircularProgressIndicator());
+        if (!s.hasData) return const SkeletonList();
         final blocks = asList(s.requireData['blocks']);
         return RefreshIndicator(
           onRefresh: () async {
@@ -313,7 +314,7 @@ class _Table extends StatelessWidget {
     final cols = [for (final c in block['columns'] as List? ?? []) '$c'];
     final moneyCols = [for (final m in block['money'] as List? ?? []) m == true];
     final rows = asList(block['rows']);
-    if (rows.isEmpty) return const Text('Chưa có dữ liệu.', style: TextStyle(color: Colors.black54));
+    if (rows.isEmpty) return Text('Chưa có dữ liệu.', style: TextStyle(color: brandMuted));
     return Column(
       children: [
         Row(
@@ -322,7 +323,7 @@ class _Table extends StatelessWidget {
             for (final c in cols)
               SizedBox(
                 width: 110,
-                child: Text(c, textAlign: TextAlign.right, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                child: Text(c, textAlign: TextAlign.right, style: TextStyle(fontSize: 12, color: brandMuted)),
               ),
           ],
         ),

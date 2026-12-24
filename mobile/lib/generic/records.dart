@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../odoo.dart';
+import '../ui/motion.dart';
 import '../style.dart';
 import '../work.dart';
 import '../workspace.dart';
@@ -171,7 +173,7 @@ class _ActionViewState extends State<ActionView> {
         );
       }
       if (!s.hasData) {
-        return frame(const Center(child: CircularProgressIndicator()));
+        return frame(const SkeletonList());
       }
       final a = s.requireData;
       final title = '${a['name'] ?? ''}'.isEmpty ? widget.title : a['name'];
@@ -437,8 +439,25 @@ class _RecordListState extends State<RecordList> {
   @override
   void initState() {
     super.initState();
+    final last = widget.api.seen(seenKey);
+    if (last is Map) {
+      view = last['view'];
+      rows = last['rows'];
+      groups = last['groups'];
+      total = last['total'];
+      active = {...last['active']};
+      group = last['group'];
+    }
     load(reset: true);
   }
+
+  late final seenKey = jsonEncode([
+    'list',
+    model,
+    widget.action['domain'],
+    widget.action['views'],
+    ctx,
+  ], toEncodable: (v) => '$v');
 
   @override
   void dispose() {
@@ -508,6 +527,16 @@ class _RecordListState extends State<RecordList> {
         rows = [if (!reset) ...rows, ...asList(res['rows'])];
         total = res['total'] ?? rows.length;
       });
+      if (reset && search.text.trim().isEmpty) {
+        widget.api.remember(seenKey, {
+          'view': view,
+          'rows': rows,
+          'groups': groups,
+          'total': total,
+          'active': {...active},
+          'group': group,
+        });
+      }
     } catch (e) {
       if (mounted && my == request) setState(() => error = '$e');
     } finally {
@@ -585,7 +614,7 @@ class _RecordListState extends State<RecordList> {
                         ),
                         child: Text(
                           showValue(values[trailing['name']]),
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: odooPrimary,
                             fontSize: 12,
                           ),
@@ -593,7 +622,7 @@ class _RecordListState extends State<RecordList> {
                       )
                     : Text(
                         showValue(values[trailing['name']]),
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: odooPrimary,
                           fontWeight: FontWeight.bold,
                         ),
@@ -605,7 +634,7 @@ class _RecordListState extends State<RecordList> {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 details.join('\n'),
-                style: const TextStyle(color: Colors.black54, fontSize: 13),
+                style: TextStyle(color: brandMuted, fontSize: 13),
               ),
             ),
         ],
@@ -731,8 +760,13 @@ class _RecordListState extends State<RecordList> {
               ],
             ),
           ),
+        // đang hiện dữ liệu lần trước, cập nhật ngầm
+        SizedBox(
+          height: 2,
+          child: loading && rows.isNotEmpty ? const LinearProgressIndicator(minHeight: 2) : null,
+        ),
         if (loading && rows.isEmpty)
-          const Expanded(child: Center(child: CircularProgressIndicator()))
+          const Expanded(child: SkeletonList())
         else if (error.isNotEmpty && rows.isEmpty)
           Expanded(child: ErrorBox(error, onRetry: () => load(reset: true)))
         else
@@ -753,7 +787,7 @@ class _RecordListState extends State<RecordList> {
                             ? '${widget.action['help']}'
                             : 'Chưa có dữ liệu.',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.black54),
+                        style: TextStyle(color: brandMuted),
                       ),
                     );
                   }
@@ -783,7 +817,7 @@ class _RecordListState extends State<RecordList> {
       floatingActionButton: canCreate
           ? FloatingActionButton(
               heroTag: null,
-              backgroundColor: odooPrimary,
+              backgroundColor: brandFill,
               foregroundColor: Colors.white,
               onPressed: () => open(),
               child: const Icon(Icons.add),

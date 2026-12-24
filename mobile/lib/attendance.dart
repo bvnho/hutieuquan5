@@ -45,7 +45,7 @@ class _AttendanceState extends State<AttendancePage>
             child: const Text('Hủy'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: odooPrimary),
+            style: FilledButton.styleFrom(backgroundColor: brandFill),
             onPressed: () => Navigator.pop(c, true),
             child: const Text('Xác nhận'),
           ),
@@ -97,11 +97,11 @@ class _AttendanceState extends State<AttendancePage>
           children: [
             Container(
               decoration: BoxDecoration(
-                color: odooPrimary,
+                color: brandFill,
                 borderRadius: BorderRadius.circular(22),
               ),
               padding: const EdgeInsets.all(22),
-              child: DefaultTextStyle(
+              child: DefaultTextStyle.merge(
                 style: const TextStyle(color: Colors.white, fontSize: 15),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -142,13 +142,13 @@ class _AttendanceState extends State<AttendancePage>
             if (error.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: Text(error, style: const TextStyle(color: Colors.red)),
+                child: Text(error, style: TextStyle(color: errorRed)),
               ),
             FilledButton.icon(
               onPressed: busy || s == null || noEmployee ? null : check,
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(56),
-                backgroundColor: inShift ? Colors.deepOrange : odooPrimary,
+                backgroundColor: inShift ? warnFill : brandFill,
               ),
               icon: Icon(inShift ? Icons.logout : Icons.login),
               label: Text(
@@ -162,7 +162,7 @@ class _AttendanceState extends State<AttendancePage>
             ),
             if (s?['shifts'] is List) ...[
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Kế hoạch hôm nay',
                 style: TextStyle(
                   color: odooPrimary,
@@ -173,10 +173,10 @@ class _AttendanceState extends State<AttendancePage>
               if (s!['shifts'].isEmpty) const Text('Chưa có ca đã xếp.'),
               for (final line in s['shifts'])
                 Card(
-                  color: Colors.white,
+                  color: brandSurface,
                   elevation: 0,
                   child: ListTile(
-                    leading: const Icon(Icons.schedule, color: odooPrimary),
+                    leading: Icon(Icons.schedule, color: odooPrimary),
                     title: Text(line),
                   ),
                 ),

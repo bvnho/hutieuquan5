@@ -4,6 +4,7 @@ import '../generic/ui_api.dart';
 import '../odoo.dart';
 import '../style.dart';
 import 'scan.dart';
+import '../ui/motion.dart';
 
 Future<dynamic> _bc(Odoo api, String op, [List args = const []]) => api.ui('barcode', {'op': op, 'args': args});
 
@@ -57,7 +58,7 @@ class _BarcodeAppState extends State<BarcodeApp> {
       future: future,
       builder: (context, s) {
         if (s.hasError) return ErrorBox('${s.error}', onRetry: () => setState(() => future = load()));
-        if (!s.hasData) return const Center(child: CircularProgressIndicator());
+        if (!s.hasData) return const SkeletonList();
         final types = asList(s.requireData['operation_types']);
         return RefreshIndicator(
           onRefresh: () async {
@@ -85,12 +86,12 @@ class _BarcodeAppState extends State<BarcodeApp> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text('${t['name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                            Text('${t['warehouse']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                            Text('${t['warehouse']}', style: TextStyle(fontSize: 12, color: brandMuted)),
                           ],
                         ),
                       ),
                       if ((t['late'] ?? 0) > 0)
-                        Padding(padding: const EdgeInsets.only(right: 6), child: Text('${t['late']} trễ', style: const TextStyle(color: Colors.red, fontSize: 12))),
+                        Padding(padding: const EdgeInsets.only(right: 6), child: Text('${t['late']} trễ', style: TextStyle(color: errorRed, fontSize: 12))),
                       Chip(label: Text('${t['ready'] ?? 0} sẵn sàng'), visualDensity: VisualDensity.compact),
                     ],
                   ),
@@ -123,7 +124,7 @@ class _PickingListState extends State<_PickingList> {
     appBar: AppBar(title: Text(widget.title)),
     floatingActionButton: FloatingActionButton(
       heroTag: null,
-      backgroundColor: odooPrimary,
+      backgroundColor: brandFill,
       foregroundColor: Colors.white,
       onPressed: () async {
         try {
@@ -155,7 +156,7 @@ class _PickingListState extends State<_PickingList> {
             future: future,
             builder: (context, s) {
               if (s.hasError) return ErrorBox('${s.error}', onRetry: () => setState(() => future = load()));
-              if (!s.hasData) return const Center(child: CircularProgressIndicator());
+              if (!s.hasData) return const SkeletonList();
               final list = asList(s.requireData['pickings']);
               return ListView(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 88),
@@ -175,12 +176,12 @@ class _PickingListState extends State<_PickingList> {
                                 Text('${p['name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
                                 Text(
                                   [p['partner'], p['origin'], '${p['products']} sản phẩm'].where((x) => '${x ?? ''}'.isNotEmpty).join(' · '),
-                                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                                  style: TextStyle(fontSize: 12, color: brandMuted),
                                 ),
                               ],
                             ),
                           ),
-                          Text('${p['state_label']}', style: TextStyle(fontSize: 12, color: p['late'] == true ? Colors.red : odooPrimary)),
+                          Text('${p['state_label']}', style: TextStyle(fontSize: 12, color: p['late'] == true ? errorRed : odooPrimary)),
                         ],
                       ),
                     ),
@@ -268,7 +269,7 @@ class _PickingScreenState extends State<_PickingScreen> {
               children: [
                 Text(
                   [p['partner'], p['origin'], p['state_label']].where((x) => '${x ?? ''}'.isNotEmpty).join(' · '),
-                  style: const TextStyle(color: Colors.black54),
+                  style: TextStyle(color: brandMuted),
                 ),
                 const SizedBox(height: 6),
                 LinearProgressIndicator(
@@ -283,7 +284,7 @@ class _PickingScreenState extends State<_PickingScreen> {
                     margin: const EdgeInsets.only(top: 8),
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: kind == 'error' ? Colors.red.shade50 : kind == 'success' ? Colors.green.shade50 : const Color(0xfff1f0f7),
+                      color: kind == 'error' ? errorRed.withValues(alpha: .14) : kind == 'success' ? successGreen.withValues(alpha: .14) : brandTint,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(message),
@@ -295,7 +296,7 @@ class _PickingScreenState extends State<_PickingScreen> {
                     child: Row(
                       children: [
                         Icon(l['complete'] == true ? Icons.check_circle : Icons.radio_button_unchecked,
-                            color: l['complete'] == true ? successGreen : Colors.black26),
+                            color: l['complete'] == true ? successGreen : controlBorder),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Column(
@@ -304,7 +305,7 @@ class _PickingScreenState extends State<_PickingScreen> {
                               Text('${asMap(l['product'])['name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
                               Text(
                                 [asMap(l['group'])['name'], l['lot'], l['result_package']].where((x) => '${x ?? ''}'.isNotEmpty).join(' · '),
-                                style: const TextStyle(fontSize: 12, color: Colors.black54),
+                                style: TextStyle(fontSize: 12, color: brandMuted),
                               ),
                             ],
                           ),
@@ -320,7 +321,7 @@ class _PickingScreenState extends State<_PickingScreen> {
                         IconButton(
                           visualDensity: VisualDensity.compact,
                           onPressed: busy ? null : () => _apply(_bc(widget.api, 'picking_set_qty', [widget.id, l['id'], (l['done'] as num) + 1, scanState])),
-                          icon: const Icon(Icons.add_circle_outline, color: odooPrimary),
+                          icon: Icon(Icons.add_circle_outline, color: odooPrimary),
                         ),
                       ],
                     ),
@@ -328,7 +329,7 @@ class _PickingScreenState extends State<_PickingScreen> {
                 for (final m in asList(p['missing']))
                   Panel(
                     child: Text('Chưa giữ hàng: ${asMap(m['product'])['name']} · ${fmtNum(m['demand'] ?? 0)} ${m['uom']}',
-                        style: const TextStyle(color: Colors.deepOrange)),
+                        style: TextStyle(color: warnOrange)),
                   ),
               ],
             ),
@@ -338,7 +339,7 @@ class _PickingScreenState extends State<_PickingScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
                 child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: successGreen, minimumSize: const Size.fromHeight(52)),
+                  style: FilledButton.styleFrom(backgroundColor: successFill, minimumSize: const Size.fromHeight(52)),
                   onPressed: busy ? null : () => _apply(_bc(widget.api, 'picking_validate', [widget.id, scanState])),
                   child: const Text('Xác nhận phiếu'),
                 ),

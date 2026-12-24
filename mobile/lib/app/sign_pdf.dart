@@ -7,6 +7,7 @@ import 'package:pdfx/pdfx.dart';
 
 import '../generic/ui_api.dart';
 import '../odoo.dart';
+import '../style.dart';
 
 String? signPath(Odoo api, Object? url) {
   if (url is! String) return null;
@@ -293,7 +294,7 @@ class _SignPdfPageState extends State<SignPdfPage> {
           onTap: mine && canSign && !busy ? () => enter(field) : null,
           child: ColoredBox(
             color: mine
-                ? Colors.deepPurple.withValues(alpha: .22)
+                ? odooPrimary.withValues(alpha: .22)
                 : Colors.transparent,
             child: signature
                 ? Image.memory(

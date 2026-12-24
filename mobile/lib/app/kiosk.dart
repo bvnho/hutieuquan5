@@ -51,7 +51,7 @@ class _KioskPageState extends State<KioskPage> {
       await showDialog(
         context: context,
         builder: (c) => AlertDialog(
-          icon: Icon(r['in'] == true ? Icons.login : Icons.logout, color: r['in'] == true ? successGreen : Colors.deepOrange, size: 44),
+          icon: Icon(r['in'] == true ? Icons.login : Icons.logout, color: r['in'] == true ? successGreen : warnOrange, size: 44),
           title: Text(r['in'] == true ? 'Chào ${r['name']}!' : 'Tạm biệt ${r['name']}!'),
           content: Text(r['in'] == true ? 'Đã vào ca.' : 'Đã ra ca. Hôm nay làm ${fmtNum(r['hours_today'] ?? 0)} giờ.', textAlign: TextAlign.center),
           actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Xong'))],
@@ -100,7 +100,7 @@ class _KioskPageState extends State<KioskPage> {
                       Text('${e['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
                       Text(
                         inShift ? '● Đang trong ca' : 'Ngoài ca',
-                        style: TextStyle(fontSize: 12, color: inShift ? successGreen : Colors.black45),
+                        style: TextStyle(fontSize: 12, color: inShift ? successGreen : brandMuted),
                       ),
                     ],
                   ),

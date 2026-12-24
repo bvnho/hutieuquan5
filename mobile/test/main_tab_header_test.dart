@@ -8,6 +8,7 @@ import 'package:hutieu_mobile/generic/module.dart';
 import 'package:hutieu_mobile/odoo.dart';
 import 'package:hutieu_mobile/sale.dart';
 import 'package:hutieu_mobile/style.dart';
+import 'package:hutieu_mobile/ui/ios.dart';
 
 class _HeaderApi extends Odoo {
   _HeaderApi() : super(Uri.https('odoo.example'));
@@ -114,9 +115,7 @@ void main() {
     },
   );
 
-  testWidgets('Main tabs align their title and toolbar under the status bar', (
-    tester,
-  ) async {
+  testWidgets('Main tabs align their large title under the status bar', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.resetPhysicalSize);
@@ -135,24 +134,19 @@ void main() {
 
     for (final top in [24.0, 47.0]) {
       tester.view.padding = FakeViewPadding(top: top);
-      Offset? titleCenter;
       for (final (title, page) in pages) {
-        await tester.pumpWidget(MaterialApp(key: ValueKey(title), home: page));
-        await tester.pumpAndSettle();
-
-        final toolbar = find.byType(NavigationToolbar);
-        expect(
-          tester.getRect(toolbar),
-          Rect.fromLTWH(0, top, 390, kToolbarHeight),
+        await tester.pumpWidget(
+          MaterialApp(key: ValueKey(title), theme: buildAppTheme(), home: page),
         );
-        final center = tester.getCenter(find.text(title));
-        titleCenter ??= center;
-        expect(center.dy, closeTo(titleCenter.dy, 0.1));
-        expect(tester.getTopLeft(find.text(title)).dx, 16);
+        await tester.pumpAndSettle();
+        final text = find.text(title);
+        expect(tester.getCenter(text).dy, closeTo(top + MainTabAppBar.barHeight / 2, .6), reason: title);
+        expect(tester.getTopLeft(text).dx, 16, reason: title);
+        expect(tester.widget<Text>(text).style!.fontSize, 28, reason: title);
         if (page is SellPage) {
           expect(
             tester.getTopLeft(find.text('Gọi món')).dy,
-            greaterThan(top + kToolbarHeight),
+            greaterThan(top + MainTabAppBar.barHeight),
           );
         }
       }

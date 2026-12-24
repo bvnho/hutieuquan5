@@ -3,36 +3,25 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'odoo.dart';
+import 'prefs.dart';
 import 'app/shell.dart';
 
 import 'style.dart';
+import 'ui/appearance.dart';
+import 'ui/ios.dart';
+import 'ui/motion.dart';
 
-void main() => runApp(
-  MaterialApp(
-    debugShowCheckedModeBanner: false,
-    locale: const Locale('vi'),
-    supportedLocales: const [Locale('vi')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: odooPrimary,
-        primary: odooPrimary,
-        surface: Colors.white,
-      ),
-      scaffoldBackgroundColor: const Color(0xfff6f7f9),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: odooPrimary,
-        foregroundColor: Colors.white,
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
-        filled: true,
-        fillColor: Colors.white,
-      ),
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Prefs.load();
+  runApp(
+    const AppRoot(
+      locale: Locale('vi'),
+      localizations: GlobalMaterialLocalizations.delegates,
+      home: Shop(),
     ),
-    home: const Shop(),
-  ),
-);
+  );
+}
 
 class Shop extends StatefulWidget {
   const Shop({super.key});
@@ -102,57 +91,91 @@ class _ShopState extends State<Shop> {
     setState(() => api = null);
   }
 
+  /// Mở sẵn phần máy chủ khi chưa có địa chỉ (bản phát hành thường đã điền sẵn).
+  late bool showServer = inputs[0].text.isEmpty || inputs[1].text.isEmpty;
+
+  Widget field(int i, String label, IconData icon) => TextField(
+    controller: inputs[i],
+    enabled: !busy,
+    autocorrect: false,
+    enableSuggestions: false,
+    obscureText: i == 3,
+    keyboardType: i == 0 ? TextInputType.url : null,
+    autofillHints: [
+      if (i == 2) AutofillHints.username,
+      if (i == 3) AutofillHints.password,
+    ],
+    textInputAction: i == 3 ? TextInputAction.done : TextInputAction.next,
+    onSubmitted: i == 3 ? (_) => login() : null,
+    style: const TextStyle(fontSize: 16),
+    decoration: InputDecoration(
+      labelText: label,
+      prefixIcon: Icon(icon, color: odooPrimary),
+      border: InputBorder.none,
+      enabledBorder: InputBorder.none,
+      disabledBorder: InputBorder.none,
+      focusedBorder: UnderlineInputBorder(
+        borderSide: BorderSide(color: odooPrimary, width: 2),
+      ),
+    ),
+  );
+
   Widget signIn() => Center(
     child: SingleChildScrollView(
-      padding: const EdgeInsets.all(26),
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
+        constraints: const BoxConstraints(maxWidth: 420),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Image.asset('logo.png', height: 108),
-            const Text(
-              'Hủ tiếu Quận 5',
-              style: TextStyle(
-                fontSize: 29,
-                fontWeight: FontWeight.bold,
-                color: odooPrimary,
+            const SteamLogo(height: 96),
+            const SizedBox(height: 14),
+            Text('Hủ tiếu Quận 5', textAlign: TextAlign.center, style: largeTitleStyle),
+            Text(
+              'Dành cho nhân viên',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: brandMuted, fontSize: 15),
+            ),
+            const SizedBox(height: 22),
+            AutofillGroup(
+              child: GroupedSection(
+                children: [
+                  field(2, 'Tài khoản', Icons.person_outline),
+                  field(3, 'Mật khẩu', Icons.lock_outline),
+                ],
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.only(bottom: 26),
-              child: Text('Dành cho nhân viên'),
-            ),
-            for (int i = 0; i < 4; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: TextField(
-                  controller: inputs[i],
-                  enabled: !busy,
-                  autocorrect: false,
-                  obscureText: i == 3,
-                  textInputAction: i == 3
-                      ? TextInputAction.done
-                      : TextInputAction.next,
-                  onSubmitted: i == 3 ? (_) => login() : null,
-                  decoration: InputDecoration(
-                    labelText: [
-                      'Máy chủ Odoo',
-                      'Cơ sở dữ liệu',
-                      'Tài khoản',
-                      'Mật khẩu',
-                    ][i],
+            GroupedSection(
+              children: [
+                GroupedRow(
+                  icon: Icons.dns_outlined,
+                  title: 'Máy chủ',
+                  subtitle: showServer ? null : Uri.tryParse(inputs[0].text)?.authority,
+                  trailing: Icon(
+                    showServer ? Icons.expand_less : Icons.expand_more,
+                    color: controlBorder,
                   ),
+                  onTap: () => setState(() => showServer = !showServer),
                 ),
-              ),
+                if (showServer) ...[
+                  field(0, 'Địa chỉ Odoo', Icons.link),
+                  field(1, 'Cơ sở dữ liệu', Icons.storage_outlined),
+                ],
+              ],
+            ),
             if (error.isNotEmpty)
-              Text(error, style: const TextStyle(color: Colors.red)),
-            FilledButton(
-              onPressed: busy ? null : login,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-                backgroundColor: odooPrimary,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                child: Text(error, style: TextStyle(color: errorRed)),
               ),
-              child: Text(busy ? 'Đang kết nối…' : 'Đăng nhập'),
+            const SizedBox(height: 12),
+            PressScale(
+              enabled: !busy,
+              child: FilledButton(
+                onPressed: busy ? null : login,
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                child: Text(busy ? 'Đang kết nối…' : 'Đăng nhập'),
+              ),
             ),
           ],
         ),

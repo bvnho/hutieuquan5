@@ -163,7 +163,7 @@ class _PosPageState extends State<PosPage> with LivePage<PosPage> {
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: FilledButton(
       style: FilledButton.styleFrom(
-        backgroundColor: odooPrimary,
+        backgroundColor: brandFill,
         minimumSize: const Size.fromHeight(54),
       ),
       onPressed: onTap,
@@ -186,7 +186,7 @@ class _PosPageState extends State<PosPage> with LivePage<PosPage> {
     final qty = cart.items[product['id']]?['qty'] ?? 0;
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: brandSurface,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
         child: Row(
@@ -204,7 +204,7 @@ class _PosPageState extends State<PosPage> with LivePage<PosPage> {
                   ),
                   Text(
                     money(product['price'] * (checkout ? qty : 1)),
-                    style: const TextStyle(color: odooPrimary),
+                    style: TextStyle(color: odooPrimary),
                   ),
                 ],
               ),
@@ -328,7 +328,7 @@ class _PosPageState extends State<PosPage> with LivePage<PosPage> {
           padding: const EdgeInsets.symmetric(vertical: 16),
           child: Text(
             'Tổng cộng   ${money(cart.total)}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 23,
               fontWeight: FontWeight.bold,
               color: odooPrimary,
@@ -375,7 +375,7 @@ class _PosPageState extends State<PosPage> with LivePage<PosPage> {
                 : 'Trả khách ${money(change)}',
             style: TextStyle(
               fontSize: 18,
-              color: change < 0 ? Colors.red : successGreen,
+              color: change < 0 ? errorRed : successGreen,
             ),
           ),
         ] else
@@ -403,7 +403,7 @@ class _PosPageState extends State<PosPage> with LivePage<PosPage> {
       return ListView(
         children: [
           const SizedBox(height: 32),
-          const Icon(Icons.check_circle, size: 70, color: successGreen),
+          Icon(Icons.check_circle, size: 70, color: successGreen),
           Text(
             'Đã thanh toán\n${r["number"]}',
             textAlign: TextAlign.center,
@@ -432,7 +432,7 @@ class _PosPageState extends State<PosPage> with LivePage<PosPage> {
       final p = pending!;
       return ListView(
         children: [
-          const Icon(Icons.sync_problem, size: 58, color: Colors.orange),
+          Icon(Icons.sync_problem, size: 58, color: warnOrange),
           const Text(
             'Đang chờ xác nhận từ Odoo',
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
@@ -516,7 +516,7 @@ class _PosPageState extends State<PosPage> with LivePage<PosPage> {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Text(
                     counter!['name'],
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
                       color: odooPrimary,
                     ),
@@ -526,7 +526,7 @@ class _PosPageState extends State<PosPage> with LivePage<PosPage> {
                 Container(
                   constraints: const BoxConstraints(maxHeight: 96),
                   padding: const EdgeInsets.all(8),
-                  color: Colors.red.shade50,
+                  color: errorRed.withValues(alpha: .14),
                   child: SingleChildScrollView(child: Text(error)),
                 ),
               Expanded(child: screen()),

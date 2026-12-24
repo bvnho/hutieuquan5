@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../generic/ui_api.dart';
 import '../odoo.dart';
 import '../style.dart';
+import '../ui/motion.dart';
 
 Future<dynamic> _rec(Odoo api, String op, {int? id, List args = const [], RowData kwargs = const {}}) =>
     api.ui('rec', {'op': op, 'record_id': id ?? false, 'args': args, 'kwargs': kwargs});
@@ -139,7 +140,7 @@ class _BankRecPageState extends State<BankRecPage> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
                     children: [
-                      Text('$count giao dịch', style: const TextStyle(color: Colors.black54)),
+                      Text('$count giao dịch', style: TextStyle(color: brandMuted)),
                       for (final t in rows)
                         Panel(
                           onTap: () async {
@@ -158,14 +159,14 @@ class _BankRecPageState extends State<BankRecPage> {
                                         style: const TextStyle(fontWeight: FontWeight.w600)),
                                     Text(
                                       [t['date_display'], t['partner_name'], t['journal_name']].where((x) => '${x ?? ''}'.isNotEmpty).join(' · '),
-                                      style: const TextStyle(fontSize: 12, color: Colors.black54),
+                                      style: TextStyle(fontSize: 12, color: brandMuted),
                                     ),
                                   ],
                                 ),
                               ),
                               Text(
                                 money_(t['amount']),
-                                style: TextStyle(fontWeight: FontWeight.bold, color: ((t['amount'] ?? 0) as num) < 0 ? Colors.red : successGreen),
+                                style: TextStyle(fontWeight: FontWeight.bold, color: ((t['amount'] ?? 0) as num) < 0 ? errorRed : successGreen),
                               ),
                             ],
                           ),
@@ -276,10 +277,10 @@ class _TransactionPageState extends State<_TransactionPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('${t['label']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                Text('${t['partner_name']} · ${t['journal_name']}', style: const TextStyle(color: Colors.black54)),
+                Text('${t['partner_name']} · ${t['journal_name']}', style: TextStyle(color: brandMuted)),
                 const SizedBox(height: 6),
-                Text(money_(t['amount']), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: odooPrimary)),
-                if (done) const Text('✓ Đã đối soát', style: TextStyle(color: successGreen)),
+                Text(money_(t['amount']), style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: odooPrimary)),
+                if (done) Text('✓ Đã đối soát', style: TextStyle(color: successGreen)),
               ],
             ),
           ),
@@ -342,7 +343,7 @@ class _TransactionPageState extends State<_TransactionPage> {
               const SizedBox(height: 6),
               Text(
                 p['is_complete'] == true ? 'Đã khớp đủ.' : 'Còn lại: ${money_(p['remaining'])}',
-                style: TextStyle(fontWeight: FontWeight.bold, color: p['is_complete'] == true ? successGreen : Colors.deepOrange),
+                style: TextStyle(fontWeight: FontWeight.bold, color: p['is_complete'] == true ? successGreen : warnOrange),
               ),
             ],
           ],
@@ -366,7 +367,7 @@ class _TransactionPageState extends State<_TransactionPage> {
               const SizedBox(width: 8),
               Expanded(
                 child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: done ? Colors.deepOrange : successGreen),
+                  style: FilledButton.styleFrom(backgroundColor: done ? warnFill : successFill),
                   onPressed: busy || (!done && p?['is_complete'] != true)
                       ? null
                       : () => run(() async {
@@ -428,7 +429,7 @@ class _OpenItemsPageState extends State<OpenItemsPage> {
             future: future,
             builder: (context, s) {
               if (s.hasError) return ErrorBox('${s.error}', onRetry: () => setState(() => future = load()));
-              if (!s.hasData) return const Center(child: CircularProgressIndicator());
+              if (!s.hasData) return const SkeletonList();
               final groups = asList(s.requireData['groups']);
               return ListView(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
@@ -448,11 +449,11 @@ class _OpenItemsPageState extends State<OpenItemsPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text('${g['partner_name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                                Text('${g['account_display']} · ${g['count']} dòng', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                                Text('${g['account_display']} · ${g['count']} dòng', style: TextStyle(fontSize: 12, color: brandMuted)),
                               ],
                             ),
                           ),
-                          Text(money_(g['residual']), style: const TextStyle(fontWeight: FontWeight.bold, color: odooPrimary)),
+                          Text(money_(g['residual']), style: TextStyle(fontWeight: FontWeight.bold, color: odooPrimary)),
                         ],
                       ),
                     ),
@@ -512,7 +513,7 @@ class _OpenItemLinesState extends State<_OpenItemLines> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
               children: [
-                Text('Nợ ${money_(data!['debit'])} · Có ${money_(data!['credit'])}', style: const TextStyle(color: Colors.black54)),
+                Text('Nợ ${money_(data!['debit'])} · Có ${money_(data!['credit'])}', style: TextStyle(color: brandMuted)),
                 for (final l in lines)
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
@@ -527,7 +528,7 @@ class _OpenItemLinesState extends State<_OpenItemLines> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
           child: FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: successGreen, minimumSize: const Size.fromHeight(50)),
+            style: FilledButton.styleFrom(backgroundColor: successFill, minimumSize: const Size.fromHeight(50)),
             onPressed: busy || picked.length < 2
                 ? null
                 : () async {

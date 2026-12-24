@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../odoo.dart';
+import '../prefs.dart';
 import '../style.dart';
+import '../ui/ios.dart';
+import '../ui/motion.dart';
 import '../app/studio.dart';
+import 'app_catalog.dart';
 import 'records.dart';
 import 'ui_api.dart';
 
@@ -12,15 +17,30 @@ class ModulePage extends StatefulWidget {
   final RowData app;
   const ModulePage({super.key, required this.api, required this.app});
 
-  static Future<void> open(BuildContext context, Odoo api, RowData app) =>
+  /// [from]: khung biểu tượng vừa bấm, module phóng ra từ đó và thu về đó khi đóng.
+  static Future<void> open(BuildContext context, Odoo api, RowData app, {Rect? from}) =>
       Navigator.of(context, rootNavigator: true).push(
-        MaterialPageRoute(
+        ZoomPageRoute(
+          from: from,
+          icon: from == null ? null : AppIcon(app: app),
           builder: (_) => ModulePage(api: api, app: app),
         ),
       );
 
   @override
   State<ModulePage> createState() => _ModulePageState();
+}
+
+/// Báo khi ngăn của một mục mở sâu hoặc quay về, để biết lúc nào được vuốt thoát module.
+class _DepthObserver extends NavigatorObserver {
+  final VoidCallback changed;
+  _DepthObserver(this.changed);
+  @override
+  void didPush(Route route, Route? previousRoute) => changed();
+  @override
+  void didPop(Route route, Route? previousRoute) => changed();
+  @override
+  void didRemove(Route route, Route? previousRoute) => changed();
 }
 
 class _ModulePageState extends State<ModulePage> {
@@ -42,6 +62,17 @@ class _ModulePageState extends State<ModulePage> {
   }();
   late final keys = [for (final _ in sections) GlobalKey<NavigatorState>()];
   final built = <int>{0};
+  late final observers = [
+    for (final _ in sections)
+      _DepthObserver(() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      })),
+  ];
+
+  late final depths = [for (final _ in sections) DepthObserver()];
+
+  /// Đang ở đầu mục: cho vuốt mép trái (iPhone) hoặc Back (Android) ra màn hình chính.
+  bool get atRoot => !(keys[index].currentState?.canPop() ?? false);
 
   bool get overflow => sections.length > maxTabs;
   int get barIndex => overflow && index >= maxTabs - 1 ? maxTabs - 1 : index;
@@ -82,6 +113,7 @@ class _ModulePageState extends State<ModulePage> {
     final s = sections[i];
     return Navigator(
       key: keys[i],
+      observers: [observers[i], depths[i]],
       onGenerateRoute: (_) => MaterialPageRoute(
         builder: (context) => _SectionHome(
           api: widget.api,
@@ -103,6 +135,7 @@ class _ModulePageState extends State<ModulePage> {
       )
         NavigationDestination(
           icon: Icon(menuIcon('${sections[i]['name']}')),
+          selectedIcon: PopIn(child: Icon(menuIcon('${sections[i]['name']}'))),
           label: '${sections[i]['name']}',
         ),
       if (overflow)
@@ -112,7 +145,7 @@ class _ModulePageState extends State<ModulePage> {
         ),
     ];
     return PopScope(
-      canPop: false,
+      canPop: atRoot,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
         final nav = keys[index].currentState;
@@ -123,7 +156,7 @@ class _ModulePageState extends State<ModulePage> {
         if (context.mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
-        body: IndexedStack(
+        body: FadeIndexedStack(
           index: index,
           children: [
             for (int i = 0; i < sections.length; i++)
@@ -132,14 +165,13 @@ class _ModulePageState extends State<ModulePage> {
         ),
         bottomNavigationBar: destinations.length < 2
             ? null
-            : NavigationBar(
-                height: 64,
+            : AppTabBar(NavigationBar(
                 labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
                 selectedIndex: barIndex,
                 onDestinationSelected: (i) =>
                     overflow && i == maxTabs - 1 ? more() : select(i),
                 destinations: destinations,
-              ),
+              )),
       ),
     );
   }
@@ -164,18 +196,17 @@ class _SectionHome extends StatelessWidget {
     final appBar = AppBar(
       leading: IconButton(
         tooltip: 'Về màn hình chính',
-        icon: const Icon(Icons.arrow_back),
+        icon: const Icon(Icons.arrow_back_ios_new, size: 21),
         onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
       ),
       titleSpacing: 0,
       title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontSize: 18)),
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
           if (!single)
             Text(
               '${app['name']}',
-              style: const TextStyle(fontSize: 12, color: Colors.white70),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: brandMuted),
             ),
         ],
       ),
@@ -207,63 +238,42 @@ class _SectionHome extends StatelessWidget {
     return Scaffold(
       appBar: appBar,
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
-        children: [
-          if (section['action'] is int)
-            ..._entries(context, {...section, 'children': []}, 0),
-          for (final c in children) ..._entries(context, c, 0),
-        ],
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        children: _groups(context, section),
       ),
     );
   }
 
-  List<Widget> _entries(BuildContext context, RowData m, int depth) {
-    final children = asList(m['children']);
-    if (children.isEmpty) {
-      return [
-        Panel(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          onTap: m['action'] is int
-              ? () => ActionView.open(
-                  context,
-                  api,
-                  actionId: m['action'],
-                  title: '${m['name']}',
-                )
-              : null,
-          child: Row(
-            children: [
-              Icon(menuIcon('${m['name']}'), color: odooPrimary, size: 22),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  '${m['name']}',
-                  style: const TextStyle(fontSize: 15),
-                ),
-              ),
-              const Icon(Icons.chevron_right, color: Colors.black38),
-            ],
-          ),
-        ),
-      ];
-    }
-    return [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(4, 14, 4, 4),
-        child: Text(
-          '${m['name']}'.toUpperCase(),
-          style: const TextStyle(
-            color: Colors.black54,
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            letterSpacing: .4,
-          ),
-        ),
+  /// Mục mở được thì gom chung một nhóm; mục có menu con thành nhóm riêng có tiêu đề.
+  List<Widget> _groups(BuildContext context, RowData menu, {String? header}) {
+    final rows = <Widget>[], groups = <Widget>[];
+    void row(RowData m) => rows.add(
+      GroupedRow(
+        icon: menuIcon('${m['name']}'),
+        title: '${m['name']}',
+        onTap: m['action'] is int
+            ? () => ActionView.open(context, api, actionId: m['action'], title: '${m['name']}')
+            : null,
       ),
-      if (m['action'] is int)
-        ..._entries(context, {...m, 'children': []}, depth),
-      for (final c in children) ..._entries(context, c, depth + 1),
-    ];
+    );
+    void flush() {
+      if (rows.isEmpty) return;
+      groups.add(GroupedSection(header: header, children: [...rows]));
+      header = null;
+      rows.clear();
+    }
+
+    if (menu['action'] is int) row(menu);
+    for (final m in asList(menu['children'])) {
+      if (asList(m['children']).isEmpty) {
+        row(m);
+      } else {
+        flush();
+        groups.addAll(_groups(context, m, header: '${m['name']}'));
+      }
+    }
+    flush();
+    return groups;
   }
 }
 
@@ -278,9 +288,104 @@ class AppsPage extends StatefulWidget {
 class _AppsPageState extends State<AppsPage> {
   late Future<List<RowData>> future = load();
   String query = '';
+  late List<String> pins = Prefs.instance.pins(widget.api.accountKey);
+
+  /// Nhấn giữ: ghim hoặc bỏ ghim. Lưu theo tài khoản trên máy này.
+  Future<void> pinMenu(RowData app) async {
+    final key = appKey(app), on = pins.contains(key);
+    HapticFeedback.selectionClick();
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: AppIcon(app: app, size: 40),
+              title: Text('${app['name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
+            ),
+            ListTile(
+              leading: Icon(on ? Icons.push_pin : Icons.push_pin_outlined, color: odooPrimary),
+              title: Text(on ? 'Bỏ ghim' : 'Ghim lên đầu'),
+              onTap: () => Navigator.pop(sheet, true),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => pins = on ? ([...pins]..remove(key)) : [...pins, key]);
+    Prefs.instance.setPins(widget.api.accountKey, pins);
+  }
+
+  void openApp(RowData app, GlobalKey icon) {
+    if (app['native_studio'] == true) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => StudioPage(api: widget.api)));
+      return;
+    }
+    final at = icon.currentContext;
+    ModulePage.open(context, widget.api, app, from: at == null ? null : globalRect(at));
+  }
+
+  List<Widget> section(String? title, List<RowData> apps) => [
+    if (apps.isNotEmpty) ...[
+      if (title != null)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: TextStyle(color: brandMuted, fontSize: 14, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+        ),
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
+        sliver: SliverGrid.builder(
+          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 110,
+            // chữ to theo cài đặt máy thì ô cao thêm, không cắt chữ
+            mainAxisExtent: 74 + MediaQuery.textScalerOf(context).scale(36),
+          ),
+          itemCount: apps.length,
+          itemBuilder: (_, i) {
+            final app = apps[i];
+            final icon = GlobalObjectKey((this, title, appKey(app)));
+            return PressScale(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => openApp(app, icon),
+                onLongPress: () => pinMenu(app),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 6, 4, 2),
+                  child: Column(
+                    children: [
+                      AppIcon(key: icon, app: app),
+                      const SizedBox(height: 6),
+                      Text(
+                        '${app['name']}',
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12.5, height: 1.25),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    ],
+  ];
 
   Future<List<RowData>> load() async {
     final apps = asList(await widget.api.ui('menus'));
+    widget.api.remember('menus', apps);
     final uid = widget.api.userContext['uid'];
     if (uid is int) {
       try {
@@ -307,34 +412,39 @@ class _AppsPageState extends State<AppsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: MainTabAppBar('Ứng dụng'),
-    body: FutureBuilder<List<RowData>>(
+  Widget build(BuildContext context) => FutureBuilder<List<RowData>>(
       future: future,
+      initialData: widget.api.seen('menus'),
       builder: (context, s) {
-        if (s.hasError) {
-          return ErrorBox(
-            '${s.error}',
-            onRetry: () => setState(() => future = load()),
+        if (s.hasError || !s.hasData) {
+          return LargeTitlePage(
+            title: 'Ứng dụng',
+            slivers: [
+              SliverFillRemaining(
+                child: s.hasError
+                    ? ErrorBox('${s.error}', onRetry: () => setState(() => future = load()))
+                    : const SkeletonGrid(),
+              ),
+            ],
           );
-        }
-        if (!s.hasData) {
-          return const Center(child: CircularProgressIndicator());
         }
         final q = query.toLowerCase();
         final apps = s.requireData
             .where((a) => '${a['name']}'.toLowerCase().contains(q))
             .toList();
-        return RefreshIndicator(
+        final pinned = [
+          for (final key in pins)
+            ...s.requireData.where((a) => appKey(a) == key),
+        ];
+        return LargeTitlePage(
+          title: 'Ứng dụng',
           onRefresh: () async {
             setState(() => future = load());
             await future;
           },
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
+          slivers: [
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
                 sliver: SliverToBoxAdapter(
                   child: TextField(
                     onChanged: (v) => setState(() => query = v),
@@ -346,50 +456,35 @@ class _AppsPageState extends State<AppsPage> {
                   ),
                 ),
               ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
-                sliver: SliverGrid.builder(
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 110,
-                    mainAxisExtent: 112,
-                  ),
-                  itemCount: apps.length,
-                  itemBuilder: (_, i) => InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () {
-                      if (apps[i]['native_studio'] == true) {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => StudioPage(api: widget.api),
-                          ),
-                        );
-                      } else {
-                        ModulePage.open(context, widget.api, apps[i]);
-                      }
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(6),
-                      child: Column(
-                        children: [
-                          AppIcon(app: apps[i]),
-                          const SizedBox(height: 6),
-                          Text(
-                            '${apps[i]['name']}',
-                            maxLines: 2,
-                            textAlign: TextAlign.center,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12.5),
-                          ),
-                        ],
-                      ),
+              if (q.isNotEmpty)
+                ...section(null, apps)
+              else ...[
+                if (pinned.isNotEmpty) ...section('Hay dùng', pinned),
+                for (final g in AppGroup.values)
+                  ...section(g.label, [
+                    for (final a in apps)
+                      if (appLook('${a['name']}').group == g) a,
+                  ]),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: Text(
+                      'Nhấn giữ một biểu tượng để ghim lên đầu.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: brandMuted, fontSize: 13),
                     ),
                   ),
                 ),
-              ),
+              ],
+              if (apps.isEmpty)
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Text('Không tìm thấy ứng dụng.', textAlign: TextAlign.center),
+                  ),
+                ),
             ],
-          ),
         );
       },
-    ),
-  );
+    );
 }

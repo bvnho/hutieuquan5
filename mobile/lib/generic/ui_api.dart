@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter/cupertino.dart' show CupertinoAlertDialog, CupertinoDialogAction;
 import 'package:flutter/material.dart';
 import '../odoo.dart';
 import '../style.dart';
+import '../ui/ios.dart';
+import 'app_catalog.dart';
 
 /// Gọi API giao diện native (model hutieu.mobile.ui trên Odoo).
 extension MobileUi on Odoo {
@@ -85,7 +88,7 @@ IconData menuIcon(String name) {
 }
 
 const _palette = [
-  Color(0xff71639e),
+  brandFill,
   Color(0xff198754),
   Color(0xff0d6efd),
   Color(0xffd63384),
@@ -99,21 +102,20 @@ Color colorFor(String s) => _palette[s.hashCode.abs() % _palette.length];
 
 final _iconCache = <String, Uint8List?>{};
 
-/// Icon ứng dụng lấy từ chính Odoo (ảnh PNG trong menu), không có thì vẽ icon riêng.
+/// Biểu tượng gốc của Odoo (ảnh PNG trong menu). Ứng dụng không có ảnh thì vẽ biểu tượng theo nhóm.
 class AppIcon extends StatelessWidget {
   final RowData app;
   final double size;
-  const AppIcon({super.key, required this.app, this.size = 52});
+  const AppIcon({super.key, required this.app, this.size = 54});
 
   @override
   Widget build(BuildContext context) {
-    final name = '${app['name']}';
     final data = app['icon'];
-    final key = '${app['id']}';
+    // khóa theo cả nội dung: đổi máy chủ hoặc Odoo đổi hình thì không dùng nhầm ảnh cũ
+    final key = data is String ? '${app['id']}|${data.length}|${data.hashCode}' : '';
     if (data is String &&
         !_iconCache.containsKey(key) &&
-        (data.startsWith('data:image/png') ||
-            data.startsWith('data:image/jpeg'))) {
+        (data.startsWith('data:image/png') || data.startsWith('data:image/jpeg'))) {
       try {
         _iconCache[key] = base64Decode(data.split(',').last);
       } catch (_) {
@@ -121,16 +123,7 @@ class AppIcon extends StatelessWidget {
       }
     }
     final bytes = _iconCache[key];
-    final fallback = Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: colorFor(name),
-        borderRadius: BorderRadius.circular(size * .26),
-      ),
-      child: Icon(menuIcon(name), color: Colors.white, size: size * .52),
-    );
-    if (bytes == null) return fallback;
+    if (bytes == null) return _drawn();
     return ClipRRect(
       borderRadius: BorderRadius.circular(size * .26),
       child: Image.memory(
@@ -138,8 +131,26 @@ class AppIcon extends StatelessWidget {
         width: size,
         height: size,
         gaplessPlayback: true,
-        errorBuilder: (_, _, _) => fallback,
+        excludeFromSemantics: true, // tên ứng dụng đã nằm ngay bên dưới
+        errorBuilder: (_, _, _) => _drawn(),
       ),
+    );
+  }
+
+  Widget _drawn() {
+    final look = appLook('${app['name']}');
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [look.group.top, look.group.bottom],
+        ),
+        borderRadius: BorderRadius.circular(size * .27),
+      ),
+      child: Icon(look.icon, color: Colors.white, size: size * .52),
     );
   }
 }
@@ -185,7 +196,7 @@ class ErrorBox extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.error_outline, color: Colors.redAccent, size: 40),
+          Icon(Icons.error_outline, color: errorRed, size: 40),
           const SizedBox(height: 8),
           Text(message, textAlign: TextAlign.center),
           if (onRetry != null)
@@ -213,19 +224,23 @@ Future<bool> confirmBox(
   String title, [
   String? body,
   String ok = 'Đồng ý',
+  bool danger = false,
 ]) async =>
     await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: Text(title),
-        content: body == null ? null : Text(body),
+      builder: (c) => CupertinoAlertDialog(
+        title: Text(title, style: const TextStyle(fontFamily: appFont)),
+        content: body == null ? null : Text(body, style: const TextStyle(fontFamily: appFont)),
         actions: [
-          TextButton(
+          CupertinoDialogAction(
+            textStyle: TextStyle(color: odooPrimary, fontFamily: appFont),
             onPressed: () => Navigator.pop(c, false),
             child: const Text('Hủy'),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: odooPrimary),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            isDestructiveAction: danger,
+            textStyle: TextStyle(color: danger ? errorRed : odooPrimary, fontFamily: appFont),
             onPressed: () => Navigator.pop(c, true),
             child: Text(ok),
           ),
@@ -246,18 +261,18 @@ class Panel extends StatelessWidget {
     this.onTap,
   });
   @override
-  Widget build(BuildContext context) => Card(
+  Widget build(BuildContext context) => PressScale(enabled: onTap != null, child: Card(
     elevation: 0,
-    color: Colors.white,
+    color: brandSurface,
     margin: const EdgeInsets.symmetric(vertical: 5),
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(14),
-      side: const BorderSide(color: Color(0xffe7e7ee)),
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(color: brandBorder, width: .7),
     ),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
       child: Padding(padding: padding, child: child),
     ),
-  );
+  ));
 }

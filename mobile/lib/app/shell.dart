@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import '../attendance.dart';
 import '../generic/module.dart';
 import '../generic/records.dart';
@@ -7,6 +8,10 @@ import '../live.dart';
 import '../odoo.dart';
 import 'sell.dart';
 import '../style.dart';
+import '../prefs.dart';
+import '../ui/appearance.dart';
+import '../ui/ios.dart';
+import '../ui/motion.dart';
 import '../work.dart' show shopNow, shopTime;
 import 'discuss_call_dialog.dart';
 import 'discuss_calls.dart';
@@ -24,6 +29,7 @@ class _HomeShellState extends State<HomeShell> {
   RowData? me;
   String error = '';
   int tab = 0;
+  bool compact = false; // thanh tab thu gọn khi cuộn xuống
   final built = <int>{0};
   late final DiscussCalls calls;
   DialogRoute<void>? callRoute;
@@ -90,6 +96,29 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  /// Đổi chi nhánh: dựng lại mọi tab để không còn dữ liệu của chi nhánh cũ.
+  void changeCompany(int id) {
+    widget.api.switchCompany(id);
+    setState(() {
+      me = null;
+      built
+        ..clear()
+        ..add(tab);
+    });
+    load();
+  }
+
+  bool _onScroll(UserScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical || n.metrics.maxScrollExtent < 60) return false;
+    final next = switch (n.direction) {
+      ScrollDirection.reverse => true,
+      ScrollDirection.forward => false,
+      _ => compact,
+    };
+    if (next != compact) setState(() => compact = next);
+    return false;
+  }
+
   RowData get roles => asMap(me?['roles']);
   bool get sells => roles['cashier'] == true || roles['manager'] == true;
   bool get cooks => roles['kitchen'] == true;
@@ -99,7 +128,7 @@ class _HomeShellState extends State<HomeShell> {
     if (me == null) {
       return Scaffold(
         body: error.isEmpty
-            ? const Center(child: CircularProgressIndicator())
+            ? const SafeArea(child: SkeletonList())
             : ErrorBox(error, onRetry: load),
       );
     }
@@ -135,30 +164,57 @@ class _HomeShellState extends State<HomeShell> {
         'Tôi',
         Icons.person_outline,
         Icons.person,
-        () => MePage(api: widget.api, me: me!, onLogout: widget.onLogout),
+        () => MePage(
+          api: widget.api,
+          me: me!,
+          onLogout: widget.onLogout,
+          onCompany: changeCompany,
+        ),
       ),
     ];
     return Scaffold(
-      body: IndexedStack(
-        index: tab,
-        children: [
-          for (int i = 0; i < pages.length; i++)
-            built.contains(i) ? pages[i].$4() : const SizedBox.shrink(),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        height: 64,
-        selectedIndex: tab,
-        onDestinationSelected: (i) => setState(() {
+      extendBody: true, // nội dung trượt sau thanh tab mờ
+      body: NotificationListener<UserScrollNotification>(
+        onNotification: _onScroll,
+        child: Builder(
+        builder: (context) => FadeIndexedStack(
+          index: tab,
+          children: [
+            for (int i = 0; i < pages.length; i++)
+              if (!built.contains(i))
+                const SizedBox.shrink()
+              else if (pages[i].$1 == 'Bán hàng' || pages[i].$1 == 'Bếp')
+                // có nút và thanh riêng ở đáy: nằm trên thanh tab, không nằm sau
+                ColoredBox(
+                  color: brandCanvas,
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeBottom: true,
+                      child: pages[i].$4(),
+                    ),
+                  ),
+                )
+              else
+                pages[i].$4(),
+          ],
+        ),
+      )),
+      bottomNavigationBar: FloatingTabBar(
+        compact: compact,
+        selected: tab,
+        onSelected: (i) => setState(() {
           FocusManager.instance.primaryFocus?.unfocus();
           tab = i;
+          compact = false;
           built.add(i);
         }),
         destinations: [
           for (final p in pages)
             NavigationDestination(
               icon: Icon(p.$2),
-              selectedIcon: Icon(p.$3),
+              selectedIcon: PopIn(child: Icon(p.$3)),
               label: p.$1,
             ),
         ],
@@ -177,7 +233,8 @@ class TodayPage extends StatefulWidget {
 }
 
 class _TodayPageState extends State<TodayPage> with LivePage<TodayPage> {
-  RowData? today, shift;
+  late RowData? today = widget.api.seen('today');
+  RowData? shift;
   String error = '';
   bool checking = false;
 
@@ -199,6 +256,7 @@ class _TodayPageState extends State<TodayPage> with LivePage<TodayPage> {
       if (!mounted) return;
       setState(() {
         today = results[0];
+        widget.api.remember('today', today);
         shift = results[1];
         error = '';
       });
@@ -241,13 +299,22 @@ class _TodayPageState extends State<TodayPage> with LivePage<TodayPage> {
     final noEmployee = s.isEmpty || s['employee'] == false;
     final inShift = s['checked_in'] == true;
     final shifts = s['shifts'] is List ? s['shifts'] as List : const [];
-    return Container(
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 450),
+      curve: Curves.easeOut,
       decoration: BoxDecoration(
-        color: odooPrimary,
+        // trong ca: xanh chính; ngoài ca: xanh trầm hơn
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: inShift
+              ? const [brandFill, Color(0xff0b3c9c)]
+              : const [Color(0xff2b4a78), navyInk],
+        ),
         borderRadius: BorderRadius.circular(20),
       ),
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-      child: DefaultTextStyle(
+      child: DefaultTextStyle.merge(
         style: const TextStyle(color: Colors.white, fontSize: 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -282,11 +349,12 @@ class _TodayPageState extends State<TodayPage> with LivePage<TodayPage> {
                     ],
                   ),
                 ),
+                const SizedBox(width: 12),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: inShift
-                        ? Colors.deepOrange
-                        : successGreen,
+                    // nút trắng trên thẻ xanh để đủ tương phản
+                    backgroundColor: Colors.white,
+                    foregroundColor: inShift ? warnFill : brandFill,
                     minimumSize: const Size(0, 46),
                   ),
                   onPressed: noEmployee || checking ? null : check,
@@ -374,7 +442,7 @@ class _TodayPageState extends State<TodayPage> with LivePage<TodayPage> {
               children: [
                 Text(
                   '${c['title']}',
-                  style: const TextStyle(color: Colors.black54, fontSize: 13),
+                  style: TextStyle(color: brandMuted, fontSize: 13),
                 ),
                 Text(
                   '${c['value']}',
@@ -386,12 +454,12 @@ class _TodayPageState extends State<TodayPage> with LivePage<TodayPage> {
                 for (final l in lines.take(4))
                   Text(
                     l,
-                    style: const TextStyle(fontSize: 13, color: Colors.black87),
+                    style: TextStyle(fontSize: 13, color: brandText),
                   ),
               ],
             ),
           ),
-          const Icon(Icons.chevron_right, color: Colors.black26),
+          Icon(Icons.chevron_right, color: controlBorder),
         ],
       ),
     );
@@ -402,34 +470,34 @@ class _TodayPageState extends State<TodayPage> with LivePage<TodayPage> {
     final me = asMap(today?['me']);
     final user = asMap(me['user']);
     final now = shopNow();
+    // lời chào và màu nền phớt theo buổi, theo giờ của quán: (chữ, nền sáng, nền tối)
+    final part = switch (now.hour) {
+      >= 4 && < 11 => ('Buổi sáng tốt lành', 0xffd9ebff, 0xff1d3350),
+      >= 11 && < 14 => ('Giờ trưa đông khách', 0xffe2f4fb, 0xff1a3a44),
+      >= 14 && < 18 => ('Buổi chiều vui vẻ', 0xffe8e6fb, 0xff2b2c50),
+      _ => ('Buổi tối ấm áp', 0xffd8dff2, 0xff1e2544),
+    };
     const weekdays = ['Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy', 'Chủ nhật'];
-    return Scaffold(
-      appBar: MainTabAppBar(
-        user.isEmpty ? 'Hôm nay' : 'Chào ${user['name']}',
-        actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                '${weekdays[now.weekday - 1]}, ${now.day}/${now.month}/${now.year}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ),
-          Expanded(
-            child: today == null && error.isEmpty
-                ? const Center(child: CircularProgressIndicator())
-                : today == null
-                ? ErrorBox(error, onRetry: load)
-                : RefreshIndicator(
-                    onRefresh: load,
-                    child: ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+    return LargeTitlePage(
+      title: user.isEmpty ? 'Hôm nay' : 'Chào ${user['name']}',
+      subtitle:
+          '${part.$1} · ${weekdays[now.weekday - 1]}, ${now.day}/${now.month}/${now.year}',
+      glow: Color(darkMode ? part.$3 : part.$2),
+      actions: [
+        IconButton(tooltip: 'Tải lại', onPressed: load, icon: const Icon(Icons.refresh)),
+      ],
+      onRefresh: load,
+      slivers: [
+        if (today == null)
+          SliverFillRemaining(
+            child: error.isEmpty
+                ? const SkeletonList(padding: EdgeInsets.symmetric(horizontal: 16))
+                : ErrorBox(error, onRetry: load),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            sliver: SliverList.list(
                       children: [
                         shiftCard(),
                         const SizedBox(height: 8),
@@ -443,11 +511,9 @@ class _TodayPageState extends State<TodayPage> with LivePage<TodayPage> {
                             ),
                           ),
                       ],
-                    ),
-                  ),
+            ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -478,14 +544,10 @@ class _KitchenPageState extends State<KitchenPage> {
           if (parts.length > 1)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-              child: SegmentedButton<int>(
-                showSelectedIcon: false,
-                segments: [
-                  for (int i = 0; i < parts.length; i++)
-                    ButtonSegment(value: i, label: Text(parts[i].$1)),
-                ],
-                selected: {part},
-                onSelectionChanged: (s) => setState(() => part = s.first),
+              child: SlidingSegments(
+                labels: [for (final p in parts) p.$1],
+                selected: part,
+                onChanged: (i) => setState(() => part = i),
               ),
             ),
           Expanded(
@@ -510,11 +572,13 @@ class MePage extends StatefulWidget {
   final Odoo api;
   final RowData me;
   final VoidCallback onLogout;
+  final ValueChanged<int>? onCompany;
   const MePage({
     super.key,
     required this.api,
     required this.me,
     required this.onLogout,
+    this.onCompany,
   });
   @override
   State<MePage> createState() => _MePageState();
@@ -530,6 +594,63 @@ class _MePageState extends State<MePage> {
     } catch (e) {
       if (mounted) toast(context, '$e');
     }
+  }
+
+  Future<void> chooseCompany() async {
+    final id = await showModalBottomSheet<int>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final c in widget.api.companies)
+              ListTile(
+                leading: Icon(
+                  c['id'] == widget.api.companyId
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_off,
+                  color: odooPrimary,
+                ),
+                title: Text('${c['name']}'),
+                onTap: () => Navigator.pop(sheet, c['id'] as int),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || id == null || id == widget.api.companyId) return;
+    widget.onCompany?.call(id);
+  }
+
+  static const _modes = {'system': 'Theo điện thoại', 'light': 'Sáng', 'dark': 'Tối'};
+
+  Future<void> chooseAppearance() async {
+    final mode = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final (id, icon) in const [
+              ('system', Icons.phone_iphone),
+              ('light', Icons.light_mode_outlined),
+              ('dark', Icons.dark_mode_outlined),
+            ])
+              ListTile(
+                leading: Icon(icon, color: odooPrimary),
+                title: Text(_modes[id]!),
+                trailing: Prefs.instance.appearance == id
+                    ? Icon(Icons.check, color: odooPrimary)
+                    : null,
+                onTap: () => Navigator.pop(sheet, id),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (mode == null) return;
+    AppRoot.choose(mode);
+    if (mounted) setState(() {});
   }
 
   Future<void> changePassword() async {
@@ -555,14 +676,13 @@ class _MePageState extends State<MePage> {
       if (roles['kitchen'] == true) 'Bếp',
     ];
     final name = '${user['name'] ?? ''}';
-    return Scaffold(
-      appBar: MainTabAppBar('Tôi'),
-      body: RefreshIndicator(
-        onRefresh: refresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-          children: [
+    return LargeTitlePage(
+      title: 'Tôi',
+      onRefresh: refresh,
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverList.list(children: [
             Panel(
               child: Row(
                 children: [
@@ -585,11 +705,11 @@ class _MePageState extends State<MePage> {
                             [emp['job'], emp['department']]
                                 .where((x) => '${x ?? ''}'.isNotEmpty)
                                 .join(' · '),
-                            style: const TextStyle(color: Colors.black54),
+                            style: TextStyle(color: brandMuted),
                           ),
                         Text(
                           roleNames.isEmpty ? 'Nhân viên' : roleNames.join(', '),
-                          style: const TextStyle(color: odooPrimary, fontSize: 13),
+                          style: TextStyle(color: odooPrimary, fontSize: 13),
                         ),
                       ],
                     ),
@@ -600,8 +720,8 @@ class _MePageState extends State<MePage> {
             Panel(
               child: Row(
                 children: [
-                  const Icon(Icons.timer_outlined, color: odooPrimary),
-                  const SizedBox(width: 12),
+                  Icon(Icons.timer_outlined, color: odooPrimary),
+                  const SizedBox(width: 16),
                   const Expanded(child: Text('Giờ làm tuần này')),
                   Text(
                     '${fmtNum(me['hours_week'] ?? 0)} giờ',
@@ -624,7 +744,7 @@ class _MePageState extends State<MePage> {
                             Expanded(child: Text('Tháng ${s['period']}')),
                             Text(
                               money(s['net'] ?? 0),
-                              style: const TextStyle(color: odooPrimary, fontWeight: FontWeight.bold),
+                              style: TextStyle(color: odooPrimary, fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -632,38 +752,52 @@ class _MePageState extends State<MePage> {
                   ],
                 ),
               ),
-            Panel(
-              padding: EdgeInsets.zero,
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.lock_outline),
-                    title: const Text('Đổi mật khẩu'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: changePassword,
+            GroupedSection(
+              children: [
+                if (widget.api.companies.length > 1)
+                  GroupedRow(
+                    icon: Icons.storefront_outlined,
+                    title: 'Chi nhánh đang làm việc',
+                    subtitle:
+                        '${widget.api.companies.firstWhere((c) => c['id'] == widget.api.companyId, orElse: () => {'name': ''})['name']}',
+                    onTap: chooseCompany,
                   ),
-                  ListTile(
-                    leading: const Icon(Icons.dns_outlined),
-                    title: const Text('Máy chủ'),
-                    subtitle: Text(
+                GroupedRow(
+                  icon: Icons.contrast,
+                  title: 'Giao diện',
+                  subtitle: _modes[Prefs.instance.appearance],
+                  onTap: chooseAppearance,
+                ),
+                GroupedRow(
+                  icon: Icons.lock_outline,
+                  title: 'Đổi mật khẩu',
+                  onTap: changePassword,
+                ),
+                GroupedRow(
+                  icon: Icons.dns_outlined,
+                  title: 'Máy chủ',
+                  subtitle:
                       '${widget.api.server.replace(userInfo: '').authority} · ${user['login'] ?? ''}',
-                    ),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.logout, color: Colors.redAccent),
-                    title: const Text('Đăng xuất', style: TextStyle(color: Colors.redAccent)),
-                    onTap: () async {
-                      if (await confirmBox(context, 'Đăng xuất?', null, 'Đăng xuất')) {
-                        widget.onLogout();
-                      }
-                    },
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+            GroupedSection(
+              children: [
+                GroupedRow(
+                  icon: Icons.logout,
+                  title: 'Đăng xuất',
+                  color: errorRed,
+                  onTap: () async {
+                    if (await confirmBox(context, 'Đăng xuất?', null, 'Đăng xuất', true)) {
+                      widget.onLogout();
+                    }
+                  },
+                ),
+              ],
+            ),
+          ]),
         ),
-      ),
+      ],
     );
   }
 }

@@ -133,7 +133,8 @@ void main() {
       await tap(find.text('Đặc biệt'));
       await tap(open);
       expect(find.text('Đơn · Bàn 1 · 2 khách'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), 'Ghi chú Bàn 1');
+      // giỏ là lớp phủ, ô tìm món vẫn nằm ở trang phía sau
+      await tester.enterText(find.byType(TextField).last, 'Ghi chú Bàn 1');
       await tap(find.byType(BackButton));
 
       await tap(find.text('Bàn 3'));
@@ -142,7 +143,14 @@ void main() {
       await tap(open);
       expect(find.text('Đơn · Bàn 3 · 1 khách'), findsOneWidget);
       expect(find.text('Ghi chú Bàn 1'), findsNothing);
-      expect(find.text('Đặc biệt'), findsNothing);
+      expect(
+        find.descendant(of: find.byType(Dismissible), matching: find.text('Đặc biệt')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: find.byType(Dismissible), matching: find.text('Nam Vang')),
+        findsOneWidget,
+      );
       expect(find.text('Thanh toán 55.000 ₫'), findsOneWidget);
       await tap(find.byType(BackButton));
 

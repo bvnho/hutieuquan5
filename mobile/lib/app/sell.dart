@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import '../generic/ui_api.dart';
 import '../odoo.dart';
 import '../sale.dart';
 import '../style.dart';
+import '../ui/ios.dart';
+import '../ui/motion.dart';
+import 'receipt.dart';
 
 /// Tab Bán hàng: POS native gọn cho điện thoại.
 /// Gọi món (bàn, topping theo tô, ghi chú) · Đơn hôm nay · Ca (mở/đóng ca).
@@ -49,7 +53,77 @@ class _OrderDraft {
   int get count => lines.fold(0, (sum, line) => sum + line.qty);
 }
 
-class _SellPageState extends State<SellPage> {
+class _SellPageState extends State<SellPage> with SingleTickerProviderStateMixin {
+  final barKey = GlobalKey();
+
+  // Giỏ hàng xem trước, dính theo ngón tay khi vuốt thanh đơn lên. Mở trang mới sẽ hủy cử chỉ đang giữ,
+  // nên lúc kéo dùng lớp phủ; nhả tay mới mở trang thật, tiếp đúng vị trí và vận tốc.
+  late final AnimationController peek;
+  OverlayEntry? peekEntry;
+
+  void _peekDepth() {
+    if (!mounted || peekEntry == null) return;
+    for (final o in Navigator.of(context).widget.observers.whereType<DepthObserver>()) {
+      o.depth.value = peek.value;
+    }
+  }
+
+  void _peekStart(_OrderKey key, _OrderDraft draft, String tableName) {
+    peek.stop();
+    if (peekEntry != null) return; // nắm lại lúc đang trả về
+    peekEntry = OverlayEntry(
+      builder: (_) => IgnorePointer(
+        child: AnimatedBuilder(
+          animation: peek,
+          builder: (_, child) => SheetFrame(t: peek.value, child: child!),
+          child: _cartPage(key, draft, tableName),
+        ),
+      ),
+    );
+    Overlay.of(context).insert(peekEntry!);
+  }
+
+  void _peekRemove() {
+    peekEntry?.remove();
+    peekEntry?.dispose();
+    peekEntry = null;
+  }
+
+  void _peekEnd(double velocity, _OrderKey key, _OrderDraft draft, String tableName) {
+    if (peekEntry == null) return;
+    final v = -velocity / SheetFrame.travel(context);
+    if (project(peek.value, v) > .3) {
+      final at = peek.value;
+      openCart(key, draft, tableName, at: at, velocity: v);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _peekRemove();
+        peek.value = 0;
+      });
+    } else {
+      peek
+          .animateBackWith(SpringSimulation(calmSpring, peek.value, 0, v, snapToEnd: true))
+          .whenComplete(_peekRemove);
+    }
+  }
+
+  @override
+  void dispose() {
+    _peekRemove();
+    peek.dispose();
+    super.dispose();
+  }
+
+  /// Chấm bay từ món xuống thanh đơn. Chỉ để nhìn, món đã được thêm trước đó.
+  void _fly(Rect? from) {
+    if (from == null || !mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final bar = barKey.currentContext;
+      final to = bar == null ? null : globalRect(bar);
+      if (to != null) flyDot(context, from.center, to.centerLeft + const Offset(34, 0));
+    });
+  }
+
   late PendingSale storage;
   List<RowData> counters = [], floors = [];
   RowData? counter;
@@ -75,6 +149,7 @@ class _SellPageState extends State<SellPage> {
   @override
   void initState() {
     super.initState();
+    peek = AnimationController(vsync: this)..addListener(_peekDepth);
     load();
   }
 
@@ -155,7 +230,7 @@ class _SellPageState extends State<SellPage> {
   }
 
   // ------------------------------------------------------------- gọi món
-  Future<void> pickDish(_OrderDraft draft, RowData product) async {
+  Future<void> pickDish(_OrderDraft draft, RowData product, Rect? from) async {
     final cart = draft.lines;
     if (product['category'] != 'dish' || toppings.isEmpty) {
       setState(() {
@@ -168,6 +243,7 @@ class _SellPageState extends State<SellPage> {
           cart.add(CartLine(product));
         }
       });
+      _fly(from);
       return;
     }
     final line = await showModalBottomSheet<CartLine>(
@@ -176,7 +252,10 @@ class _SellPageState extends State<SellPage> {
       useSafeArea: true,
       builder: (_) => _DishSheet(product: product, toppings: toppings),
     );
-    if (mounted && line != null) setState(() => cart.add(line));
+    if (mounted && line != null) {
+      setState(() => cart.add(line));
+      _fly(from);
+    }
   }
 
   Widget orderTab() {
@@ -201,6 +280,7 @@ class _SellPageState extends State<SellPage> {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
             children: [
               ChoiceChip(
+                showCheckmark: false,
                 avatar: const Icon(Icons.takeout_dining_outlined, size: 18),
                 label: const Text('Mang về'),
                 selected: tableId == null,
@@ -210,6 +290,7 @@ class _SellPageState extends State<SellPage> {
                 Padding(
                   padding: const EdgeInsets.only(left: 6),
                   child: ChoiceChip(
+                    showCheckmark: false,
                     avatar: const Icon(Icons.table_restaurant_outlined, size: 18),
                     label: Text('${t['name']}'),
                     selected: tableId == t['id'],
@@ -282,18 +363,18 @@ class _SellPageState extends State<SellPage> {
               final inCart = cart
                   .where((l) => l.product['id'] == p['id'])
                   .fold<int>(0, (s, l) => s + l.qty);
-              return Material(
-                color: Colors.white,
+              return Builder(builder: (tile) => PressScale(enabled: !awaitingPayment, child: Material(
+                color: brandSurface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                   side: BorderSide(
-                    color: inCart > 0 ? odooPrimary : const Color(0xffe7e7ee),
+                    color: inCart > 0 ? odooPrimary : brandBorder,
                     width: inCart > 0 ? 1.6 : 1,
                   ),
                 ),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(14),
-                  onTap: awaitingPayment ? null : () => pickDish(draft, p),
+                  onTap: awaitingPayment ? null : () => pickDish(draft, p, globalRect(tile)),
                   child: Padding(
                     padding: const EdgeInsets.all(10),
                     child: Column(
@@ -312,16 +393,20 @@ class _SellPageState extends State<SellPage> {
                             Expanded(
                               child: Text(
                                 money(p['price']),
-                                style: const TextStyle(color: odooPrimary),
+                                style: TextStyle(color: odooPrimary),
                               ),
                             ),
                             if (inCart > 0)
-                              CircleAvatar(
-                                radius: 12,
-                                backgroundColor: odooPrimary,
-                                child: Text(
-                                  '$inCart',
-                                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                              Bump(
+                                trigger: inCart,
+                                amount: .12,
+                                child: CircleAvatar(
+                                  radius: 12,
+                                  backgroundColor: brandFill,
+                                  child: Text(
+                                    '$inCart',
+                                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                                  ),
                                 ),
                               ),
                           ],
@@ -330,7 +415,7 @@ class _SellPageState extends State<SellPage> {
                     ),
                   ),
                 ),
-              );
+              )));
             },
           ),
         ),
@@ -339,9 +424,21 @@ class _SellPageState extends State<SellPage> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-              child: FilledButton(
+              child: GestureDetector(
+                key: barKey,
+                onVerticalDragStart: busy || awaitingPayment || still(context)
+                    ? null
+                    : (_) => _peekStart(key, draft, tableName),
+                onVerticalDragUpdate: (d) {
+                  if (peekEntry != null) {
+                    peek.value -= d.primaryDelta! / SheetFrame.travel(context);
+                  }
+                },
+                onVerticalDragEnd: (d) => _peekEnd(d.primaryVelocity ?? 0, key, draft, tableName),
+                onVerticalDragCancel: () => _peekEnd(0, key, draft, tableName),
+                child: FadeIn(child: Bump(trigger: draft.count, child: FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: odooPrimary,
+                  backgroundColor: brandFill,
                   minimumSize: const Size.fromHeight(54),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
@@ -355,42 +452,50 @@ class _SellPageState extends State<SellPage> {
                     CircleAvatar(
                       radius: 14,
                       backgroundColor: Colors.white,
-                      child: Text('${draft.count}', style: const TextStyle(color: odooPrimary)),
+                      child: Text('${draft.count}', style: const TextStyle(color: brandFill)),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(awaitingPayment ? 'Đối soát thanh toán' : 'Xem đơn & thanh toán'),
                     ),
-                    Text(money(draft.total), style: const TextStyle(fontWeight: FontWeight.bold)),
+                    RollingNumber(
+                      draft.total,
+                      format: money,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.keyboard_arrow_up, size: 20),
                   ],
                 ),
-              ),
+              )))),
             ),
           ),
       ],
     );
   }
 
+  Widget _cartPage(_OrderKey key, _OrderDraft draft, String tableName) => _CartPage(
+    api: widget.api,
+    storage: storage,
+    counter: counter!,
+    draft: draft,
+    tableId: key.tableId,
+    tableName: tableName,
+    onPendingChanged: (pending) {
+      if (mounted) setState(() => pendingOrder = pending ? key : null);
+    },
+  );
+
   Future<void> openCart(
     _OrderKey key,
     _OrderDraft draft,
-    String tableName,
-  ) async {
-    final session = counter!;
+    String tableName, {
+    double at = 0,
+    double velocity = 0,
+  }) async {
+    final page = _cartPage(key, draft, tableName);
     final paid = await Navigator.of(context).push<RowData>(
-      MaterialPageRoute(
-        builder: (_) => _CartPage(
-          api: widget.api,
-          storage: storage,
-          counter: session,
-          draft: draft,
-          tableId: key.tableId,
-          tableName: tableName,
-          onPendingChanged: (pending) {
-            if (mounted) setState(() => pendingOrder = pending ? key : null);
-          },
-        ),
-      ),
+      SheetPageRoute(startValue: at, startVelocity: velocity, builder: (_) => page),
     );
     if (!mounted) return;
     setState(() {
@@ -409,7 +514,7 @@ class _SellPageState extends State<SellPage> {
         height: 1.35,
         fontFeatures: [FontFeature.tabularFigures()],
       ),
-      child: _Receipt(receipt: r, fresh: fresh),
+      child: ReceiptSheet(receipt: r, fresh: fresh),
     ),
   );
 
@@ -434,7 +539,7 @@ class _SellPageState extends State<SellPage> {
     final c = counter;
     Widget body;
     if (c == null && busy) {
-      body = const Center(child: CircularProgressIndicator());
+      body = const SkeletonList();
     } else if (c == null) {
       body = counters.isEmpty
           ? ErrorBox(
@@ -482,14 +587,18 @@ class _SellPageState extends State<SellPage> {
               onPressed: () => setState(() => selectCounter(null)),
               icon: const Icon(Icons.storefront_outlined),
             ),
-          IconButton(onPressed: busy ? null : load, icon: const Icon(Icons.refresh)),
+          IconButton(
+            tooltip: 'Tải lại',
+            onPressed: busy ? null : load,
+            icon: const Icon(Icons.refresh),
+          ),
         ],
       ),
       body: Column(
         children: [
           if (c != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(
@@ -501,15 +610,10 @@ class _SellPageState extends State<SellPage> {
           if (c != null && c['state'] == 'opened' && c['error'] == null)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-              child: SegmentedButton<int>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: 0, label: Text('Gọi món')),
-                  ButtonSegment(value: 1, label: Text('Đơn hôm nay')),
-                  ButtonSegment(value: 2, label: Text('Ca')),
-                ],
-                selected: {part},
-                onSelectionChanged: (s) => setState(() => part = s.first),
+              child: SlidingSegments(
+                labels: const ['Gọi món', 'Đơn hôm nay', 'Ca'],
+                selected: part,
+                onChanged: (i) => setState(() => part = i),
               ),
             ),
           if (error.isNotEmpty && c != null)
@@ -553,7 +657,7 @@ class _DishSheetState extends State<_DishSheet> {
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
     child: SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 12 + MediaQuery.paddingOf(context).bottom),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -561,7 +665,7 @@ class _DishSheetState extends State<_DishSheet> {
             '${widget.product['name']}',
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
           ),
-          Text(money(widget.product['price']), style: const TextStyle(color: odooPrimary)),
+          Text(money(widget.product['price']), style: TextStyle(color: odooPrimary)),
           const SizedBox(height: 12),
           const Text('Topping', style: TextStyle(fontWeight: FontWeight.w600)),
           for (final t in widget.toppings)
@@ -577,7 +681,7 @@ class _DishSheetState extends State<_DishSheet> {
                 Text('${picked[t['id']] ?? 0}'),
                 IconButton(
                   onPressed: () => setState(() => picked[t['id']] = (picked[t['id']] ?? 0) + 1),
-                  icon: const Icon(Icons.add_circle_outline, color: odooPrimary),
+                  icon: Icon(Icons.add_circle_outline, color: odooPrimary),
                 ),
               ],
             ),
@@ -622,7 +726,7 @@ class _DishSheetState extends State<_DishSheet> {
               Expanded(
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: odooPrimary,
+                    backgroundColor: brandFill,
                     minimumSize: const Size.fromHeight(50),
                   ),
                   onPressed: () => Navigator.pop(
@@ -637,7 +741,7 @@ class _DishSheetState extends State<_DishSheet> {
                       ],
                     ),
                   ),
-                  child: Text('Thêm · ${money(unit * qty)}'),
+                  child: RollingNumber(unit * qty, format: (v) => 'Thêm · ${money(v)}'),
                 ),
               ),
             ],
@@ -697,8 +801,77 @@ class _CartPageState extends State<_CartPage> {
     super.dispose();
   }
 
+  // Kênh thông báo riêng của giỏ, không hiện sang trang bán hàng phía sau.
+  final messengerKey = GlobalKey<ScaffoldMessengerState>();
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? undoBar;
+
+  /// Xóa món, có nút hoàn tác đưa về đúng chỗ cũ.
+  void removeLine(CartLine line) {
+    final at = cart.indexOf(line);
+    if (at < 0) return;
+    setState(() => cart.removeAt(at));
+    final messenger = messengerKey.currentState!..hideCurrentSnackBar();
+    final bar = messenger.showSnackBar(
+      SnackBar(
+        content: Text('Đã xóa ${line.product['name']}'),
+        duration: const Duration(seconds: 4),
+        persist: false,
+        action: SnackBarAction(
+          label: 'Hoàn tác',
+          textColor: const Color(0xff9cc8ff),
+          onPressed: () {
+            if (!mounted || locked) return;
+            setState(() => cart.insert(at.clamp(0, cart.length), line));
+          },
+        ),
+      ),
+    );
+    undoBar = bar;
+    bar.closed.whenComplete(() {
+      if (identical(undoBar, bar)) undoBar = null;
+    });
+  }
+
+  /// Phần đầu giỏ: có tay nắm, kéo xuống để đóng.
+  Widget _header(String title) {
+    final bar = Column(
+      children: [
+        Container(
+          width: 38,
+          height: 5,
+          margin: const EdgeInsets.only(top: 8),
+          decoration: BoxDecoration(
+            color: const Color(0xffb6c2d2),
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+        Expanded(
+          child: AppBar(
+            primary: false,
+            automaticallyImplyLeading: false,
+            leading: ActionIconTheme(
+              data: ActionIconThemeData(
+                backButtonIconBuilder: (_) => const Icon(Icons.keyboard_arrow_down, size: 30),
+              ),
+              child: const BackButton(),
+            ),
+            title: Text(title),
+          ),
+        ),
+      ],
+    );
+    final route = ModalRoute.of(context);
+    return ColoredBox(
+      color: brandCanvas,
+      child: route is SheetPageRoute
+          ? DragToClose(route: route, axis: Axis.vertical, child: bar)
+          : bar,
+    );
+  }
+
   Future<void> pay() async {
     if (locked || cart.isEmpty || method == null) return;
+    undoBar?.close();
     if (received < total) {
       setState(() => error = 'Khách đưa chưa đủ tiền.');
       return;
@@ -754,12 +927,36 @@ class _CartPageState extends State<_CartPage> {
       ..sort();
     final guestsLabel = widget.tableId != null ? ' · ${widget.draft.guests} khách' : '';
     final page = Scaffold(
-      appBar: AppBar(title: Text('Đơn · ${widget.tableName}$guestsLabel')),
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(64),
+        child: _header('Đơn · ${widget.tableName}$guestsLabel'),
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
         children: [
           for (final l in List.of(cart))
-            Panel(
+            Dismissible(
+              key: ObjectKey(l),
+              direction: locked ? DismissDirection.none : DismissDirection.endToStart,
+              background: Container(
+                alignment: Alignment.centerRight,
+                margin: const EdgeInsets.symmetric(vertical: 5),
+                padding: const EdgeInsets.only(right: 20),
+                decoration: BoxDecoration(
+                  color: errorFill,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.delete_outline, color: Colors.white),
+                    SizedBox(width: 6),
+                    Text('Xóa', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+              onDismissed: (_) => removeLine(l),
+              child: Panel(
               padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
               child: Row(
                 children: [
@@ -769,10 +966,10 @@ class _CartPageState extends State<_CartPage> {
                       children: [
                         Text('${l.product['name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
                         for (final t in l.toppings)
-                          Text('+ ${t['qty']} ${t['name']}', style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                          Text('+ ${t['qty']} ${t['name']}', style: TextStyle(fontSize: 13, color: brandMuted)),
                         if (l.note.isNotEmpty)
-                          Text('“${l.note}”', style: const TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: Colors.deepOrange)),
-                        Text(money(l.total), style: const TextStyle(color: odooPrimary)),
+                          Text('“${l.note}”', style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: warnOrange)),
+                        Text(money(l.total), style: TextStyle(color: odooPrimary)),
                       ],
                     ),
                   ),
@@ -783,7 +980,7 @@ class _CartPageState extends State<_CartPage> {
                             if (l.qty > 1) {
                               l.qty--;
                             } else {
-                              cart.remove(l);
+                              removeLine(l);
                             }
                           }),
                     icon: Icon(l.qty > 1 ? Icons.remove_circle_outline : Icons.delete_outline),
@@ -791,11 +988,11 @@ class _CartPageState extends State<_CartPage> {
                   Text('${l.qty}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   IconButton(
                     onPressed: locked || l.qty >= 99 ? null : () => setState(() => l.qty++),
-                    icon: const Icon(Icons.add_circle_outline, color: odooPrimary),
+                    icon: Icon(Icons.add_circle_outline, color: odooPrimary),
                   ),
                 ],
               ),
-            ),
+            )),
           if (cart.isEmpty)
             const Padding(padding: EdgeInsets.all(24), child: Text('Đơn trống.', textAlign: TextAlign.center)),
           const SizedBox(height: 6),
@@ -848,7 +1045,7 @@ class _CartPageState extends State<_CartPage> {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
-                    color: change >= 0 ? successGreen : Colors.red,
+                    color: change >= 0 ? successGreen : errorRed,
                   ),
                 ),
               ),
@@ -856,7 +1053,7 @@ class _CartPageState extends State<_CartPage> {
           if (error.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: Text(error, style: const TextStyle(color: Colors.red)),
+              child: Text(error, style: TextStyle(color: errorRed)),
             ),
         ],
       ),
@@ -865,7 +1062,7 @@ class _CartPageState extends State<_CartPage> {
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
           child: FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: successGreen,
+              backgroundColor: successFill,
               minimumSize: const Size.fromHeight(56),
             ),
             onPressed: locked || cart.isEmpty || method == null || (isCash && received < total) ? null : pay,
@@ -877,85 +1074,14 @@ class _CartPageState extends State<_CartPage> {
         ),
       ),
     );
-    return PopScope<RowData>(canPop: !busy, child: page);
-  }
-}
-
-// ============================================================ hóa đơn
-class _Receipt extends StatelessWidget {
-  final RowData receipt;
-  final bool fresh;
-  const _Receipt({required this.receipt, this.fresh = false});
-  @override
-  Widget build(BuildContext context) {
-    final r = receipt;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (fresh)
-            const Icon(Icons.check_circle, color: successGreen, size: 48),
-          Text(
-            fresh ? 'Đã thanh toán' : 'Đơn ${r['number']}',
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          Text(
-            '${r['number']} · ${r['time']} · ${r['table']}${(r['guests'] ?? 0) > 0 ? ' · ${r['guests']} khách' : ''}',
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.black54),
-          ),
-          Text('Thu ngân: ${r['employee']}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
-          const Divider(height: 24),
-          for (final l in asList(r['lines']))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(width: 34, child: Text('${fmtNum(l['qty'])}×')),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('${l['name']}'.trim()),
-                        if ('${l['note']}'.isNotEmpty && !'${l['note']}'.startsWith('Thêm cho'))
-                          Text('“${l['note']}”', style: const TextStyle(fontSize: 12, color: Colors.deepOrange)),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(money(l['total']), textAlign: TextAlign.end),
-                ],
-              ),
-            ),
-          if ('${r['note']}'.isNotEmpty) Text('Ghi chú: ${r['note']}', style: const TextStyle(fontStyle: FontStyle.italic)),
-          const Divider(height: 24),
-          _line('Tổng cộng', money(r['total']), bold: true),
-          _line('Khách trả (${r['methods']})', money(r['paid'] ?? r['total'])),
-          if ((r['change'] ?? 0) != 0) _line('Tiền thối', money((r['change'] as num).abs())),
-          const SizedBox(height: 16),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: odooPrimary, minimumSize: const Size.fromHeight(50)),
-            onPressed: () => Navigator.pop(context),
-            child: Text(fresh ? 'Đơn mới' : 'Đóng'),
-          ),
-        ],
-      ),
+    return PopScope<RowData>(
+      canPop: !busy,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) undoBar?.close(); // rời giỏ thì không còn hoàn tác
+      },
+      child: ScaffoldMessenger(key: messengerKey, child: page),
     );
   }
-
-  Widget _line(String a, String b, {bool bold = false}) => Padding(
-    padding: const EdgeInsets.only(bottom: 4),
-    child: Row(
-      children: [
-        Expanded(child: Text(a, style: TextStyle(fontWeight: bold ? FontWeight.bold : null))),
-        const SizedBox(width: 12),
-        Text(b, textAlign: TextAlign.end, style: TextStyle(fontWeight: bold ? FontWeight.bold : null, fontSize: bold ? 18 : 14)),
-      ],
-    ),
-  );
 }
 
 // ============================================================ đơn hôm nay
@@ -980,7 +1106,7 @@ class _OrdersListState extends State<_OrdersList> {
     future: future,
     builder: (context, s) {
       if (s.hasError) return ErrorBox('${s.error}', onRetry: () => setState(() => future = load()));
-      if (!s.hasData) return const Center(child: CircularProgressIndicator());
+      if (!s.hasData) return const SkeletonList();
       final d = s.requireData;
       final orders = asList(d['orders']);
       return RefreshIndicator(
@@ -1020,7 +1146,7 @@ class _OrdersListState extends State<_OrdersList> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('${o['time']}'.split(' ').first, style: const TextStyle(fontWeight: FontWeight.bold)),
-                        Text('${o['table']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                        Text('${o['table']}', style: TextStyle(fontSize: 12, color: brandMuted)),
                       ],
                     ),
                     const SizedBox(width: 14),
@@ -1033,7 +1159,7 @@ class _OrdersListState extends State<_OrdersList> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(money(o['total']), style: const TextStyle(color: odooPrimary, fontWeight: FontWeight.bold)),
+                    Text(money(o['total']), style: TextStyle(color: odooPrimary, fontWeight: FontWeight.bold)),
                   ],
                 ),
               ),
@@ -1165,7 +1291,7 @@ class _ShiftPanelState extends State<_ShiftPanel> {
             padding: const EdgeInsets.only(top: 6),
             child: Text(
               diff > 0 ? 'Dư ${money(diff)}' : 'Thiếu ${money(-diff)}',
-              style: TextStyle(color: diff > 0 ? successGreen : Colors.red, fontWeight: FontWeight.bold),
+              style: TextStyle(color: diff > 0 ? successGreen : errorRed, fontWeight: FontWeight.bold),
             ),
           ),
         if (opened) ...[
@@ -1176,11 +1302,11 @@ class _ShiftPanelState extends State<_ShiftPanel> {
             decoration: const InputDecoration(labelText: 'Ghi chú đóng ca (không bắt buộc)', isDense: true),
           ),
         ],
-        if (error.isNotEmpty) Text(error, style: const TextStyle(color: Colors.red)),
+        if (error.isNotEmpty) Text(error, style: TextStyle(color: errorRed)),
         const SizedBox(height: 8),
         FilledButton.icon(
           style: FilledButton.styleFrom(
-            backgroundColor: opened ? Colors.deepOrange : odooPrimary,
+            backgroundColor: opened ? warnFill : brandFill,
             minimumSize: const Size.fromHeight(54),
           ),
           onPressed: busy || (widget.counter['can_open'] != true && !opened) ? null : act,
