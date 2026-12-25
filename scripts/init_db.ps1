@@ -10,6 +10,8 @@ Get-Content .env | Where-Object { $_ -match "=" } | ForEach-Object { $k, $v = $_
 python make_config.py
 
 Write-Host "1/6 Khởi động PostgreSQL, dừng Odoo"
+docker compose build odoo   # đóng lõi ./odoo vào image
+if ($LASTEXITCODE -ne 0) { throw "Build image lỗi" }
 docker compose up -d db | Out-Null
 docker compose stop odoo | Out-Null
 for ($i = 0; $i -lt 30; $i++) {

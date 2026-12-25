@@ -3,6 +3,7 @@ $ht-primary-hover: #0d43aa;
 $ht-primary-active: #0b3c9c;
 $ht-navy: #0b2345;
 $ht-action-tint: #eaf2ff;
+$ht-canvas: #f4f7fb;
 
 :root {
     --ht-primary: #{$ht-primary};
@@ -25,7 +26,7 @@ $ht-action-tint: #eaf2ff;
     --ht-border: #dfe6ef;
     --ht-control-border: #7285a1;
     --ht-hover: #{$ht-action-tint};
-    --ht-canvas: #f4f7fb;
+    --ht-canvas: #{$ht-canvas};
     @supports (color: light-dark(white, black)) {
         --ht-blue: light-dark(#{$ht-primary}, #9bbdff);
         --ht-header: light-dark(#fff, #202b3c);
@@ -34,7 +35,7 @@ $ht-action-tint: #eaf2ff;
         --ht-border: light-dark(#dfe6ef, #36465d);
         --ht-control-border: light-dark(#7285a1, #8096b5);
         --ht-hover: light-dark(#{$ht-action-tint}, #293f62);
-        --ht-canvas: light-dark(#f4f7fb, #192130);
+        --ht-canvas: light-dark(#{$ht-canvas}, #192130);
     }
 }
 

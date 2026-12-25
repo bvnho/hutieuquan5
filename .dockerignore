@@ -1,3 +1,7 @@
-# Build image chỉ cần thư mục docker/ (tránh gửi cả mã nguồn Odoo vào build context)
+# Build image chỉ cần docker/ và lõi Odoo (không gửi .env, backups, mobile... vào build context)
 *
 !docker/
+!odoo/
+odoo/.git
+**/__pycache__
+**/*.pyc

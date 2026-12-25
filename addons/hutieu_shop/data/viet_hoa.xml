@@ -2,4 +2,6 @@
 <odoo>
     <!-- Mỗi lần cập nhật module: đổi tên "Walk-in Customer" thành "Khách lẻ", sửa nhãn "Khóa học" -> "Đợt món" -->
     <function model="pos.config" name="_hutieu_viet_hoa"/>
+    <!-- Đang chọn riêng một chi nhánh vẫn đọc được tài khoản WhatsApp của công ty mẹ -->
+    <function model="ir.rule" name="_hutieu_chi_nhanh_doc_du_lieu_cong_ty_me"/>
 </odoo>

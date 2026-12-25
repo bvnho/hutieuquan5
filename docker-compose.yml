@@ -29,7 +29,7 @@ services:
       PASSWORD: ${POSTGRES_PASSWORD}
       ODOO_DEBUGPY: "1"
     volumes:
-      - ./odoo:/opt/odoo-src:ro          # lõi Odoo Community (chỉ đọc: không sửa lõi)
+      # lõi Odoo (./odoo) nằm sẵn trong image; sau khi git pull lõi: docker compose up -d --build odoo
       - ./addons:/mnt/extra-addons
       - ./third_party:/mnt/third-party:ro    # module bên thứ ba (Odoo Mates, OCA), chỉ đọc
       - ./config:/etc/odoo

@@ -27,6 +27,25 @@ body.pos { @include ht-pos-palette; }
         .navbar-menu { gap: 4px; }
     }
 
+    // Đang bán ở chi nhánh nào: luôn thấy ở góc trái, mọi màn hình
+    .ht_pos_branch {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: none;
+        margin-inline-end: 4px;
+        padding: 8px 12px;
+        border-radius: 8px;
+        background: var(--ht-hover);
+        color: var(--ht-text);
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 1.25;
+        white-space: nowrap;
+
+        .fa { color: var(--ht-blue); }
+    }
+
     .ht_pos_brand {
         display: block;
         width: 128px;
@@ -39,6 +58,16 @@ body.pos { @include ht-pos-palette; }
     .login-overlay {
         background: var(--ht-canvas);
         color: var(--ht-text);
+
+        .ht_pos_login_branch {
+            margin: 24px 0 0;
+            color: var(--ht-text);
+            font-size: 24px;
+            font-weight: 700;
+            text-align: center;
+
+            .fa { color: var(--ht-blue); }
+        }
 
         .open-register-btn {
             @include ht-primary-button;
@@ -143,6 +172,15 @@ body.pos { @include ht-pos-palette; }
     }
 
     @media (max-width: 767.98px) {
+        .ht_pos_branch {
+            max-width: 132px;
+            padding: 6px 8px;
+            font-size: 12px;
+            white-space: normal;
+
+            .fa { display: none; }
+        }
+
         :is(.send-receipt-email-input, .send-receipt-phone-input, .input-container input) { font-size: 16px; }
     }
 }

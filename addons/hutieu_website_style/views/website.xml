@@ -15,14 +15,34 @@
         </xpath>
     </template>
 
-    <template id="default_logo" name="Logo mặc định Hủ tiếu Quận 5" inherit_id="website.option_header_brand_logo">
-        <xpath expr="//span[@t-field='website.logo']" position="before">
-            <img t-if="not editable and (not website.logo or website.logo == website._default_logo())"
-                class="ht_ui_website_logo img-fluid" src="/hutieu_shop/static/img/hutieu_quan5.png"
-                alt="Hủ tiếu Quận 5" width="256" height="80"/>
+    <!-- Tên trang trên thẻ trình duyệt -->
+    <template id="ten_trang" name="Tên trang tiếng Việt" inherit_id="website.layout">
+        <xpath expr="//t[@t-set='default_title']" position="attributes">
+            <attribute name="t-value">((website._hutieu_ten_trang(additional_title) + ' | ') if additional_title else '') + website.name</attribute>
         </xpath>
-        <xpath expr="//span[@t-field='website.logo']" position="attributes">
-            <attribute name="t-if">editable or (website.logo and website.logo != website._default_logo())</attribute>
+    </template>
+
+    <!-- Tên thanh điều hướng cho trình đọc màn hình -->
+    <template id="ten_thanh" name="Tên thanh điều hướng" inherit_id="website.navbar">
+        <xpath expr="//nav" position="attributes">
+            <attribute name="t-attf-aria-label">#{'Menu trên điện thoại' if _navbar_name == 'Mobile' else 'Menu chính'}</attribute>
+        </xpath>
+    </template>
+
+    <!-- Nút góc trái khi đã đăng nhập -->
+    <template id="nut_quan_tri" name="Nút về trang quản trị" inherit_id="website.layout">
+        <xpath expr="//a[hasclass('o_frontend_to_backend_apps_btn')]" position="attributes">
+            <attribute name="title">Mở ứng dụng quản trị</attribute>
+            <attribute name="aria-label">Mở ứng dụng quản trị</attribute>
+        </xpath>
+    </template>
+
+    <template id="dang_nhap" name="Gợi ý ô đăng nhập" inherit_id="web.login">
+        <xpath expr="//input[@name='login']" position="attributes">
+            <attribute name="placeholder">Nhập email hoặc tên đăng nhập</attribute>
+        </xpath>
+        <xpath expr="//input[@name='password']" position="attributes">
+            <attribute name="placeholder">Nhập mật khẩu</attribute>
         </xpath>
     </template>
 </odoo>

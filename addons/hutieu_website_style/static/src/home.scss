@@ -1,10 +1,68 @@
+// Thang chữ và lề chung cho mọi trang (cỡ gốc nằm ở bien.scss)
+#wrapwrap {
+    > main {
+        color: var(--ht-text);
+
+        h1:not(.ht_ui_hero h1) { font-size: 1.5rem; }
+        :is(h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6):not(.ht_ui_hero h1) { font-weight: 600; }
+        :is(.lead, .fw-light) { font-size: 1em; font-weight: 400 !important; }
+        .bg-200 { background-color: var(--ht-canvas) !important; }
+        .navbar-brand.h4 { font-size: 1rem; }
+        .badge { font-size: .75rem; }
+        .list-unstyled:has(> li > .fa-map-marker) { padding-left: 0 !important; }
+        .s_website_form_mark { font-size: 1em; }
+        // Cửa hàng: tên món và giá cùng cỡ, giá đậm hơn
+        .o_wsale_products_item_title, .o_wsale_products_item_title ~ .product_price, .product_price :is(span, .h5, .h6) { font-size: 1rem; }
+    }
+
+    .btn :is(small, .small) { font-size: 1em; }
+    > header .s_text_block small { font-size: 1em; }
+    > footer :is(h1, h2, h3, h4, h5, h6) { font-weight: 600; }
+
+    // Trang Liên hệ: nền xanh của quán thay cho ảnh mẫu của Odoo
+    .s_title:has(> .s_parallax_bg[style*="s_parallax_default_image"]) {
+        background: linear-gradient(109deg, var(--ht-hero-start), var(--ht-hero-mid) 55%, var(--ht-hero-end)) !important;
+        > :is(.s_parallax_bg, .s_parallax_bg_wrap, .o_we_bg_filter) { display: none; }
+        h1 { margin: 0; color: var(--ht-on-primary); }
+    }
+
+    // Trang việc làm: chia 8/4 như trang danh sách, Liên hệ và chân trang để cột phải thẳng hàng
+    .js_hr_recruitment {
+        @media (min-width: 768px) {
+            .row:has(> .col-md-3 > .text-center) {
+                align-items: center;
+                > .col-md-9 { width: 66.6667%; }
+                > .col-md-3 { width: 33.3333%; }
+            }
+        }
+        .col-md-3 > .text-center {
+            text-align: start !important;
+            > br { display: none; }
+            @media (max-width: 767.98px) { margin-top: 16px; }
+        }
+        @media (min-width: 992px) {
+            .col-lg-3.offset-lg-1 { width: 33.3333%; margin-left: 0; }
+        }
+    }
+}
+
+@media (max-width: 767.98px) {
+    body:has(> #wrapwrap) { font-size: 1rem; }
+    #wrapwrap .btn:not(.btn-sm) { --btn-font-size: 1rem; }
+}
+
+// Đã đăng nhập: chừa chỗ cho nút góc trái, không đè lên logo
+@media (max-width: 1199.98px) {
+    body:has(.o_frontend_to_backend_nav) #wrapwrap > header .navbar-brand { margin-left: 24px; }
+}
+
 #wrapwrap {
     > header .navbar {
         border-bottom: 1px solid var(--ht-border);
     }
 
     @media (min-width: 992px) {
-        > header .navbar { min-height: 72px; }
+        > header .navbar { min-height: 72px; align-content: center; align-items: center; }
     }
 
     > header .nav-link.active {
@@ -20,23 +78,49 @@
         border-top: 1px solid var(--ht-border);
     }
 
+    > footer.o_footer, > footer #footer {
+        background-color: var(--ht-canvas) !important;
+        color: var(--ht-text);
+    }
+
+    > footer #footer a:not(.btn, .rounded-circle, .s_social_media a) {
+        color: var(--ht-text);
+        &:hover { color: var(--ht-blue); }
+    }
+
     > footer .o_footer_copyright {
         background-color: var(--ht-canvas);
         color: var(--ht-muted);
     }
 }
 
-.navbar-brand .ht_ui_website_logo {
+#wrapwrap > header .navbar-brand.logo :is(img, span) {
     width: auto;
     max-width: 154px;
     height: auto;
+    max-height: none;
+}
+
+// Nút góc trái khi đã đăng nhập: màu của quán thay cho màu tím Odoo
+body .o_frontend_to_backend_nav {
+    &::before {
+        border-top-color: var(--ht-navy);
+        border-left-color: var(--ht-navy);
+    }
+
+    .o_frontend_to_backend_apps_btn { background-color: var(--ht-navy); }
+    .o_frontend_to_backend_edit_btn { background-color: var(--ht-primary); }
+    .o_frontend_to_backend_apps_btn:is(:hover, :focus-visible) { background-color: var(--ht-navy-hover); }
+    .o_frontend_to_backend_edit_btn:is(:hover, :focus-visible) { background-color: var(--ht-primary-hover); }
+    .o_frontend_to_backend_buttons > a:focus-visible { outline: 2px solid var(--ht-focus-on-navy); outline-offset: -4px; }
+    .dropdown-item:is(:hover, :focus) { background-color: var(--ht-hover); color: var(--ht-text); }
 }
 
 .ht_ui_hero {
     position: relative;
     display: grid;
     align-items: center;
-    min-height: clamp(385px, 31vw, 565px);
+    min-height: clamp(360px, 30vw, 480px);
     overflow: hidden;
     background: linear-gradient(109deg, var(--ht-hero-start), var(--ht-hero-mid) 55%, var(--ht-hero-end));
     color: var(--ht-on-primary);
@@ -52,12 +136,12 @@
 
     > .container {
         position: relative;
-        padding-block: 52px 58px;
+        padding-block: 48px;
     }
 
     h1 {
         color: var(--ht-on-primary);
-        font-size: clamp(52px, 7.2vw, 108px);
+        font-size: clamp(40px, 5vw, 72px);
         font-weight: 700;
         letter-spacing: -.02em;
         line-height: 1.12;
@@ -65,20 +149,29 @@
 
     p {
         max-width: 25em;
-        margin: 17px 0 23px;
+        margin: 16px 0 24px;
         color: var(--ht-on-navy);
-        font-size: clamp(17px, 1.4vw, 22px);
-        line-height: 1.62;
+        font-size: clamp(16px, 1.3vw, 20px);
+        line-height: 1.6;
     }
 
     .ht_ui_about {
         background: var(--ht-on-primary);
         color: var(--ht-navy);
         border-color: var(--ht-on-primary);
-        padding: .68rem 1rem;
+        padding: 12px 16px;
         font-weight: 600;
         &:hover { background: var(--ht-tint); }
     }
+}
+
+// Khung đầu trang chủ kéo xuống sát chân trang khi màn hình cao
+#wrapwrap > main:has(> .ht_ui_home) {
+    display: flex;
+    flex-direction: column;
+
+    > .ht_ui_home { display: flex; flex: 1 0 auto; flex-direction: column; }
+    > .ht_ui_home > .ht_ui_hero { flex: 1 0 auto; }
 }
 
 .ht_ui_home:has(> :not(.ht_ui_hero)) > .ht_ui_hero {
@@ -86,7 +179,7 @@
 }
 
 @media (max-width: 760px) {
-    .navbar-brand .ht_ui_website_logo { max-width: 120px; }
+    #wrapwrap > header .navbar-brand.logo :is(img, span) { max-width: 120px; }
     .ht_ui_hero > .container { padding-block: 40px 164px; }
     .ht_ui_hero::before {
         inset: auto 0 0;
@@ -94,5 +187,4 @@
         height: 205px;
         mask-image: linear-gradient(to bottom, transparent 0%, #000 35%);
     }
-    .ht_ui_hero h1 { font-size: clamp(47px, 12vw, 72px); }
 }

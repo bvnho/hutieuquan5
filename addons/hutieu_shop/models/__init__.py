@@ -6,3 +6,5 @@ from . import mobile_pos
 from . import mobile_attendance
 from . import mail_bot
 from . import viet_hoa_pos
+from . import quay_ban
+from . import quyen_chi_nhanh

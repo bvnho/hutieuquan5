@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Biểu tượng và tên trên thẻ trình duyệt là của quán, thay cho Odoo. Website tự có biểu tượng riêng (x_icon). -->
+<odoo>
+    <template id="layout_the_trinh_duyet" inherit_id="web.layout" priority="99" name="Hủ tiếu: thẻ trình duyệt">
+        <xpath expr="//title" position="attributes">
+            <attribute name="t-esc">title or 'Hủ tiếu Quận 5'</attribute>
+        </xpath>
+        <xpath expr="//link[@rel='shortcut icon']" position="attributes">
+            <attribute name="type"/>
+            <attribute name="t-att-href">x_icon or '/hutieu_shop/static/img/favicon.png'</attribute>
+        </xpath>
+    </template>
+
+    <template id="pos_the_trinh_duyet" inherit_id="point_of_sale.index" priority="99" name="Hủ tiếu: thẻ trình duyệt POS">
+        <xpath expr="//title" position="replace"><title>Bán hàng - Hủ tiếu Quận 5</title></xpath>
+        <xpath expr="//link[@rel='icon']" position="attributes">
+            <attribute name="type">image/png</attribute>
+            <attribute name="href">/hutieu_shop/static/img/favicon.png</attribute>
+        </xpath>
+    </template>
+
+    <template id="man_hinh_khach_the_trinh_duyet" inherit_id="point_of_sale.customer_display_index" priority="99" name="Hủ tiếu: thẻ trình duyệt màn hình khách">
+        <xpath expr="//link[@rel='icon']" position="attributes">
+            <attribute name="type">image/png</attribute>
+            <attribute name="href">/hutieu_shop/static/img/favicon.png</attribute>
+        </xpath>
+        <xpath expr="//link[@rel='icon']" position="before"><title>Hủ tiếu Quận 5</title></xpath>
+    </template>
+</odoo>

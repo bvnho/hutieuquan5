@@ -1,0 +1,26 @@
+// Màu, cỡ chữ và nút chung cho mọi trang Website, theo docs/QUY-DINH-UI.md.
+// Nạp trước giá trị người dùng chọn trong trình sửa Website, nên chỉnh ở đó vẫn được ưu tiên.
+$o-user-color-palette: map-merge((
+    'o-color-1': $ht-primary,
+    'o-color-2': $ht-action-tint,
+    'o-color-3': $ht-canvas,
+    'o-color-4': #fff,
+    'o-color-5': $ht-navy,
+), $o-user-color-palette);
+
+$o-user-website-values: map-merge((
+    'font-size-base': .875rem,      // 14px
+    'small-font-size': .75rem,      // 12px
+    'h1-font-size': 1.5rem,         // 24px: tên trang
+    'h2-font-size': 1.25rem,        // 20px: tên mục
+    'h3-font-size': 1.25rem,
+    'h4-font-size': 1rem,           // 16px: tên thẻ, tên nhóm
+    'h5-font-size': 1rem,
+    'h6-font-size': .875rem,
+    'headings-line-height': 1.35,   // đủ chỗ cho dấu tiếng Việt
+    'btn-padding-y': .5rem,
+    'btn-font-size-lg': 1rem,
+    'btn-padding-y-lg': .75rem,
+    'btn-padding-x-lg': 1.5rem,
+    'btn-border-radius-lg': .4rem,
+), $o-user-website-values);

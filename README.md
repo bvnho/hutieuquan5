@@ -71,6 +71,12 @@ docker compose up -d      # bật
 docker compose stop       # tắt
 ```
 
+Lõi Odoo (`odoo/`) được đóng sẵn vào image để chạy nhanh trên Windows. Mỗi khi đổi phiên bản lõi, build lại:
+
+```powershell
+docker compose up -d --build odoo
+```
+
 ## Phát triển
 
 - Lõi Odoo nằm ở `odoo/`, tải bằng script và **không sửa**. Code của dự án nằm ở `addons/`, tùy biến bằng cách kế thừa.

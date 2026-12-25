@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <template id="mo_ta_viec" name="Mô tả việc của quán">
+        <section class="pt16 pb16">
+            <div class="container">
+                <div class="row">
+                    <div class="col-lg-8 pb16" itemprop="description">
+                        <p class="lead" t-out="gioi_thieu"/>
+                    </div>
+                    <div class="col-lg-4 pb16">
+                        <h4>Nơi làm việc</h4>
+                        <p>Chi nhánh Quận 5 hoặc Quận 8, chọn khi trao đổi.</p>
+                        <h4>Ca làm và lương</h4>
+                        <p class="mb-0">Trao đổi trực tiếp khi gặp.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <section class="s_comparisons pt24 pb24 bg-200" data-snippet="s_comparisons">
+            <div class="container">
+                <div class="row">
+                    <div t-foreach="[('Công việc hằng ngày', viec, 'responsibilities'), ('Quán cần ở bạn', can, 'qualifications'), ('Có thêm thì tốt', uu_tien, 'skills')]" t-as="khung" class="col-lg-4 s_col_no_bgcolor pt16 pb16" data-name="Box">
+                        <div class="card h-100">
+                            <h4 class="card-header text-bg-primary" t-out="khung[0]"/>
+                            <ul class="list-group list-group-flush" t-att-itemprop="khung[2]">
+                                <li t-foreach="khung[1]" t-as="dong" class="list-group-item" t-out="dong"/>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </template>
+</odoo>

@@ -1,0 +1,20 @@
+// Nút "Mới" và "Chỉnh sửa" khi xem trang web trong quản trị: màu của quán thay cho đen và xanh ngọc
+.o_main_navbar .o_menu_systray_item {
+    .btn.o-website-btn-custo-primary {
+        background-color: var(--ht-primary);
+        color: var(--ht-on-primary);
+        &:is(:hover, :focus-visible) { background-color: var(--ht-primary-hover); }
+        &:active { background-color: var(--ht-primary-active); }
+    }
+
+    .btn.o-website-btn-custo-secondary {
+        background-color: var(--ht-navy);
+        color: var(--ht-on-primary);
+        &:is(:hover, :focus-visible, .show) { background-color: var(--ht-navy-hover); }
+    }
+
+    .btn:is(.o-website-btn-custo-primary, .o-website-btn-custo-secondary):focus-visible {
+        outline: 2px solid var(--ht-focus-on-navy);
+        outline-offset: -4px;
+    }
+}
