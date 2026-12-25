@@ -370,6 +370,7 @@ CHU_TRANG = {
         "Remove all products from comparison": "Bỏ tất cả khỏi so sánh",
         "Compare": "So sánh",
         "Shop Comparator": "So sánh món",
+        "Specifications": "Lựa chọn",
         "Uncategorized": "Chưa phân loại",
     },
     "website_sale_collect": {
@@ -574,6 +575,8 @@ BUOC_DAT_HANG = {
 CHU_JS = {
     "website_sale": {
         "Computed after delivery": "Tính sau khi chọn cách giao hàng",
+        "Configure": "Chọn món",
+        "Options": "Thêm topping",
         "Go to Checkout": "Đi đến đặt hàng",
         "No previous products available for reorder.": "Bạn chưa có món nào để đặt lại.",
         "View Less": "Thu gọn",
@@ -626,6 +629,7 @@ CHU_JS = {
     },
 }
 CHU_PYTHON = {
+    "sale": {"Option for: %s": "Thêm cho: %s"},
     "sale_project": {"Search in Sales Order Item": "Tìm theo dòng đơn hàng"},
     "sale_timesheet": {"Search in Sales Order Item": "Tìm theo dòng đơn hàng"},
     "auth_signup": {
