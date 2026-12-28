@@ -12,6 +12,9 @@
     z-index: 1030;
 }
 
+// Pen Studio (lớp 30) chiếm trọn màn hình và có nút Close riêng: thanh bên, thanh trên nằm dưới nó.
+.o_web_client:has(.o_pen_studio) > .o_navbar:has(> .ht_ui_rail) { z-index: 0; }
+
 .o_web_client:has(> .o_navbar > .ht_ui_rail) > .o_action_manager {
     background: var(--ht-canvas);
     margin-inline-start: var(--ht-rail-width);

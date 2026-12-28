@@ -1,6 +1,7 @@
 import { onMounted, useEffect, useExternalListener, useState } from "@odoo/owl";
 import { browser } from "@web/core/browser/browser";
 import { _t } from "@web/core/l10n/translation";
+import { user } from "@web/core/user";
 import { useBus, useService } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
 import { NavBar } from "@web/webclient/navbar/navbar";
@@ -8,6 +9,7 @@ import { NavBar } from "@web/webclient/navbar/navbar";
 const BRANCH_APP = "hutieu_shop.menu_hutieu_root";
 const DISCUSS_APP = "mail.menu_root_discuss";
 const NHO_THU_GON = "hutieu.thanh_ben_thu_gon";
+const DA_MO_CA_CHUOI = "hutieu.da_mo_ca_chuoi";
 // Khớp --ht-rail-time và --ht-rail-ease trong backend.scss
 const TRUOT = { duration: 320, easing: "cubic-bezier(.32, .72, 0, 1)" };
 // Menu gốc được gom theo nhóm việc. "phang" = hiện thẳng các mục con, khỏi bấm mở. Menu lạ rơi vào nhóm cuối.
@@ -38,6 +40,26 @@ function containsAction(menu, actionId) {
         menu.childrenTree?.some((child) => containsAction(child, actionId));
 }
 
+/**
+ * Odoo mở lần đầu chỉ chọn công ty mẹ, nên người quản lý cả chuỗi không thấy nhân viên, đơn hàng của chi nhánh.
+ * Chọn sẵn mọi chi nhánh đúng một lần cho mỗi người trên trình duyệt này; sau đó tự bỏ chọn thì được giữ.
+ */
+function moCaChuoi() {
+    const khoa = `${DA_MO_CA_CHUOI}.${user.userId}`;
+    if (browser.localStorage.getItem(khoa)) {
+        return;
+    }
+    browser.localStorage.setItem(khoa, "1");
+    if (user.activeCompanies.length !== 1) {
+        return;
+    }
+    const [me] = user.activeCompanies;
+    const chiNhanh = user.allowedCompanies.filter((c) => me.child_ids?.includes(c.id)).map((c) => c.id);
+    if (chiNhanh.length) {
+        user.activateCompanies([me.id, ...chiNhanh], { includeChildCompanies: false, reload: true });
+    }
+}
+
 patch(NavBar.prototype, {
     setup() {
         super.setup();
@@ -46,6 +68,7 @@ patch(NavBar.prototype, {
         this.hutieuMail = useService("mail.store");
         useEffect(() => this.hutieuTruotRail(), () => [this.hutieuNav.compact]);
         onMounted(() => this.hutieuTaiQuay());
+        onMounted(moCaChuoi);
         // UI-UPDATED phát sau khi màn hình mới đã hiện; UPDATE phát trước nên mục sáng bị chậm một nhịp.
         useBus(this.env.bus, "ACTION_MANAGER:UI-UPDATED", () => {
             let actionId = this.actionService.currentController?.action.id;
