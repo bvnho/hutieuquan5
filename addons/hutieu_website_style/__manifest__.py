@@ -1,6 +1,6 @@
 {
     "name": "Giao diện trang chủ Hủ Tiếu",
-    "version": "19.0.1.5.1",
+    "version": "19.0.1.6.0",
     "category": "Website/Website",
     "summary": "Giao diện trang chủ theo nhận diện Hủ tiếu Quận 5",
     "author": "Hủ tiếu Quận 5",

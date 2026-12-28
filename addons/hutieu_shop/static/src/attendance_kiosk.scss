@@ -1,4 +1,6 @@
 .o_hr_attendance_kiosk_body {
+    :is(h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6) { font-family: inherit; }
+    .text-bg-success { background-color: $o-success !important; }
     .btn-primary { @include ht-primary-button; }
     :is(.btn-secondary, .btn-outline-secondary) { @include ht-secondary-button; }
 

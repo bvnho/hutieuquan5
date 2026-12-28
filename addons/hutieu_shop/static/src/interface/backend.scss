@@ -1,7 +1,10 @@
 .o_web_client {
     --ht-nav-height: 64px;
-    --ht-rail-width: 232px;
-    --ht-rail-compact: 64px;
+    --ht-rail-width: 240px;
+    --ht-rail-compact: 72px;
+    // Khớp TRUOT trong navbar.js
+    --ht-rail-time: .32s;
+    --ht-rail-ease: cubic-bezier(.32, .72, 0, 1);
 }
 
 .o_web_client > .o_navbar:has(> .ht_ui_rail) {
@@ -49,7 +52,7 @@
     }
 
     .o_menu_brand {
-        font-size: 18px;
+        font-size: 20px;
         font-weight: 600;
     }
 
@@ -103,9 +106,6 @@
         margin-inline: 16px 4px;
     }
 
-    // chừa chỗ cho nút mở lại thanh bên
-    .ht_ui_brand_compact ~ .o_navbar_apps_menu { margin-inline-start: 56px; }
-
     .ht_ui_launcher {
         display: inline-flex;
         align-items: center;
@@ -128,19 +128,21 @@
     }
 }
 
-// Cùng nền navy với thanh bên để cả cột trái là một khối
+.ht_ui_rail_space { flex: 0 0 var(--ht-rail-width); }
+.ht_ui_rail_space_compact { flex-basis: var(--ht-rail-compact); }
+
+// Logo và biểu tượng đứng yên theo chiều ngang khi gập mở; nút thu gọn trượt xuống dưới logo
 .ht_ui_brand {
     position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex: 0 0 var(--ht-rail-width);
-    box-sizing: border-box;
-    padding-inline: 12px 8px;
-    background: var(--ht-navy);
+    flex: none;
+    height: var(--ht-nav-height);
+    transition: height var(--ht-rail-time) var(--ht-rail-ease);
 }
 
 .ht_ui_logo {
+    position: absolute;
+    top: 12px;
+    inset-inline-start: 16px;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -161,39 +163,34 @@
 .ht_ui_logo_name {
     color: var(--ht-on-primary);
     font-size: 16px;
-    font-weight: 700;
+    font-weight: 600;
     line-height: 20px;
     white-space: nowrap;
 }
 
 .ht_ui_fold {
+    position: absolute;
+    top: 12px;
+    inset-inline-start: 0;
     display: grid;
     place-items: center;
-    flex: none;
     width: 40px;
     height: 40px;
     padding: 0;
     border: 0;
     border-radius: 8px;
-    background: transparent;
+    background: color-mix(in srgb, var(--ht-navy-hover) 60%, transparent);
     color: var(--ht-on-navy);
+    transform: translateX(calc(var(--ht-rail-width) - 52px));
+    transition: transform var(--ht-rail-time) var(--ht-rail-ease), background .15s ease-out;
 
-    &:hover { background: var(--ht-navy-hover); }
+    &:hover { background: var(--ht-navy-hover); color: var(--ht-on-primary); }
 }
 
-// Thu gọn: cột trái chỉ còn hình tô, nút mở lại nằm ngay cạnh trên thanh trắng
-.ht_ui_brand_compact {
-    flex-basis: var(--ht-rail-compact);
-
-    .ht_ui_logo_name { display: none; }
-
-    .ht_ui_fold {
-        position: absolute;
-        inset-inline-start: calc(100% + 8px);
-        color: var(--ht-muted);
-
-        &:hover { background: var(--ht-hover); color: var(--ht-blue); }
-    }
+.ht_ui_rail_compact {
+    .ht_ui_brand { height: calc(var(--ht-nav-height) + 48px); }
+    .ht_ui_fold { transform: translate(16px, 48px); }
+    .ht_ui_fold_icon::after { transform: translate(-2px, -50%) rotate(225deg); }
 }
 
 .ht_ui_fold_icon {
@@ -223,41 +220,47 @@
         border: solid currentColor;
         border-width: 0 0 1.5px 1.5px;
         transform: translateY(-50%) rotate(45deg);
+        transition: transform var(--ht-rail-time) var(--ht-rail-ease);
     }
-}
-
-.ht_ui_fold_compact::after {
-    transform: translate(-2px, -50%) rotate(225deg);
 }
 
 .ht_ui_rail {
     position: absolute;
-    inset-block-start: 100%;
+    inset-block-start: 0;
     inset-inline-start: 0;
+    display: flex;
+    flex-direction: column;
     box-sizing: border-box;
     width: var(--ht-rail-width);
-    height: calc(100dvh - var(--ht-nav-height));
-    overflow: auto;
-    padding: 0 12px 16px;
+    height: 100dvh;
+    overflow: hidden;
+    container-type: inline-size;
     background: var(--ht-navy);
     color: var(--ht-on-navy);
-    scrollbar-width: thin;
-    scrollbar-color: var(--ht-navy-hover) var(--ht-navy);
 
-    &.ht_ui_rail_compact {
-        width: var(--ht-rail-compact);
-        scrollbar-width: none;
-    }
+    &.ht_ui_rail_compact { width: var(--ht-rail-compact); }
 }
 
-// Nút bán hàng: nền sáng để nổi trên navy và không lẫn với mục đang chọn (xanh chính). Luôn thấy khi cuộn menu.
+.ht_ui_scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden auto;
+    padding: 0 0 20px 12px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ht-navy-hover) transparent;
+    // mờ dần hai đầu để biết còn mục phía dưới, nhất là khi thu gọn không có thanh cuộn
+    mask-image: linear-gradient(transparent, black 8px calc(100% - 20px), transparent);
+
+    // theo bề rộng thanh bên, thanh cuộn nằm trong lề nên không đẩy lệch các mục
+    > nav { width: calc(100cqi - 24px); }
+
+    .ht_ui_rail_compact & { scrollbar-width: none; }
+}
+
+// Nút bán hàng: nền sáng để nổi trên navy và không lẫn với mục đang chọn (xanh chính). Đứng ngoài vùng cuộn nên luôn thấy.
 .ht_ui_sell {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    margin-inline: -12px;
-    padding: 16px 12px 8px;
-    background: var(--ht-navy);
+    flex: none;
+    padding: 12px 12px 4px;
 }
 
 .ht_ui_rail .ht_ui_sell_button {
@@ -265,10 +268,11 @@
     align-items: center;
     gap: 12px;
     width: 100%;
-    min-height: 44px;
-    padding: 8px 12px;
+    height: 48px;
+    padding: 0 12px;
+    overflow: hidden;
     border: 0;
-    border-radius: 8px;
+    border-radius: 12px;
     background: var(--ht-on-primary);
     color: var(--ht-primary);
     font-size: 14px;
@@ -277,33 +281,47 @@
     transition: transform .1s ease-out;
 
     > .fa:first-child {
-        width: 20px;
+        width: 24px;
         flex: none;
-        font-size: 16px;
+        font-size: 18px;
         text-align: center;
     }
 
     &:is(:hover, .show, [aria-expanded="true"]) { background: var(--ht-tint); }
-    &:active { transform: scale(.98); }
+    &:active { transform: scale(.97); }
     &:disabled { opacity: .7; }
 }
 
 .ht_ui_sell_text small {
     display: block;
+    line-height: 16px;
     color: inherit;
     font-size: 12px;
     font-weight: 500;
 }
 
 .ht_ui_rail_caption {
-    display: flex;
-    align-items: center;
-    min-height: 32px;
-    margin-top: 8px;
-    padding: 0 12px;
+    position: relative;
+    height: 36px;
+    padding: 12px 12px 0;
+    line-height: 20px;
+    white-space: nowrap;
+    transition: height var(--ht-rail-time) var(--ht-rail-ease);
     color: var(--ht-focus-on-navy);
     font-size: 12px;
     font-weight: 600;
+
+    // Thu gọn: tên nhóm thành một vạch ngăn
+    &::after {
+        content: "";
+        position: absolute;
+        inset-block-start: 8px;
+        inset-inline: 12px;
+        height: 1px;
+        background: color-mix(in srgb, var(--ht-on-navy) 22%, transparent);
+        opacity: 0;
+        transition: opacity .2s ease-out;
+    }
 }
 
 .ht_ui_rail .ht_ui_rail_item {
@@ -312,17 +330,21 @@
     align-items: center;
     gap: 12px;
     width: 100%;
-    min-height: 40px;
-    margin: 0 0 2px;
+    min-height: 44px;
+    margin: 0 0 4px;
     padding: 8px 12px;
+    overflow: hidden;
     color: inherit;
     background: transparent;
     border: 0;
-    border-radius: 8px;
+    border-radius: 12px;
     text-align: start;
     white-space: normal;
     font-size: 14px;
     font-weight: 500;
+    transition: background-color .15s ease-out, transform .1s ease-out;
+
+    &:active { transform: scale(.97); }
 
     &:is(:hover, .show) {
         background: var(--ht-navy-hover);
@@ -332,6 +354,7 @@
     &.ht_ui_active {
         color: var(--ht-on-primary);
         background: var(--ht-primary);
+        box-shadow: 0 6px 14px -6px var(--ht-primary);
         font-weight: 600;
 
         .ht_ui_section_icon { color: inherit; }
@@ -340,6 +363,7 @@
     // Nhóm đang mở chỉ đậm chữ; nền xanh dành cho đúng mục con đang xem
     &.ht_ui_section.ht_ui_active[aria-expanded="true"]:not(.o-dropdown) {
         background: transparent;
+        box-shadow: none;
 
         &:hover { background: var(--ht-navy-hover); }
     }
@@ -350,19 +374,49 @@
         flex: none;
         object-fit: contain;
     }
+
+    // logo quán màu xanh đậm, chìm trên navy nên cần nền sáng
+    .ht_ui_icon_quan {
+        padding: 2px;
+        border-radius: 6px;
+        background: var(--ht-on-primary);
+    }
 }
 
 .ht_ui_section_icon {
-    width: 20px;
+    width: 24px;
     flex: none;
-    font-size: 16px;
+    font-size: 18px;
     text-align: center;
     color: var(--ht-focus-on-navy);
 }
 
 .ht_ui_indicator {
     margin-inline-start: auto;
-    transition: transform .15s ease-out;
+    transition: transform .2s var(--ht-rail-ease), opacity .2s ease-out .08s;
+}
+
+.ht_ui_label, .ht_ui_logo_name { transition: opacity .2s ease-out .08s; }
+
+// Nhãn rộng cố định theo lúc mở nên không xuống dòng lại khi thanh bên đang trượt, chỉ bị che dần
+.ht_ui_rail_item > .ht_ui_label { flex: 0 0 calc(var(--ht-rail-width) - 84px); }
+.ht_ui_section > .ht_ui_label { flex-basis: calc(var(--ht-rail-width) - 108px); }
+.ht_ui_sell_text { white-space: nowrap; }
+
+.ht_ui_badge {
+    position: absolute;
+    inset-block-start: 12px;
+    inset-inline-end: 12px;
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: var(--ht-on-primary);
+    color: var(--ht-primary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 20px;
+    text-align: center;
+    transition: transform var(--ht-rail-time) var(--ht-rail-ease);
 }
 
 .ht_ui_section[aria-expanded="true"] > .fa-angle-down {
@@ -370,29 +424,60 @@
 }
 
 .ht_ui_rail_compact {
-    .ht_ui_label { display: none; }
-
-    .ht_ui_rail_item, .ht_ui_sell_button {
-        justify-content: center;
-        padding-inline: 0;
+    .ht_ui_label, .ht_ui_logo_name, .ht_ui_indicator {
+        opacity: 0;
+        transition: opacity .09s ease-out;
     }
 
-    .ht_ui_sell_button .ht_ui_indicator { display: none; }
-
-    // Thu gọn: tên nhóm thành một vạch ngăn
-    .ht_ui_rail_caption {
-        min-height: 0;
-        height: 1px;
-        margin: 8px 6px;
-        padding: 0;
-        background: var(--ht-navy-hover);
+    .ht_ui_rail_item {
+        height: 44px;
+        white-space: nowrap;
     }
 
-    .ht_ui_indicator {
-        position: absolute;
-        inset-inline-end: 3px;
-        font-size: 10px;
-    }
+    // bấm trúng biểu tượng cũng là bấm vào mục, để chú thích tên tắt đúng lúc
+    :is(.ht_ui_rail_item, .ht_ui_sell_button, .ht_ui_fold) > * { pointer-events: none; }
+
+    .ht_ui_logo { overflow: hidden; width: 40px; }
+    .ht_ui_rail_caption { height: 17px; }
+    .ht_ui_rail_caption::after { opacity: 1; }
+    .ht_ui_badge { transform: translate(9px, -9px) scale(.85); }
+}
+
+// Tên mục hiện cạnh thanh bên khi thu gọn
+.o_popover:has(.ht_ui_tip) {
+    margin-inline-start: 15px;
+    border: 1px solid var(--ht-border);
+    border-radius: 10px;
+    background: var(--ht-header);
+    box-shadow: 0 10px 28px -10px color-mix(in srgb, var(--ht-navy) 45%, transparent);
+    pointer-events: none;
+
+    .o-tooltip { padding: 8px 12px; background: transparent; }
+    .popover-arrow { display: none; }
+}
+
+.ht_ui_tip {
+    color: var(--ht-blue);
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+// Bảng con, bảng chọn quầy đang mở đã ghi tên mục: không cho nhãn đè lên
+body:has(.o-dropdown--menu:is(.ht_ui_flyout, .ht_ui_counters)) .o_popover:has(.ht_ui_tip) { visibility: hidden; }
+
+// Nằm hẳn ngoài thanh bên, cùng khoảng cách với nhãn tên mục (Odoo gắn sẵn lớp mx-0 có !important)
+.o_web_client:has(.ht_ui_rail_compact) .o-dropdown--menu:is(.ht_ui_flyout, .ht_ui_counters) { margin-inline-start: 24px !important; }
+
+.ht_ui_fold_area {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition: grid-template-rows .26s var(--ht-rail-ease), visibility .26s;
+
+    > .ht_ui_children { overflow: hidden; min-height: 0; margin: 0; }
+
+    &.ht_ui_fold_open { grid-template-rows: 1fr; visibility: visible; }
 }
 
 .ht_ui_children {
@@ -401,7 +486,7 @@
     .ht_ui_child, .ht_ui_child_heading {
         display: block;
         margin-bottom: 2px;
-        padding: 8px 12px 8px 44px;
+        padding: 8px 12px 8px 48px;
         color: var(--ht-on-navy);
         white-space: normal;
         font-size: 14px;
@@ -449,8 +534,8 @@
     outline-offset: -2px;
 }
 
-.ht_ui_logo:focus-visible { outline-offset: 2px; }
-.ht_ui_brand_compact .ht_ui_fold:focus-visible { outline-color: var(--ht-blue); }
+// nền sáng: đặt viền ra ngoài, trên navy, mới đủ tương phản
+.ht_ui_logo:focus-visible, .ht_ui_rail .ht_ui_sell_button:focus-visible { outline-offset: 2px; }
 
 .o-dropdown--menu.ht_ui_app_grid {
     display: grid;
@@ -489,8 +574,11 @@
     min-width: 208px;
     width: 272px;
     max-width: 70vw;
-    border-radius: 9px;
-    .dropdown-item { white-space: normal; }
+    padding: 8px;
+    border-radius: 12px;
+
+    .dropdown-header { padding: 4px 16px; font-size: 12px; }
+    .dropdown-item { padding-block: 8px; border-radius: 8px; white-space: normal; }
 }
 
 .o_web_client {
@@ -568,7 +656,7 @@
 
 @media (max-width: 767.98px) {
     .o_web_client { --ht-nav-height: 52px; }
-    .o_web_client .o_form_view :is(input.o_input, textarea.o_input, input.form-control, textarea.form-control, select.form-select) {
+    .o_web_client .o_form_view :is(input.o_input, textarea.o_input, input.form-control, textarea.form-control, select.form-select, .o_monetary_ghost_value) {
         font-size: 16px;
     }
     .o_web_client .o_main_navbar.ht_ui_navbar .o_menu_toggle {
@@ -590,7 +678,7 @@
         }
 
         img { width: 106px; height: auto; max-width: none; }
-        .ht_ui_launcher { border: 0; font-size: 13px; }
+        .ht_ui_launcher { border: 0; font-size: 14px; }
     }
     .o_web_client .o_app_menu_sidebar {
         .o_sidebar_topbar, .o_burger_menu_content {
@@ -602,6 +690,22 @@
             &:hover { color: var(--ht-on-primary); }
         }
         .o_app.bg-primary-subtle { background-color: var(--ht-primary) !important; }
+        // tiêu đề nhóm: lớp text-900 của Odoo ghim chữ tối, không đọc được trên navy
+        .text-900 { color: var(--ht-on-primary) !important; }
+        // logo quán cần nền sáng, như ở thanh bên
+        [data-menu-xmlid="hutieu_shop.menu_hutieu_root"] .o_app_icon {
+            padding: 3px;
+            border-radius: 8px;
+            background: var(--ht-on-primary);
+        }
+    }
+}
+
+@media (max-width: 767.98px) {
+    .o_web_client:has(.ht_ui_branch_nav) .o_burger_menu_content > div > .o_app_icon {
+        padding: 2px;
+        border-radius: 6px;
+        background: var(--ht-on-primary);
     }
 }
 
@@ -613,9 +717,61 @@
     }
 }
 
+// Những chỗ Odoo ghi cứng cỡ chữ, đưa về thang 12 / 14 / 16 / 20 / 24px (co_chu.scss)
+.o_web_client {
+    // Tên trang: đậm vừa, nhỏ hơn tên phân hệ ở thanh trên
+    .o_control_panel :is(.o_last_breadcrumb_item, .o_breadcrumb .active) { font-weight: 600; }
+    .badge { font-size: 12px; }
+
+    // Điện thoại: tên trang nằm trên thanh trên nền trắng, Odoo để chữ trắng nên không thấy
+    .o_navbar_breadcrumbs :is(.o_breadcrumb, .o_breadcrumb :is(a, .btn, span, i)) { color: var(--ht-text); }
+
+    .o_calendar_renderer .fc-timegrid-slot-label-cushion { font-size: 12px !important; }
+    .o_calendar_renderer :is(.o-fc-week, .o-fc-week > a) { opacity: 1 !important; }
+
+    .o_searchview_facet .o_facet_values_sep { opacity: 1 !important; }
+
+    // Báo cáo kế toán (om_report_engine)
+    .o_omr_report {
+        :is(.o_omr_pill_count, .o_omr_subtitle, thead th, .o_omr_dim_icon, .o_omr_count, .o_omr_row_section) { font-size: 12px !important; }
+        :is(.o_omr_row_detail, .o_omr_row_opening, .o_omr_row_closing) { font-size: 14px !important; }
+    }
+
+    // Trang Cài đặt
+    .o_base_settings_view .o_form_renderer {
+        .settings_tab .tab { font-size: 14px; &:is(:hover, .selected) { color: var(--ht-text); } }
+        .settings > .app_settings_block {
+            h2 { font-size: 16px; }
+            h3 { font-size: 14px; }
+        }
+    }
+
+    .o_kanban_header .o_column_title.opacity-50 { opacity: 1 !important; color: var(--ht-muted); }
+
+    // Số lớn và nhãn trong Ngày nghỉ, Danh sách nhận thư
+    .o_timeoff_name { font-size: 14px !important; }
+    :is(.o_timeoff_duration, .o_mailing_list_kanban_big_nb) { font-size: 24px !important; }
+
+    // Trang chưa có dữ liệu
+    .o_nocontent_help p { font-size: 14px; &[class*="o_view_nocontent_"] { font-size: 20px; font-weight: 600; } }
+
+    // Tin nhắn: giờ và ngày
+    .o-mail-Message-date { font-size: 12px; }
+    .o-mail-DateSection .opacity-50 { opacity: 1 !important; }
+
+    :is(.text-black, .o_current_week) { color: var(--ht-text) !important; }
+}
+
+// Số tin chưa đọc: Odoo để chữ 11px màu tối trên nền xanh lá
+:is(.o-discuss-badge, .o-discuss-badge .o-innerBadge, .o-mail-MessagingMenu-counter, .o-mail-ChatBubble-counter) {
+    color: var(--ht-on-primary) !important;
+    font-size: 12px !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .ht_ui_rail .ht_ui_sell_button, .ht_ui_indicator { transition: none; }
-    .ht_ui_rail .ht_ui_sell_button:active { transform: none; }
+    // :is() không nhận ::before, ::after nên phải ghi riêng
+    .ht_ui_rail, .ht_ui_rail *, .ht_ui_rail *::before, .ht_ui_rail *::after { transition: none !important; }
+    .ht_ui_rail :is(.ht_ui_sell_button, .ht_ui_rail_item):active { transform: none; }
 }
 
 @media print {

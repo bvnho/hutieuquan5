@@ -15,6 +15,11 @@
         .o_wsale_products_item_title, .o_wsale_products_item_title ~ .product_price, .product_price :is(span, .h5, .h6) { font-size: 1rem; }
     }
 
+    // Một màu chữ phụ, một màu liên kết
+    :is(.text-muted, .text-body-secondary, .form-text, .alert-secondary):not(.ht_ui_hero *) { color: var(--ht-muted) !important; }
+    .text-primary-emphasis { color: var(--ht-blue) !important; }
+    .o_portal_wrap .opacity-75 { opacity: 1 !important; color: var(--ht-muted); }
+
     .btn :is(small, .small) { font-size: 1em; }
     > header .s_text_block small { font-size: 1em; }
     > footer :is(h1, h2, h3, h4, h5, h6) { font-weight: 600; }
@@ -48,6 +53,7 @@
 
 @media (max-width: 767.98px) {
     body:has(> #wrapwrap) { font-size: 1rem; }
+    #wrapwrap :is(small, .small) { font-size: .875rem; }
     #wrapwrap .btn:not(.btn-sm) { --btn-font-size: 1rem; }
 }
 
@@ -64,6 +70,8 @@
     @media (min-width: 992px) {
         > header .navbar { min-height: 72px; align-content: center; align-items: center; }
     }
+
+    > header .nav-link:not(.btn) { color: var(--ht-text); }
 
     > header .nav-link.active {
         color: var(--ht-blue);
@@ -151,7 +159,8 @@ body .o_frontend_to_backend_nav {
         max-width: 25em;
         margin: 16px 0 24px;
         color: var(--ht-on-navy);
-        font-size: clamp(16px, 1.3vw, 20px);
+        font-size: 20px;
+        @media (max-width: 991.98px) { font-size: 16px; }
         line-height: 1.6;
     }
 

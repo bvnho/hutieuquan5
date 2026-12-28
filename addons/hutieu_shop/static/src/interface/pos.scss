@@ -19,6 +19,8 @@ body.pos { @include ht-pos-palette; }
         &:focus-within { border-color: var(--ht-blue) !important; }
     }
 
+    .modal-title { font-size: 20px !important; }
+
     .pos-topheader {
         min-height: 56px;
         background: var(--ht-header) !important;

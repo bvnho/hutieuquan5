@@ -1,10 +1,15 @@
-import { onMounted, useState } from "@odoo/owl";
+import { onMounted, useEffect, useExternalListener, useState } from "@odoo/owl";
+import { browser } from "@web/core/browser/browser";
 import { _t } from "@web/core/l10n/translation";
 import { useBus, useService } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
 import { NavBar } from "@web/webclient/navbar/navbar";
 
 const BRANCH_APP = "hutieu_shop.menu_hutieu_root";
+const DISCUSS_APP = "mail.menu_root_discuss";
+const NHO_THU_GON = "hutieu.thanh_ben_thu_gon";
+// Khớp --ht-rail-time và --ht-rail-ease trong backend.scss
+const TRUOT = { duration: 320, easing: "cubic-bezier(.32, .72, 0, 1)" };
 // Menu gốc được gom theo nhóm việc. "phang" = hiện thẳng các mục con, khỏi bấm mở. Menu lạ rơi vào nhóm cuối.
 const NHOM_MENU = [
     { id: "ngay", ten: _t("Việc hằng ngày"), menu: ["hutieu_shop.menu_hutieu_operations", "hutieu_workspace.workspace_menu"], phang: true },
@@ -36,8 +41,10 @@ function containsAction(menu, actionId) {
 patch(NavBar.prototype, {
     setup() {
         super.setup();
-        this.hutieuNav = useState({ compact: false, openSection: null, actionId: null, quay: [], dangMoQuay: false });
+        this.hutieuNav = useState({ compact: browser.localStorage.getItem(NHO_THU_GON) === "1", openSection: null, actionId: null, quay: [], dangMoQuay: false });
         this.hutieuOrm = useService("orm");
+        this.hutieuMail = useService("mail.store");
+        useEffect(() => this.hutieuTruotRail(), () => [this.hutieuNav.compact]);
         onMounted(() => this.hutieuTaiQuay());
         // UI-UPDATED phát sau khi màn hình mới đã hiện; UPDATE phát trước nên mục sáng bị chậm một nhịp.
         useBus(this.env.bus, "ACTION_MANAGER:UI-UPDATED", () => {
@@ -53,6 +60,8 @@ patch(NavBar.prototype, {
             this.hutieuNav.openSection =
                 this.currentAppSections.find((section) => containsAction(section, actionId))?.id ?? null;
         });
+        // Odoo đo thanh trên trước khi font tải xong: đo lại để mục cuối không đè lên biểu tượng bên phải
+        useExternalListener(document.fonts, "loadingdone", () => this.adapt());
     },
 
     get hutieuShowRail() {
@@ -119,7 +128,76 @@ patch(NavBar.prototype, {
     },
 
     hutieuFoldRail() {
+        this.hutieuTruocGap = this.hutieuDoRail();
         this.hutieuNav.compact = !this.hutieuNav.compact;
+        browser.localStorage.setItem(NHO_THU_GON, this.hutieuNav.compact ? "1" : "0");
+    },
+
+    /** Bề rộng thanh bên và mép trái của những phần nằm cạnh nó, tính theo vị trí đang thấy trên màn hình. */
+    hutieuDoRail() {
+        const header = this.root.el;
+        const rail = header.querySelector(".ht_ui_rail");
+        const phan = [
+            ...header.querySelectorAll(".o_navbar_apps_menu, .o_menu_brand, .o_menu_sections"),
+            ...header.parentElement.querySelectorAll(":scope > .o_action_manager"),
+        ];
+        return { rail, rong: rail?.offsetWidth, trai: new Map(phan.map((el) => [el, el.getBoundingClientRect().left])) };
+    },
+
+    /**
+     * Nội dung đổi bề rộng đúng một lần rồi trượt bằng transform, nên danh sách nhiều dòng không phải dàn lại từng khung hình.
+     * Bấm ngược lúc đang trượt thì chạy tiếp từ chỗ đang đứng.
+     */
+    hutieuTruotRail() {
+        const truoc = this.hutieuTruocGap;
+        this.hutieuTruocGap = null;
+        if (!truoc?.rail) {
+            return;
+        }
+        this.hutieuDangTruot?.forEach((hieuUng) => hieuUng.cancel());
+        this.hutieuDangTruot = [];
+        this.adapt(); // thanh trên rộng hẹp khác đi: tính lại menu nào phải gom vào nút "+"
+        if (browser.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            return;
+        }
+        const sau = this.hutieuDoRail();
+        this.hutieuDangTruot.push(
+            sau.rail.animate([{ width: `${truoc.rong}px` }, { width: `${sau.rong}px` }], TRUOT)
+        );
+        for (const [el, trai] of sau.trai) {
+            const lech = (truoc.trai.get(el) ?? trai) - trai;
+            if (lech) {
+                this.hutieuDangTruot.push(
+                    el.animate([{ transform: `translateX(${lech}px)` }, { transform: "none" }], TRUOT)
+                );
+            }
+        }
+    },
+
+    /** Thu gọn chỉ còn biểu tượng nên hiện tên ngay cạnh khi rê chuột; mở rộng thì dùng title thường. */
+    hutieuTenMuc(ten, attrs = {}) {
+        if (!this.hutieuNav.compact) {
+            return { title: ten, ...attrs };
+        }
+        return {
+            "data-tooltip-template": "hutieu_shop.RailTip",
+            "data-tooltip-info": JSON.stringify({ ten }),
+            "data-tooltip-position": "right",
+            "data-tooltip-delay": "60",
+            ...attrs,
+        };
+    },
+
+    /** Dịch vụ chú thích của Odoo chỉ nghe chuột: báo giúp khi người dùng đi bằng phím Tab. */
+    hutieuTenKhiTab(ev) {
+        const muc = ev.target.closest("[data-tooltip-template]");
+        if (muc && (ev.type === "focusout" || muc.matches(":focus-visible"))) {
+            muc.dispatchEvent(new MouseEvent(ev.type === "focusin" ? "mouseenter" : "mouseleave"));
+        }
+    },
+
+    hutieuChuaDoc(app) {
+        return app.xmlid === DISCUSS_APP ? this.hutieuMail.globalCounter : 0;
     },
 
     hutieuOpenMobileApps() {

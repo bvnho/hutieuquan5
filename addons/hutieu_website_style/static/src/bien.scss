@@ -6,9 +6,26 @@ $o-user-color-palette: map-merge((
     'o-color-3': $ht-canvas,
     'o-color-4': #fff,
     'o-color-5': $ht-navy,
+    'o-cc1-text': $ht-text, 'o-cc1-headings': $ht-text, 'o-cc1-link': $ht-primary,
+    'o-cc2-text': $ht-text, 'o-cc2-headings': $ht-text, 'o-cc2-link': $ht-primary,
+    'o-cc3-text': $ht-text, 'o-cc3-headings': $ht-text, 'o-cc3-link': $ht-primary,
 ), $o-user-color-palette);
 
+$o-user-gray-color-palette: map-merge((
+    '600': $ht-muted,
+    '700': $ht-muted,
+    '800': $ht-text,
+    '900': $ht-text,
+), $o-user-gray-color-palette);
+
+// Inter đã có sẵn trên máy chủ (hutieu_shop/interface/font.scss): bỏ 'url' để không tải từ Google
+$o-theme-font-configs: map-merge($o-theme-font-configs, (
+    'Inter': ('family': ('Inter', sans-serif)),
+));
+
 $o-user-website-values: map-merge((
+    'font': 'Inter',
+    'headings-font': 'Inter',
     'font-size-base': .875rem,      // 14px
     'small-font-size': .75rem,      // 12px
     'h1-font-size': 1.5rem,         // 24px: tên trang

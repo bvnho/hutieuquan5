@@ -6,25 +6,29 @@
             <attribute name="t-att-class">{ 'ht_ui_branch_nav': hutieuIsBranch }</attribute>
         </xpath>
         <xpath expr="//t[@t-call='web.NavBar.AppsMenu']" position="before">
-            <div t-if="hutieuShowRail" class="ht_ui_brand" t-att-class="{ 'ht_ui_brand_compact': hutieuNav.compact }">
-                <a href="/" class="ht_ui_logo" title="Trang chủ" aria-label="Hủ tiếu Quận 5, trang chủ">
-                    <img src="/hutieu_shop/static/img/logo.png" alt="" width="40" height="40"/>
-                    <span class="ht_ui_logo_name" aria-hidden="true">Hủ tiếu<br/>Quận 5</span>
-                </a>
-                <button type="button" class="ht_ui_fold" aria-controls="ht_ui_rail"
-                    t-att-aria-expanded="hutieuNav.compact ? 'false' : 'true'"
-                    t-att-aria-label="hutieuFoldLabel" t-att-title="hutieuFoldLabel" t-on-click="hutieuFoldRail">
-                    <span class="ht_ui_fold_icon" t-att-class="{ 'ht_ui_fold_compact': hutieuNav.compact }" aria-hidden="true"/>
-                </button>
-            </div>
+            <!-- chừa chỗ cho thanh bên, thanh bên phủ hết chiều cao -->
+            <div t-if="hutieuShowRail" class="ht_ui_rail_space" t-att-class="{ 'ht_ui_rail_space_compact': hutieuNav.compact }"/>
         </xpath>
         <xpath expr="//t[@t-call='web.NavBar.SectionsMenu']" position="attributes">
             <attribute name="t-if" add="!(hutieuIsBranch and hutieuShowRail)" separator=" and "/>
         </xpath>
         <xpath expr="//header" position="inside">
             <aside t-if="hutieuShowRail" id="ht_ui_rail" class="ht_ui_rail d-print-none"
-                t-att-class="{ 'ht_ui_rail_compact': hutieuNav.compact }">
+                t-att-class="{ 'ht_ui_rail_compact': hutieuNav.compact }"
+                t-on-focusin="hutieuTenKhiTab" t-on-focusout="hutieuTenKhiTab">
+                <div class="ht_ui_brand">
+                    <a href="/" class="ht_ui_logo" title="Trang chủ" aria-label="Hủ tiếu Quận 5, trang chủ">
+                        <img src="/hutieu_shop/static/img/logo.png" alt="" width="40" height="40"/>
+                        <span class="ht_ui_logo_name" aria-hidden="true">Hủ tiếu<br/>Quận 5</span>
+                    </a>
+                    <button type="button" class="ht_ui_fold" aria-controls="ht_ui_menu"
+                        t-att-aria-expanded="hutieuNav.compact ? 'false' : 'true'"
+                        t-att-aria-label="hutieuFoldLabel" t-att="hutieuTenMuc(hutieuFoldLabel)" t-on-click="hutieuFoldRail">
+                        <span class="ht_ui_fold_icon" aria-hidden="true"/>
+                    </button>
+                </div>
                 <t t-call="hutieu_shop.RailQuayBan"/>
+                <div id="ht_ui_menu" class="ht_ui_scroll">
                 <nav t-if="hutieuIsBranch" t-att-aria-label="currentApp.name">
                     <div t-foreach="hutieuNhomMenu" t-as="nhom" t-key="nhom.id" class="ht_ui_group" role="group" t-att-aria-label="nhom.ten">
                         <div class="ht_ui_rail_caption" aria-hidden="true"><span class="ht_ui_label" t-esc="nhom.ten"/></div>
@@ -39,16 +43,19 @@
                 <nav t-else="" aria-label="Ứng dụng">
                     <div class="ht_ui_rail_caption"><span class="ht_ui_label">Ứng dụng</span></div>
                     <t t-foreach="menuService.getApps()" t-as="app" t-key="app.id">
+                        <t t-set="chuaDoc" t-value="hutieuChuaDoc(app)"/>
                         <DropdownItem
                             class="{ 'ht_ui_rail_item': true, 'ht_ui_active': currentApp?.id === app.id }"
                             onSelected="() => this.onNavBarDropdownItemSelection(app)"
-                            attrs="{ href: getMenuItemHref(app), title: app.name, 'aria-label': app.name, 'aria-current': currentApp?.id === app.id ? 'page' : undefined }">
-                            <img t-if="app.webIconData" t-att-src="app.webIconData" width="24" height="24" alt=""/>
+                            attrs="hutieuTenMuc(app.name, { href: getMenuItemHref(app), 'aria-label': chuaDoc ? app.name + ', ' + chuaDoc + ' tin chưa đọc' : app.name, 'aria-current': currentApp?.id === app.id ? 'page' : undefined })">
+                            <img t-if="app.webIconData" t-att-src="app.webIconData" t-att-class="{ 'ht_ui_icon_quan': app.xmlid === 'hutieu_shop.menu_hutieu_root' }" width="24" height="24" alt=""/>
                             <i t-else="" class="fa fa-th-large" aria-hidden="true"/>
                             <span class="ht_ui_label" t-esc="app.name"/>
+                            <span t-if="chuaDoc" class="ht_ui_badge" aria-hidden="true" t-esc="chuaDoc > 99 ? '99+' : chuaDoc"/>
                         </DropdownItem>
                     </t>
                 </nav>
+                </div>
             </aside>
         </xpath>
     </t>
@@ -97,7 +104,7 @@
     <t t-name="hutieu_shop.RailQuayBan">
         <div t-if="hutieuNav.quay.length" class="ht_ui_sell">
             <button t-if="hutieuNav.quay.length === 1" type="button" class="ht_ui_sell_button"
-                t-att-disabled="hutieuNav.dangMoQuay" t-att-title="'Mở bán hàng · ' + hutieuNav.quay[0].chi_nhanh" t-att-aria-label="'Mở bán hàng · ' + hutieuNav.quay[0].chi_nhanh"
+                t-att-disabled="hutieuNav.dangMoQuay" t-att="hutieuTenMuc('Mở bán hàng · ' + hutieuNav.quay[0].chi_nhanh)" t-att-aria-label="'Mở bán hàng · ' + hutieuNav.quay[0].chi_nhanh"
                 t-on-click="() => this.hutieuMoQuay(hutieuNav.quay[0])">
                 <i class="fa fa-shopping-basket" aria-hidden="true"/>
                 <span class="ht_ui_label ht_ui_sell_text">Mở bán hàng<small t-esc="hutieuNav.quay[0].chi_nhanh"/></span>
@@ -105,7 +112,7 @@
             <Dropdown t-else="" position="hutieuNav.compact ? 'right-start' : 'bottom-start'" menuClass="'ht_ui_counters'"
                 beforeOpen="() => this.hutieuTaiQuay()">
                 <button type="button" class="ht_ui_sell_button" t-att-disabled="hutieuNav.dangMoQuay"
-                    title="Mở bán hàng" aria-label="Mở bán hàng">
+                    t-att="hutieuTenMuc('Mở bán hàng')" aria-label="Mở bán hàng">
                     <i class="fa fa-shopping-basket" aria-hidden="true"/>
                     <span class="ht_ui_label ht_ui_sell_text">Mở bán hàng<small>Chọn quầy (<t t-esc="hutieuNav.quay.length"/>)</small></span>
                     <i class="fa fa-angle-down ht_ui_indicator" aria-hidden="true"/>
@@ -131,15 +138,14 @@
         <DropdownItem t-if="!hasChildren"
             class="{ 'ht_ui_rail_item': true, 'ht_ui_active': hutieuIsActive(section) }"
             onSelected="() => this.onNavBarDropdownItemSelection(section)"
-            attrs="{ href: getMenuItemHref(section), 'data-hotkey': hotkey, 'data-menu-xmlid': section.xmlid, title: section.name, 'aria-label': section.name, 'aria-current': hutieuIsActive(section) ? 'page' : undefined }">
+            attrs="hutieuTenMuc(section.name, { href: getMenuItemHref(section), 'data-hotkey': hotkey, 'data-menu-xmlid': section.xmlid, 'aria-label': section.name, 'aria-current': hutieuIsActive(section) ? 'page' : undefined })">
             <t t-call="hutieu_shop.RailSectionLabel"/>
         </DropdownItem>
         <Dropdown t-elif="hutieuNav.compact" position="'right-start'" menuClass="'ht_ui_flyout'">
             <button type="button" class="ht_ui_rail_item ht_ui_section"
                 t-att-class="{ 'ht_ui_active': hutieuIsActive(section) }"
-                t-att-title="section.name" t-att-aria-label="section.name" t-att-data-hotkey="hotkey">
+                t-att="hutieuTenMuc(section.name)" t-att-aria-label="section.name" t-att-data-hotkey="hotkey">
                 <t t-call="hutieu_shop.RailSectionLabel"/>
-                <i class="fa fa-angle-right ht_ui_indicator" aria-hidden="true"/>
             </button>
             <t t-set-slot="content">
                 <div class="dropdown-header" t-esc="section.name"/>
@@ -149,20 +155,25 @@
                 </t>
             </t>
         </Dropdown>
-        <t t-else="">
-            <button type="button" class="ht_ui_rail_item ht_ui_section"
-                t-att-class="{ 'ht_ui_active': hutieuIsActive(section) }"
-                t-att-data-hotkey="hotkey" t-att-aria-controls="childId"
-                t-att-aria-expanded="open ? 'true' : 'false'" t-on-click="() => this.hutieuToggleSection(section)">
-                <t t-call="hutieu_shop.RailSectionLabel"/>
-                <i class="fa fa-angle-down ht_ui_indicator" aria-hidden="true"/>
-            </button>
-            <div class="ht_ui_children" t-att-id="childId" t-att-hidden="!open">
+        <button t-else="" type="button" class="ht_ui_rail_item ht_ui_section"
+            t-att-class="{ 'ht_ui_active': hutieuIsActive(section) }"
+            t-att-data-hotkey="hotkey" t-att-aria-controls="childId"
+            t-att-aria-expanded="open ? 'true' : 'false'" t-on-click="() => this.hutieuToggleSection(section)">
+            <t t-call="hutieu_shop.RailSectionLabel"/>
+            <i class="fa fa-angle-down ht_ui_indicator" aria-hidden="true"/>
+        </button>
+        <!-- luôn có trong trang để gập mở mượt; CSS ẩn hẳn khỏi phím Tab khi đang gập -->
+        <div t-if="hasChildren" class="ht_ui_fold_area" t-att-class="{ 'ht_ui_fold_open': open and !hutieuNav.compact }" t-att-id="childId">
+            <div class="ht_ui_children">
                 <t t-call="hutieu_shop.RailEntries">
                     <t t-set="entries" t-value="section.childrenTree"/>
                 </t>
             </div>
-        </t>
+        </div>
+    </t>
+
+    <t t-name="hutieu_shop.RailTip">
+        <span class="ht_ui_tip" t-esc="ten"/>
     </t>
 
     <t t-name="hutieu_shop.RailSectionLabel">

@@ -1,0 +1,36 @@
+// Font, độ đậm và màu chữ chung cho quản trị, bán hàng và máy chấm công (docs/QUY-DINH-UI.md).
+// Nạp trước primary_variables.scss của Odoo để các biến !default nhận giá trị ở đây.
+$o-system-fonts: ("Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji");
+$o-headings-font-family: o-add-unicode-support-font($o-system-fonts);
+
+$o-font-weight-bold: 600;
+$headings-font-weight: 600;
+
+$o-gray-600: $ht-muted;
+$o-gray-700: $ht-muted;
+$o-gray-800: $ht-text;
+$o-gray-900: $ht-text;
+$o-main-text-color: $ht-text;
+$o-main-headings-color: $ht-text;
+$o-main-color-muted: $ht-muted;
+$o-brand-secondary: $ht-muted;
+$o-component-active-color: $ht-text;
+$o-list-group-active-color: $ht-text;
+$o-list-group-active-bg: $ht-action-tint;
+$body-emphasis-color: $ht-text;
+$body-secondary-color: $ht-muted;
+$body-tertiary-color: $ht-muted;
+$color-contrast-dark: $ht-text;
+$dropdown-link-hover-color: $ht-text;
+$dropdown-link-active-color: $ht-text;
+
+// Nền nhãn trạng thái: đậm hơn Odoo để chữ trắng đạt 4,5:1
+$o-success: #1e7b34;
+$o-info: #0f7285;
+$o-danger: #c9303f;
+$o-theme-text-colors: (
+    "success": #0a7a24,
+    "info": #0f7285,
+    "warning": #8a6001,
+    "danger": #c0322e,
+);

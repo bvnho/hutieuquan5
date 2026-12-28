@@ -4,6 +4,9 @@ $ht-primary-active: #0b3c9c;
 $ht-navy: #0b2345;
 $ht-action-tint: #eaf2ff;
 $ht-canvas: #f4f7fb;
+$ht-text: #122746;
+$ht-muted: #506480;
+$ht-steel: #344e70; // xanh thép của màn hình bán hàng
 
 :root {
     --ht-primary: #{$ht-primary};
@@ -21,8 +24,8 @@ $ht-canvas: #f4f7fb;
     --ht-focus-halo: rgba(18, 83, 204, .19);
     --ht-blue: #{$ht-primary};
     --ht-header: #fff;
-    --ht-text: #122746;
-    --ht-muted: #506480;
+    --ht-text: #{$ht-text};
+    --ht-muted: #{$ht-muted};
     --ht-border: #dfe6ef;
     --ht-control-border: #7285a1;
     --ht-hover: #{$ht-action-tint};
@@ -30,8 +33,8 @@ $ht-canvas: #f4f7fb;
     @supports (color: light-dark(white, black)) {
         --ht-blue: light-dark(#{$ht-primary}, #9bbdff);
         --ht-header: light-dark(#fff, #202b3c);
-        --ht-text: light-dark(#122746, #edf3ff);
-        --ht-muted: light-dark(#506480, #b0c7e5);
+        --ht-text: light-dark(#{$ht-text}, #edf3ff);
+        --ht-muted: light-dark(#{$ht-muted}, #b0c7e5);
         --ht-border: light-dark(#dfe6ef, #36465d);
         --ht-control-border: light-dark(#7285a1, #8096b5);
         --ht-hover: light-dark(#{$ht-action-tint}, #293f62);
@@ -70,13 +73,11 @@ $ht-canvas: #f4f7fb;
 }
 
 @mixin ht-pos-palette {
-    $steel: #344e70;
+    $steel: $ht-steel;
     --ht-primary: #{$steel};
     --ht-primary-hover: #2b4262;
     --ht-primary-active: #233750;
     --ht-blue: #{$steel};
-    --ht-text: #263347;
-    --ht-muted: #52657d;
     --ht-canvas: #eef2f7;
     --ht-border: #d7e0eb;
     --ht-control-border: #697e98;
@@ -86,8 +87,6 @@ $ht-canvas: #f4f7fb;
 
     @supports (color: light-dark(white, black)) {
         --ht-blue: light-dark(#{$steel}, #a9c3e4);
-        --ht-text: light-dark(#263347, #edf3ff);
-        --ht-muted: light-dark(#52657d, #b0c7e5);
         --ht-canvas: light-dark(#eef2f7, #192130);
         --ht-border: light-dark(#d7e0eb, #36465d);
         --ht-control-border: light-dark(#697e98, #8096b5);
