@@ -3,6 +3,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import '../generic/ui_api.dart';
 import '../odoo.dart';
+import '../drafts.dart';
 import '../sale.dart';
 import '../style.dart';
 import '../ui/ios.dart';
@@ -14,7 +15,8 @@ import 'receipt.dart';
 class SellPage extends StatefulWidget {
   final Odoo api;
   final PendingSale? storage;
-  const SellPage({super.key, required this.api, this.storage});
+  final DraftStore? draftStore;
+  const SellPage({super.key, required this.api, this.storage, this.draftStore});
   @override
   State<SellPage> createState() => _SellPageState();
 }
@@ -48,12 +50,53 @@ class _OrderDraft {
   final lines = <CartLine>[];
   int guests = 1;
   String note = '';
+  _OrderDraft();
 
   int get total => lines.fold(0, (sum, line) => sum + line.total);
   int get count => lines.fold(0, (sum, line) => sum + line.qty);
+
+  RowData toJson(_OrderKey key) => {
+    'session_id': key.sessionId,
+    'table_id': key.tableId,
+    'guests': guests,
+    'note': note,
+    'lines': [
+      for (final l in lines)
+        {
+          'id': l.product['id'],
+          'qty': l.qty,
+          'note': l.note,
+          'toppings': [
+            for (final t in l.toppings) {'id': t['id'], 'qty': t['qty']},
+          ],
+        },
+    ],
+  };
+
+  /// Dựng lại từ đơn đã lưu, lấy tên và giá hiện tại trong [menu]; món đã ngừng bán thì bỏ.
+  _OrderDraft.restore(RowData saved, Map<int, RowData> menu) {
+    guests = saved['guests'] is int ? saved['guests'] as int : 1;
+    note = saved['note'] is String ? saved['note'] as String : '';
+    for (final row in asList(saved['lines'])) {
+      final product = menu[row['id']];
+      if (product == null || row['qty'] is! int) continue;
+      lines.add(
+        CartLine(
+          product,
+          qty: row['qty'] as int,
+          note: '${row['note'] ?? ''}',
+          toppings: [
+            for (final t in asList(row['toppings']))
+              if (menu[t['id']] != null && t['qty'] is int) {...menu[t['id']]!, 'qty': t['qty']},
+          ],
+        ),
+      );
+    }
+  }
 }
 
-class _SellPageState extends State<SellPage> with SingleTickerProviderStateMixin {
+class _SellPageState extends State<SellPage>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final barKey = GlobalKey();
 
   // Giỏ hàng xem trước, dính theo ngón tay khi vuốt thanh đơn lên. Mở trang mới sẽ hủy cử chỉ đang giữ,
@@ -108,6 +151,7 @@ class _SellPageState extends State<SellPage> with SingleTickerProviderStateMixin
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _peekRemove();
     peek.dispose();
     super.dispose();
@@ -125,6 +169,8 @@ class _SellPageState extends State<SellPage> with SingleTickerProviderStateMixin
   }
 
   late PendingSale storage;
+  DraftStore? draftStore;
+  bool restored = false; // đã nạp đơn dở từ máy; chưa nạp thì không ghi đè
   List<RowData> counters = [], floors = [];
   RowData? counter;
   String error = '';
@@ -150,7 +196,53 @@ class _SellPageState extends State<SellPage> with SingleTickerProviderStateMixin
   void initState() {
     super.initState();
     peek = AnimationController(vsync: this)..addListener(_peekDepth);
+    WidgetsBinding.instance.addObserver(this);
     load();
+  }
+
+  /// Rời app (chuyển app, khóa máy) là lúc máy có thể tắt app: lưu lại mọi thay đổi, kể cả trong giỏ.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) saveDrafts();
+  }
+
+  Future<void> saveDrafts() async {
+    if (!restored) return;
+    await draftStore?.write([
+      for (final e in drafts.entries)
+        if (e.value.lines.isNotEmpty) e.value.toJson(e.key),
+    ]);
+  }
+
+  /// Nạp đơn dở của những ca còn mở. Ca đã đóng thì đơn dở của ca đó bỏ đi.
+  Future<void> restoreDrafts() async {
+    if (restored) return;
+    final saved = await draftStore?.read() ?? const <RowData>[];
+    for (final row in saved) {
+      final own = counters
+          .where((c) => c['id'] == row['session_id'] && c['state'] == 'opened')
+          .firstOrNull;
+      if (own == null || own['id'] is! int) continue;
+      final table = row['table_id'];
+      final draft = _OrderDraft.restore(row, {
+        for (final p in asList(own['products'])) p['id'] as int: p,
+      });
+      if (draft.lines.isEmpty) continue;
+      drafts[(sessionId: own['id'] as int, tableId: table is int ? table : null)] = draft;
+    }
+    restored = true;
+  }
+
+  /// Đơn đã thanh toán: bỏ khỏi đơn dở trên máy để không tính tiền lần nữa.
+  Future<void> forgetDraft(_OrderKey? key) async {
+    drafts.remove(key);
+    if (restored) return saveDrafts();
+    final saved = await draftStore?.read();
+    if (saved == null || key == null) return;
+    await draftStore?.write([
+      for (final row in saved)
+        if (row['session_id'] != key.sessionId || row['table_id'] != key.tableId) row,
+    ]);
   }
 
   Future<void> run(Future<void> Function() task) async {
@@ -170,16 +262,21 @@ class _SellPageState extends State<SellPage> with SingleTickerProviderStateMixin
 
   Future<void> load() => run(() async {
     storage = widget.storage ?? await PendingSale.forUser(widget.api);
+    draftStore ??= widget.draftStore ?? await DraftStore.forUser(widget.api);
     final pending = await storage.read();
     if (pending != null) await reconcile(pending);
     counters = asList(await widget.api.pos('counters'));
-    final keep = counter?['id'];
+    final keep = counter == null ? null : counterKey(counter!);
     selectCounter(
-      counters.where((c) => c['id'] == keep).firstOrNull ??
+      counters.where((c) => counterKey(c) == keep).firstOrNull ??
           (counters.length == 1 ? counters.first : null),
     );
+    await restoreDrafts();
     await loadTables();
   });
+
+  /// Quầy chưa có ca thì `id` (mã ca) là false, nên nhận quầy theo mã cấu hình quầy.
+  static Object? counterKey(RowData c) => c['config_id'] ?? c['id'];
 
   void selectCounter(RowData? next) {
     if (counter?['id'] != next?['id']) {
@@ -219,8 +316,8 @@ class _SellPageState extends State<SellPage> with SingleTickerProviderStateMixin
         : null;
     try {
       await widget.api.pos(checkout ? 'checkout' : 'pay', payload);
+      await forgetDraft(pendingOrder);
       await storage.clear();
-      drafts.remove(pendingOrder);
       pendingOrder = null;
     } on SaleRejected {
       await storage.clear();
@@ -243,6 +340,7 @@ class _SellPageState extends State<SellPage> with SingleTickerProviderStateMixin
           cart.add(CartLine(product));
         }
       });
+      saveDrafts();
       _fly(from);
       return;
     }
@@ -254,6 +352,7 @@ class _SellPageState extends State<SellPage> with SingleTickerProviderStateMixin
     );
     if (mounted && line != null) {
       setState(() => cart.add(line));
+      saveDrafts();
       _fly(from);
     }
   }
@@ -484,6 +583,7 @@ class _SellPageState extends State<SellPage> with SingleTickerProviderStateMixin
     onPendingChanged: (pending) {
       if (mounted) setState(() => pendingOrder = pending ? key : null);
     },
+    onPaid: () => forgetDraft(key),
   );
 
   Future<void> openCart(
@@ -501,6 +601,7 @@ class _SellPageState extends State<SellPage> with SingleTickerProviderStateMixin
     setState(() {
       if (paid != null) drafts.remove(key);
     });
+    saveDrafts();
     if (paid != null) await showReceipt(paid, fresh: true);
   }
 
@@ -528,7 +629,7 @@ class _SellPageState extends State<SellPage> with SingleTickerProviderStateMixin
 
   // ------------------------------------------------------------- ca
   Widget shiftTab() => _ShiftPanel(
-    key: ValueKey('${counter?['id']}-${counter?['state']}'),
+    key: ValueKey('${counter?['config_id']}-${counter?['id']}-${counter?['state']}'),
     api: widget.api,
     counter: counter!,
     onChanged: load,
@@ -543,7 +644,7 @@ class _SellPageState extends State<SellPage> with SingleTickerProviderStateMixin
     } else if (c == null) {
       body = counters.isEmpty
           ? ErrorBox(
-              error.isNotEmpty ? error : 'Chưa có ca bán hàng nào đang mở trên Odoo.',
+              error.isNotEmpty ? error : 'Chi nhánh này chưa có quầy bán hàng. Quản lý tạo quầy trong mục Điểm bán hàng.',
               onRetry: load,
             )
           : ListView(
@@ -559,7 +660,15 @@ class _SellPageState extends State<SellPage> with SingleTickerProviderStateMixin
                       selectCounter(x);
                       loadTables().then((_) => mounted ? setState(() {}) : null);
                     }),
-                    child: Text('${x['name']}'),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text('${x['name']}')),
+                        Text(
+                          x['state'] == 'opened' ? 'Đang mở ca' : 'Chưa mở ca',
+                          style: TextStyle(color: brandMuted, fontSize: 13),
+                        ),
+                      ],
+                    ),
                   ),
               ],
             );
@@ -761,6 +870,7 @@ class _CartPage extends StatefulWidget {
   final int? tableId;
   final String tableName;
   final ValueChanged<bool> onPendingChanged;
+  final Future<void> Function() onPaid;
   const _CartPage({
     required this.api,
     required this.storage,
@@ -769,6 +879,7 @@ class _CartPage extends StatefulWidget {
     required this.tableId,
     required this.tableName,
     required this.onPendingChanged,
+    required this.onPaid,
   });
   @override
   State<_CartPage> createState() => _CartPageState();
@@ -895,6 +1006,7 @@ class _CartPageState extends State<_CartPage> {
       awaitingRecovery = true;
       widget.onPendingChanged(true);
       final r = asMap(await widget.api.pos('checkout', payload));
+      await widget.onPaid();
       await widget.storage.clear();
       widget.onPendingChanged(false);
       if (mounted) Navigator.of(context).pop(r);
@@ -1234,7 +1346,12 @@ class _ShiftPanelState extends State<_ShiftPanel> {
       if (opened) {
         await widget.api.pos('close', {'session_id': widget.counter['id'], 'counted_cash': amount, 'note': note.text.trim()});
       } else {
-        await widget.api.pos('open', {'session_id': widget.counter['id'], 'cash': amount});
+        await widget.api.pos('open', {
+          'session_id': widget.counter['id'],
+          // quầy chưa có ca: Odoo tạo ca mới cho quầy này
+          if (widget.counter['id'] is! int) 'config_id': widget.counter['config_id'],
+          'cash': amount,
+        });
       }
       if (mounted) toast(context, opened ? 'Đã đóng ca.' : 'Đã mở ca.');
       await widget.onChanged();

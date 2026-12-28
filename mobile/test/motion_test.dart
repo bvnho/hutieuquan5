@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hutieu_mobile/app/sell.dart';
 import 'package:hutieu_mobile/generic/module.dart';
+import 'package:hutieu_mobile/drafts.dart';
 import 'package:hutieu_mobile/odoo.dart';
 import 'package:hutieu_mobile/sale.dart';
 import 'package:hutieu_mobile/ui/ios.dart';
@@ -77,7 +78,7 @@ void main() {
   Future<_Api> sell(WidgetTester tester, {bool still = false}) async {
     phone(tester);
     final api = _Api();
-    await tester.pumpWidget(app(SellPage(api: api, storage: _Store()), still: still));
+    await tester.pumpWidget(app(SellPage(api: api, storage: _Store(), draftStore: DraftStore.memory()), still: still));
     await tester.pumpAndSettle();
     return api;
   }

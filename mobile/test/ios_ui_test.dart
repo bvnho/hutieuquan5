@@ -8,6 +8,8 @@ import 'package:hutieu_mobile/main.dart';
 import 'package:hutieu_mobile/odoo.dart';
 import 'package:hutieu_mobile/ui/ios.dart';
 
+import 'no_vault.dart';
+
 class _Api extends Odoo {
   _Api() : super(Uri.https('odoo.example'));
   @override
@@ -53,18 +55,18 @@ void main() {
     phone(tester);
     await tester.pumpWidget(app(HomeShell(api: _Api(), onLogout: () {})));
     await tester.pumpAndSettle();
-    final title = find.text('Chào Phạm Thị Lan');
+    final title = find.text('Hôm nay').first;
     double size() => tester.widget<Text>(title).style!.fontSize!;
-    expect(size(), 28);
+    expect(size(), 24);
     final finger = await tester.startGesture(const Offset(180, 500));
     await finger.moveBy(const Offset(0, -30));
     await finger.moveBy(const Offset(0, -200));
     await tester.pump();
     expect(size(), 17);
-    expect(tester.getCenter(title).dx, closeTo(168, 20)); // về giữa
+    expect(tester.getCenter(title).dx, closeTo(180, 1)); // về giữa
     await finger.moveBy(const Offset(0, 230)); // chưa nhả tay, đảo chiều
     await tester.pump();
-    expect(size(), 28);
+    expect(size(), 24);
     await finger.up();
     await tester.pumpAndSettle();
   });
@@ -129,7 +131,7 @@ void main() {
   for (final scale in [1.0, 1.6, 2.0]) {
     testWidgets('Cỡ chữ hệ thống x$scale không tràn', (tester) async {
       phone(tester, const Size(340, 640));
-      await tester.pumpWidget(app(const Shop(), scale: scale));
+      await tester.pumpWidget(app(const Shop(vault: NoVault()), scale: scale));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(app(HomeShell(api: _Api(), onLogout: () {}), scale: scale));
@@ -148,7 +150,8 @@ void main() {
 
   testWidgets('Đăng nhập: phần máy chủ đóng mở được', (tester) async {
     phone(tester);
-    await tester.pumpWidget(app(const Shop()));
+    await tester.pumpWidget(app(const Shop(vault: NoVault())));
+    await tester.pumpAndSettle(); // xem máy có nhớ đăng nhập không
     expect(find.byType(TextField), findsNWidgets(2));
     await tester.tap(find.text('Máy chủ'));
     await tester.pumpAndSettle();

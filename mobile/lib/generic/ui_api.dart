@@ -40,7 +40,11 @@ List<RowData> asList(dynamic v) =>
 /// Odoo không có icon cho menu con, nên đoán theo tên mục.
 IconData menuIcon(String name) {
   final n = name.toLowerCase();
+  // mục cụ thể đặt trước mục chung
   const map = <String, IconData>{
+    'máy chấm công': Icons.tablet_android_outlined,
+    'doanh số': Icons.trending_up,
+    'doanh thu': Icons.trending_up,
     'báo cáo': Icons.bar_chart,
     'phân tích': Icons.insights,
     'cấu hình': Icons.settings_outlined,
@@ -229,18 +233,18 @@ Future<bool> confirmBox(
     await showDialog<bool>(
       context: context,
       builder: (c) => CupertinoAlertDialog(
-        title: Text(title, style: const TextStyle(fontFamily: appFont)),
-        content: body == null ? null : Text(body, style: const TextStyle(fontFamily: appFont)),
+        title: Text(title, style: const TextStyle(fontFamily: appFont, fontFamilyFallback: appFontParts)),
+        content: body == null ? null : Text(body, style: const TextStyle(fontFamily: appFont, fontFamilyFallback: appFontParts)),
         actions: [
           CupertinoDialogAction(
-            textStyle: TextStyle(color: odooPrimary, fontFamily: appFont),
+            textStyle: TextStyle(color: odooPrimary, fontFamily: appFont, fontFamilyFallback: appFontParts),
             onPressed: () => Navigator.pop(c, false),
             child: const Text('Hủy'),
           ),
           CupertinoDialogAction(
             isDefaultAction: true,
             isDestructiveAction: danger,
-            textStyle: TextStyle(color: danger ? errorRed : odooPrimary, fontFamily: appFont),
+            textStyle: TextStyle(color: danger ? errorRed : odooPrimary, fontFamily: appFont, fontFamilyFallback: appFontParts),
             onPressed: () => Navigator.pop(c, true),
             child: Text(ok),
           ),

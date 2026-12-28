@@ -11,6 +11,8 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import html2plaintext
 
+from .dich_bao_cao import dich
+
 REC_METHODS = {
     # tên gọi từ app -> (model, hàm Odoo Mates, có bản ghi hay không)
     "search": ("account.bank.statement.line", "om_bank_rec_search_transactions", False),
@@ -161,10 +163,10 @@ class HutieuMobileMore(models.AbstractModel):
             return []
         out = []
         for group in self.env["spreadsheet.dashboard.group"].search([]):
-            items = [{"id": d.id, "name": d.name} for d in group.published_dashboard_ids] \
-                if "published_dashboard_ids" in group._fields else [{"id": d.id, "name": d.name} for d in group.dashboard_ids]
+            dashboards = group.published_dashboard_ids if "published_dashboard_ids" in group._fields else group.dashboard_ids
+            items = [{"id": d.id, "name": dich(self.env, d.name)} for d in dashboards]
             if items:
-                out.append({"name": group.name, "dashboards": items})
+                out.append({"name": dich(self.env, group.name), "dashboards": items})
         return out
 
     @staticmethod
@@ -206,7 +208,7 @@ class HutieuMobileMore(models.AbstractModel):
                 m = meta.get("measure")
                 title = (d.get("title") or {}).get("text") or (Model._fields[m].string if m in Model._fields else "Số lượng")
                 money = m in Model._fields and Model._fields[m].type == "monetary"
-                blocks.append({"kind": "chart", "mode": str(d["type"]).replace("odoo_", ""), "title": title,
+                blocks.append({"kind": "chart", "mode": str(d["type"]).replace("odoo_", ""), "title": dich(self.env, title),
                                "money": money, "groups": groups})
         for pid, pivot in (data.get("pivots") or {}).items():
             model = pivot.get("model")
@@ -222,15 +224,16 @@ class HutieuMobileMore(models.AbstractModel):
             except Exception:
                 continue
             blocks.append({
-                "kind": "table", "title": pivot.get("name") or Model._description,
-                "columns": [Model._fields[m].string if m in Model._fields else "Số lượng" for m in measures],
+                "kind": "table", "title": dich(self.env, pivot.get("name") or Model._description),
+                "columns": [dich(self.env, Model._fields[m]._description_string(self.env), cot=True) if m in Model._fields
+                            else "Số lượng" for m in measures],
                 "money": [m in Model._fields and Model._fields[m].type == "monetary" for m in measures],
                 "rows": [{"label": self._group_label(g[rows[0]]) if rows else "Tổng",
                           "values": [g.get(a) or 0 for a in aggs]} for g in result],
             })
         if not blocks:
             blocks = self._finance_blocks()
-        return {"name": dash.name, "blocks": blocks}
+        return {"name": dich(self.env, dash.name), "blocks": blocks}
 
     def _finance_blocks(self):
         """Dashboard chỉ có công thức ô tính (lãi lỗ, tổng quan kế toán): tính số chính từ sổ cái năm nay."""

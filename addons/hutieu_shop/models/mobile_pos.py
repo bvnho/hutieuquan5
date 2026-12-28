@@ -56,11 +56,7 @@ class MobilePos(models.Model):
         products = templates.product_variant_ids.filtered(
             lambda p: p.tracking == "none" and p.lst_price > 0 and p.lst_price == int(p.lst_price)
         )
-        # Check kit availability without exposing recipes to cashiers.
-        kits = self.env["mrp.bom"].sudo()._bom_find(
-            products, company_id=config.company_id.id, bom_type="phantom"
-        ) if products else {}
-        products = products.filtered(lambda p: p.is_storable or kits.get(p))
+        # Món chưa có định lượng vẫn bán được như POS web, chỉ là chưa trừ kho nguyên liệu.
         return products, methods
 
     @api.model
@@ -71,7 +67,8 @@ class MobilePos(models.Model):
         ])
         result = []
         for session in sessions:
-            item = {"id": session.id, "name": session.config_id.name, "state": session.state,
+            item = {"id": session.id, "config_id": session.config_id.id, "name": session.config_id.name,
+                    "state": session.state,
                     "can_open": session.user_id == self.env.user or self.env.user.has_group("point_of_sale.group_pos_manager")}
             try:
                 products, methods = self._mobile_menu(session)
@@ -83,11 +80,39 @@ class MobilePos(models.Model):
             except UserError as exc:
                 item["error"] = str(exc)
             result.append(item)
+        # Quầy đã đóng ca: vẫn hiện để mở ca mới ngay trên app, chưa tạo ca lúc xem danh sách.
+        closed = self.env["pos.config"].search([
+            ("company_id", "=", self.env.company.id), ("id", "not in", sessions.config_id.ids),
+        ])
+        result += [{"id": False, "config_id": config.id, "name": config.name, "state": "closed",
+                    "can_open": True} for config in closed if not config.has_active_session]
         return result
 
     @api.model
-    def hutieu_mobile_open(self, session_id, cash):
-        session = self._mobile_session(session_id, "opening_control")
+    def _mobile_new_session(self, config_id):
+        """Tạo ca cho quầy đang đóng, qua đúng các bước kiểm tra của nút Mở ca trên web."""
+        self._mobile_authorize()
+        config = self.env["pos.config"].search([
+            ("id", "=", _integer(config_id)), ("company_id", "=", self.env.company.id),
+        ])
+        if not config:
+            raise UserError("Quầy không còn hoạt động. Hãy tải lại.")
+        # Hai máy cùng bấm: máy sau đợi rồi thấy ca đã có.
+        self.env.cr.execute("SELECT id FROM pos_config WHERE id = %s FOR UPDATE", [config.id])
+        if self.env["pos.session"].search_count([("config_id", "=", config.id), ("state", "!=", "closed")], limit=1):
+            raise UserError("Quầy vừa được mở ca. Hãy tải lại.")
+        config.open_ui()
+        session = self.env["pos.session"].search([
+            ("config_id", "=", config.id), ("state", "=", "opening_control"),
+        ], limit=1)
+        if not session:
+            raise UserError("Quầy chưa đủ cấu hình để mở ca. Hãy mở quầy này trên web một lần.")
+        return session
+
+    @api.model
+    def hutieu_mobile_open(self, session_id, cash, config_id=False):
+        session = (self._mobile_session(session_id, "opening_control") if session_id
+                   else self._mobile_new_session(config_id))
         if session.user_id != self.env.user and not self.env.user.has_group("point_of_sale.group_pos_manager"):
             raise AccessError("Chỉ người phụ trách hoặc quản lý được mở ca.")
         self._mobile_menu(session)

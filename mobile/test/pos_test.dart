@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hutieu_mobile/app/sell.dart';
+import 'package:hutieu_mobile/drafts.dart';
 import 'package:hutieu_mobile/odoo.dart';
 import 'package:hutieu_mobile/pos.dart';
 import 'package:hutieu_mobile/sale.dart';
@@ -117,7 +118,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData(platform: platform),
-          home: SellPage(api: api, storage: storage),
+          home: SellPage(api: api, storage: storage, draftStore: DraftStore.memory()),
         ),
       );
       await tester.pumpAndSettle();

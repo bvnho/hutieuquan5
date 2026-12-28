@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.8.0+9
+version: 1.9.0+10
 
 environment:
   sdk: ^3.12.0
@@ -43,6 +43,10 @@ dependencies:
   pdfx: ^2.11.1
   flutter_webrtc: ^1.8.0
   share_plus: ^13.3.1
+  local_auth: ^3.0.4
+  flutter_secure_storage: ^11.2.0
+  local_auth_android: ^2.4.0
+  local_auth_darwin: ^2.2.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -96,19 +100,20 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
   assets:
-    - assets/fonts/BeVietnamPro-OFL.txt
+    - assets/fonts/Inter-OFL.txt
     - assets/discuss_ring.wav
     - assets/fonts/Roboto-LICENSE.txt
   fonts:
-    - family: BeVietnamPro
+    # Một file chứa mọi độ đậm (100-900); đổi từ woff2 của web, xem lib/ui/ios.dart
+    - family: Inter
       fonts:
-        - asset: assets/fonts/BeVietnamPro-Regular.ttf
-        - asset: assets/fonts/BeVietnamPro-Medium.ttf
-          weight: 500
-        - asset: assets/fonts/BeVietnamPro-SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/BeVietnamPro-Bold.ttf
-          weight: 700
+        - asset: assets/fonts/Inter.ttf
+    - family: InterViet
+      fonts:
+        - asset: assets/fonts/InterViet.ttf
+    - family: InterExt
+      fonts:
+        - asset: assets/fonts/InterExt.ttf
     - family: ReceiptRoboto
       fonts:
         - asset: assets/fonts/Roboto-Regular.ttf

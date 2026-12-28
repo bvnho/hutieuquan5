@@ -5,7 +5,11 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<string>vi</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>vi</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Hủ tiếu Q5</string>
 	<key>CFBundleExecutable</key>
@@ -24,6 +28,8 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSAppTransportSecurity</key>
@@ -52,6 +58,8 @@
 			</array>
 		</dict>
 	</dict>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Dùng Face ID để mở app của quán mà không cần nhập lại mật khẩu.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Lưu ảnh hóa đơn vào thư viện ảnh khi bạn chọn Lưu hình ảnh.</string>
 	<key>NSMicrophoneUsageDescription</key>

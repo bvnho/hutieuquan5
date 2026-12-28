@@ -18,6 +18,7 @@ import '../app/sign_pdf.dart';
 import '../app/studio.dart';
 import '../app/pdf_view.dart';
 import '../app/leave_overview.dart';
+import 'calendar.dart';
 import 'form.dart';
 import 'ui_api.dart';
 
@@ -428,6 +429,29 @@ class _RecordListState extends State<RecordList> {
   // Kanban theo giai đoạn trên web -> hàng nút nhóm trên app ('__all__' = tất cả).
   Object? group = '__all__';
   List<RowData> groups = [];
+  final calendarKey = GlobalKey<CalendarPaneState>();
+
+  bool get hasCalendar => (widget.action['views'] as List).any((v) => v[1] == 'calendar');
+
+  /// Menu mở ra lịch trên web thì app cũng mở ra lịch; danh sách vẫn xem được.
+  late bool calendar = (widget.action['views'] as List).firstOrNull?[1] == 'calendar';
+
+  void showCalendar(bool on) {
+    setState(() => calendar = on);
+    load(reset: true);
+  }
+
+  /// Như web: bộ lọc cùng nhóm ghép HOẶC, khác nhóm ghép VÀ.
+  List<List> get filterGroups => [
+    for (final g in {
+      for (final f in filters)
+        if (active.contains(f['name'])) f['group'] ?? f['name'],
+    })
+      [
+        for (final f in filters)
+          if (active.contains(f['name']) && (f['group'] ?? f['name']) == g) f['domain'],
+      ],
+  ];
 
   String get model => widget.action['model'];
   RowData get groupBy => asMap(view?['group_by']);
@@ -498,6 +522,8 @@ class _RecordListState extends State<RecordList> {
               '${f['name']}',
         };
       }
+      // đang xem lịch: lưới lịch tự tải theo tháng, không tải danh sách
+      if (calendar) return;
       final res = await widget.api.uiMap('list', {
         'model': model,
         'domain': widget.action['domain'] ?? [],
@@ -505,18 +531,7 @@ class _RecordListState extends State<RecordList> {
         'search': search.text.trim(),
         'offset': reset ? 0 : rows.length,
         'limit': 40,
-        // Như web: bộ lọc cùng nhóm ghép HOẶC, khác nhóm ghép VÀ.
-        'filter_groups': [
-          for (final g in {
-            for (final f in filters)
-              if (active.contains(f['name'])) f['group'] ?? f['name'],
-          })
-            [
-              for (final f in filters)
-                if (active.contains(f['name']) && (f['group'] ?? f['name']) == g)
-                  f['domain'],
-            ],
-        ],
+        'filter_groups': filterGroups,
         'context': ctx,
         'group_by': groupBy['name'] ?? false,
         'group_value': group,
@@ -552,12 +567,16 @@ class _RecordListState extends State<RecordList> {
           model: model,
           resId: row?['id'],
           viewId: viewId('form'),
-          context: ctx,
+          context: {
+            ...ctx,
+            if (row == null && calendar) ...?calendarKey.currentState?.defaults(),
+          },
           title: row?['name'] ?? 'Tạo mới · ${widget.title}',
         ),
       ),
     );
-    if (mounted && changed != false) load(reset: true);
+    if (!mounted || changed == false) return;
+    calendar ? calendarKey.currentState?.load() : load(reset: true);
   }
 
   Widget card(RowData row) {
@@ -650,10 +669,16 @@ class _RecordListState extends State<RecordList> {
     );
     final body = Column(
       children: [
-        if (model == 'om.pen.view' || reports)
+        if (!calendar && (model == 'om.pen.view' || reports || hasCalendar))
           Wrap(
             spacing: 8,
             children: [
+              if (hasCalendar)
+                TextButton.icon(
+                  icon: const Icon(Icons.calendar_month_outlined),
+                  label: const Text('Xem lịch'),
+                  onPressed: () => showCalendar(true),
+                ),
               if (reports)
                 TextButton.icon(
                   icon: const Icon(Icons.pivot_table_chart),
@@ -680,7 +705,7 @@ class _RecordListState extends State<RecordList> {
                 ),
             ],
           ),
-        Padding(
+        if (!calendar) Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
           child: TextField(
             controller: search,
@@ -700,7 +725,7 @@ class _RecordListState extends State<RecordList> {
             ),
           ),
         ),
-        if (groups.isNotEmpty)
+        if (!calendar && groups.isNotEmpty)
           SizedBox(
             height: 48,
             child: ListView(
@@ -765,7 +790,21 @@ class _RecordListState extends State<RecordList> {
           height: 2,
           child: loading && rows.isNotEmpty ? const LinearProgressIndicator(minHeight: 2) : null,
         ),
-        if (loading && rows.isEmpty)
+        if (calendar && view != null)
+          Expanded(
+            child: CalendarPane(
+              key: calendarKey,
+              api: widget.api,
+              model: model,
+              viewId: viewId('calendar'),
+              domain: widget.action['domain'] is List ? widget.action['domain'] as List : const [],
+              filterGroups: filterGroups,
+              context: ctx,
+              onOpen: open,
+              onList: () => showCalendar(false),
+            ),
+          )
+        else if (loading && rows.isEmpty)
           const Expanded(child: SkeletonList())
         else if (error.isNotEmpty && rows.isEmpty)
           Expanded(child: ErrorBox(error, onRetry: () => load(reset: true)))

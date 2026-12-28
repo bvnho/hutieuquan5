@@ -214,3 +214,10 @@ class PosConfig(models.Model):
         sel = self.env.ref("pos_restaurant.selection__pos_config__default_screen__register", raise_if_not_found=False)
         if sel:
             sel.update_field_translations("name", {"vi_VN": "Quầy"})
+        # Lịch: "Available" (đang rảnh) bị dịch thành "Có hàng" / "Miễn phí".
+        ranh = self.env.ref("calendar.selection__calendar_event__show_as__free", raise_if_not_found=False)
+        if ranh:
+            ranh.update_field_translations("name", {"vi_VN": "Rảnh"})
+        loc = self.env.ref("calendar.view_calendar_event_search", raise_if_not_found=False)
+        if loc:
+            loc.update_field_translations("arch_db", {"vi_VN": {"Free": "Rảnh"}})

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, lerpDouble;
 
 import 'package:flutter/cupertino.dart';
@@ -11,15 +12,15 @@ import 'motion.dart';
 /// Màu, cỡ chữ, tương phản theo docs/QUY-DINH-UI.md. Màn hình mới dùng lại các thành phần ở đây.
 
 TextStyle get largeTitleStyle => TextStyle(
-  fontFamily: appFont,
+  fontFamily: appFont, fontFamilyFallback: appFontParts,
   color: brandNavy,
-  fontSize: 28,
+  fontSize: 24,
   height: 1.25, // chữ Việt có dấu trên và dưới
   fontWeight: FontWeight.w700,
   letterSpacing: -.4,
 );
 TextStyle get _barTitleStyle => TextStyle(
-  fontFamily: appFont,
+  fontFamily: appFont, fontFamilyFallback: appFontParts,
   color: brandNavy,
   fontSize: 17,
   height: 1.25,
@@ -28,8 +29,10 @@ TextStyle get _barTitleStyle => TextStyle(
 );
 BorderSide get _hairline => BorderSide(color: brandBorder, width: .7);
 
-/// Phông làm riêng cho tiếng Việt, trùng với menu in (giấy phép OFL).
-const appFont = 'BeVietnamPro';
+/// Phông Inter, cùng bộ với web (giấy phép OFL). Web chia phông thành ba phần, app cũng vậy:
+/// chữ có dấu tiếng Việt và ký tự mở rộng nằm ở [appFontParts].
+const appFont = 'Inter';
+const appFontParts = ['InterViet', 'InterExt'];
 
 /// Dựng theo [darkMode] hiện tại.
 ThemeData buildAppTheme() {
@@ -49,13 +52,13 @@ ThemeData buildAppTheme() {
     surfaceTint: Colors.transparent,
   );
   final round = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
-  const buttonText = TextStyle(fontFamily: appFont, fontSize: 16, fontWeight: FontWeight.w600);
+  const buttonText = TextStyle(fontFamily: appFont, fontFamilyFallback: appFontParts, fontSize: 16, fontWeight: FontWeight.w600);
   return ThemeData(
     colorScheme: scheme,
-    fontFamily: appFont,
+    fontFamily: appFont, fontFamilyFallback: appFontParts,
     cupertinoOverrideTheme: CupertinoThemeData(
       textTheme: CupertinoTextThemeData(
-        textStyle: TextStyle(fontFamily: appFont, fontSize: 16, color: brandText),
+        textStyle: TextStyle(fontFamily: appFont, fontFamilyFallback: appFontParts, fontSize: 16, color: brandText),
       ),
     ),
     scaffoldBackgroundColor: brandCanvas,
@@ -160,7 +163,7 @@ ThemeData buildAppTheme() {
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: navyInk,
-      contentTextStyle: const TextStyle(color: Colors.white, fontFamily: appFont),
+      contentTextStyle: const TextStyle(color: Colors.white, fontFamily: appFont, fontFamilyFallback: appFontParts),
       behavior: SnackBarBehavior.floating,
       shape: round,
     ),
@@ -198,7 +201,7 @@ class Glass extends StatelessWidget {
 
 /// Thanh tab dưới của module: nền đặc, sát đáy.
 class AppTabBar extends StatelessWidget {
-  final NavigationBar bar;
+  final Widget bar;
   const AppTabBar(this.bar, {super.key});
 
   @override
@@ -295,6 +298,14 @@ class FloatingTabBar extends StatelessWidget {
   }
 }
 
+/// Nội dung thanh trên thay cho tiêu đề lớn (ô tìm ở Ứng dụng, hồ sơ ở Tôi).
+/// Cao [max], cuộn thì thu về [min]; `t` chạy từ 0 tới 1 theo quãng cuộn.
+class PageBar {
+  final double max, min;
+  final Widget Function(BuildContext context, double t) builder;
+  const PageBar({required this.max, double? min, required this.builder}) : min = min ?? max;
+}
+
 /// Trang chính có tiêu đề lớn: thu nhỏ và về giữa theo đúng quãng cuộn của ngón tay.
 class LargeTitlePage extends StatelessWidget {
   final String title;
@@ -304,8 +315,12 @@ class LargeTitlePage extends StatelessWidget {
 
   /// Màu phớt ở đầu trang, tan dần vào nền.
   final Color? glow;
+
+  /// Có thì [title] chỉ để trình đọc màn hình đọc, không vẽ ra.
+  final PageBar? bar;
   const LargeTitlePage({
     super.key,
+    this.bar,
     required this.title,
     required this.slivers,
     this.subtitle,
@@ -322,7 +337,7 @@ class LargeTitlePage extends StatelessWidget {
       slivers: [
         SliverPersistentHeader(
           pinned: true,
-          delegate: _LargeTitle(title, actions, media.padding.top),
+          delegate: _LargeTitle(title, actions, media.padding.top, bar),
         ),
         if (subtitle != null)
           SliverToBoxAdapter(
@@ -356,7 +371,7 @@ class LargeTitlePage extends StatelessWidget {
               ? scroll
               : RefreshIndicator.adaptive(
                   onRefresh: onRefresh!,
-                  edgeOffset: media.padding.top + MainTabAppBar.barHeight,
+                  edgeOffset: media.padding.top + (bar?.max ?? MainTabAppBar.barHeight),
                   child: scroll,
                 ),
         ),
@@ -369,49 +384,355 @@ class _LargeTitle extends SliverPersistentHeaderDelegate {
   final String title;
   final List<Widget> actions;
   final double top;
-  _LargeTitle(this.title, this.actions, this.top);
+  final bool dark = darkMode; // màu chữ đọc từ darkMode, đổi sáng/tối phải vẽ lại
+  final PageBar? bar;
+  _LargeTitle(this.title, this.actions, this.top, this.bar);
 
-  static const _small = 46.0;
   @override
-  double get maxExtent => top + MainTabAppBar.barHeight;
+  double get maxExtent => top + (bar?.max ?? MainTabAppBar.barHeight);
   @override
-  double get minExtent => top + _small;
+  double get minExtent => top + (bar?.min ?? MainTabAppBar.rowHeight);
   @override
   bool shouldRebuild(_LargeTitle old) =>
-      old.title != title || old.actions != actions || old.top != top;
+      old.title != title || old.bar != bar || old.actions != actions || old.top != top || old.dark != dark;
 
   @override
   Widget build(BuildContext context, double shrink, bool overlaps) {
-    final t = (shrink / (maxExtent - minExtent)).clamp(0.0, 1.0);
+    final room = maxExtent - minExtent;
+    final t = (shrink / (room > 0 ? room : 24)).clamp(0.0, 1.0);
     return Glass(
       strength: t,
       border: Border(bottom: _hairline),
       child: Padding(
         padding: EdgeInsets.only(top: top),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              left: lerpDouble(16, 56, t)!,
-              right: actions.isEmpty ? lerpDouble(16, 56, t)! : 56,
+        child: bar == null
+            ? _HomeHeader(title: title, actions: actions, t: t)
+            : Semantics(
+                container: true,
+                explicitChildNodes: true,
+                label: title,
+                child: SizedBox.expand(child: bar!.builder(context, t)),
+              ),
+      ),
+    );
+  }
+}
+
+/// Thông tin cho hàng trên của các tab chính: chi nhánh đang làm việc và người đăng nhập.
+/// Đặt một lần ở khung app, mọi tab tự lấy.
+class HomeBar extends InheritedWidget {
+  final String branch, user;
+
+  /// Có từ hai chi nhánh trở lên thì bấm để đổi.
+  final VoidCallback? onBranch;
+  final VoidCallback? onProfile;
+  const HomeBar({
+    super.key,
+    this.branch = '',
+    this.user = '',
+    this.onBranch,
+    this.onProfile,
+    required super.child,
+  });
+
+  static HomeBar? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<HomeBar>();
+
+  /// "Chi nhánh Quận 8" -> "Quận 8": có biểu tượng địa điểm nên không cần lặp chữ.
+  String get shortBranch => shorten(branch);
+  static String shorten(String branch) =>
+      branch.replaceFirst(RegExp(r'^chi nhánh\s+', caseSensitive: false), '').trim();
+
+  @override
+  bool updateShouldNotify(HomeBar old) =>
+      old.branch != branch ||
+      old.user != user ||
+      (old.onBranch == null) != (onBranch == null) ||
+      (old.onProfile == null) != (onProfile == null);
+}
+
+/// Đầu trang của tab chính. [t] = 0: ô chi nhánh ở hàng trên, tiêu đề ngay dưới;
+/// [t] = 1: tiêu đề nhỏ nằm giữa hàng trên, ô chi nhánh nhường chỗ.
+class _HomeHeader extends StatelessWidget {
+  final String title;
+  final List<Widget> actions;
+  final double t;
+  const _HomeHeader({required this.title, required this.actions, this.t = 0});
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = HomeBar.of(context);
+    final right = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ...actions,
+        if (bar != null && bar.onProfile != null)
+          IconButton(
+            tooltip: 'Tài khoản của tôi',
+            onPressed: bar.onProfile,
+            style: IconButton.styleFrom(backgroundColor: brandFill, foregroundColor: Colors.white),
+            icon: Text(
+              bar.user.isEmpty ? '?' : bar.user.characters.first.toUpperCase(),
+              textScaler: TextScaler.noScaling,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                height: 1,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+      ],
+    );
+    final chip = (1 - t * 2).clamp(0.0, 1.0);
+    return IconButtonTheme(
+      data: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          foregroundColor: odooPrimary,
+          disabledForegroundColor: brandMuted,
+          backgroundColor: brandTint,
+          disabledBackgroundColor: brandTint,
+          fixedSize: const Size.square(36),
+          minimumSize: const Size.square(36),
+          padding: EdgeInsets.zero,
+          iconSize: 20,
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            left: 12,
+            right: 8,
+            top: 0,
+            height: MainTabAppBar.rowHeight,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: bar == null || bar.shortBranch.isEmpty || chip == 0
+                        ? null
+                        : Opacity(
+                            opacity: chip,
+                            child: _BranchChip(bar.shortBranch, onTap: bar.onBranch),
+                          ),
+                  ),
+                ),
+                right,
+              ],
+            ),
+          ),
+          Positioned(
+            left: lerpDouble(16, 104, t)!,
+            right: lerpDouble(16, 104, t)!,
+            top: lerpDouble(MainTabAppBar.rowHeight, 0, t)!,
+            height: lerpDouble(MainTabAppBar.titleHeight, MainTabAppBar.rowHeight, t)!,
+            child: IgnorePointer(
               child: Align(
                 alignment: Alignment.lerp(Alignment.centerLeft, Alignment.center, t)!,
                 child: BarTitle(title, style: TextStyle.lerp(largeTitleStyle, _barTitleStyle, t)!),
               ),
             ),
-            Positioned(
-              right: 4,
-              top: 0,
-              bottom: 0,
-              child: IconTheme.merge(
-                data: IconThemeData(color: odooPrimary),
-                child: Row(children: actions),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
+}
+
+/// Thanh trên của Ứng dụng: ô tìm và chi nhánh chung một hàng, luôn ở lại khi cuộn.
+class SearchBarRow extends StatelessWidget {
+  static const height = 56.0;
+  final String hint;
+  final ValueChanged<String> onChanged;
+  const SearchBarRow({super.key, required this.hint, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = HomeBar.of(context);
+    OutlineInputBorder edge(Color color, double width) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(22),
+      borderSide: BorderSide(color: color, width: width),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: SizedBox(
+              height: 44,
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.4,
+                child: TextField(
+                  onChanged: onChanged,
+                  textInputAction: TextInputAction.search,
+                  textAlignVertical: TextAlignVertical.center,
+                  decoration: InputDecoration(
+                    hintText: hint,
+                    prefixIcon: const Icon(Icons.search, size: 22),
+                    filled: true,
+                    fillColor: brandSurface,
+                    contentPadding: const EdgeInsets.only(right: 14),
+                    border: edge(controlBorder, 1),
+                    enabledBorder: edge(controlBorder, 1),
+                    focusedBorder: edge(odooPrimary, 1.6),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (bar != null && bar.shortBranch.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .4),
+              child: _BranchChip(bar.shortBranch, onTap: bar.onBranch),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Thanh trên của Tôi: ảnh chữ, tên, vai trò; cuộn thì còn ảnh chữ nhỏ và tên.
+class ProfileBar extends StatelessWidget {
+  final String name, detail;
+  final double t;
+  const ProfileBar({super.key, required this.name, required this.detail, this.t = 0});
+
+  static TextScaler _scaler(BuildContext context) =>
+      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.6);
+
+  /// Đủ cao cho hai dòng chữ theo cỡ chữ của máy.
+  static double heightOf(BuildContext context) {
+    final scaler = _scaler(context);
+    return math.max(68, 16 + scaler.scale(20) * 1.3 + scaler.scale(14) * 1.4);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = _scaler(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: lerpDouble(24, 15, t),
+            backgroundColor: brandFill,
+            child: Text(
+              name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: lerpDouble(20, 14, t),
+                height: 1,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          SizedBox(width: lerpDouble(12, 10, t)),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textScaler: TextScaler.linear(
+                      math.min(scaler.scale(1), lerpDouble(1.6, 1.25, t)!),
+                    ),
+                    style: TextStyle.lerp(
+                      largeTitleStyle.copyWith(fontSize: 20, height: 1.3),
+                      _barTitleStyle.copyWith(height: 1.3),
+                      t,
+                    ),
+                  ),
+                ),
+                if (t < 1)
+                  ClipRect(
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      heightFactor: 1 - t,
+                      child: Opacity(
+                        opacity: (1 - t * 2).clamp(0, 1),
+                        child: Text(
+                          detail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textScaler: scaler,
+                          style: TextStyle(
+                            color: brandMuted,
+                            fontSize: 14,
+                            height: 1.4,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BranchChip extends StatelessWidget {
+  final String name;
+  final VoidCallback? onTap;
+  const _BranchChip(this.name, {this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: onTap != null,
+    label: onTap == null ? 'Chi nhánh $name' : 'Chi nhánh $name, bấm để đổi',
+    excludeSemantics: true,
+    onTap: onTap,
+    child: PressScale(
+      enabled: onTap != null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          height: MainTabAppBar.rowHeight, // vùng chạm đủ 48 dù ô chỉ cao 34
+          child: Center(
+            widthFactor: 1,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 34),
+              padding: const EdgeInsets.symmetric(horizontal: 11),
+              decoration: BoxDecoration(
+                color: brandTint,
+                borderRadius: BorderRadius.circular(17),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.location_on_outlined, size: 17, color: odooPrimary),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.25),
+                      style: TextStyle(color: odooPrimary, fontSize: 14, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  if (onTap != null) Icon(Icons.expand_more, size: 18, color: odooPrimary),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// Chữ tiêu đề: vẫn lớn theo cỡ chữ hệ thống nhưng có trần để không tràn thanh.
@@ -432,17 +753,28 @@ class BarTitle extends StatelessWidget {
   );
 }
 
-/// Tiêu đề lớn cố định, cho màn hình thao tác không cuộn cả trang (Bán hàng, Bếp).
-class MainTabAppBar extends AppBar {
-  static const barHeight = 60.0;
-  MainTabAppBar(String label, {super.key, super.actions})
-    : super(
-        title: BarTitle(label, style: largeTitleStyle),
-        toolbarHeight: barHeight,
-        titleSpacing: 16,
-        centerTitle: false,
-        automaticallyImplyLeading: false,
-      );
+/// Đầu trang cố định, cho màn hình thao tác không cuộn cả trang (Bán hàng, Bếp).
+class MainTabAppBar extends StatelessWidget implements PreferredSizeWidget {
+  static const rowHeight = 48.0, titleHeight = 40.0;
+  static const barHeight = rowHeight + titleHeight;
+  final String label;
+  final List<Widget> actions;
+  const MainTabAppBar(this.label, {super.key, this.actions = const []});
+
+  @override
+  Size get preferredSize => const Size.fromHeight(barHeight);
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+    value: barStyle,
+    child: ColoredBox(
+      color: brandCanvas,
+      child: SafeArea(
+        bottom: false,
+        child: _HomeHeader(title: label, actions: actions),
+      ),
+    ),
+  );
 }
 
 /// Nhóm dòng kiểu Cài đặt: thẻ trắng bo góc, vạch ngăn thụt vào.

@@ -156,6 +156,37 @@ class _RecordFormState extends State<RecordForm> {
     }
   }
 
+  bool showEmpty = false;
+
+  /// Lúc xem: ô chưa có gì ("Hình ảnh: —", "Yêu thích: Không") được gom lại cho gọn.
+  /// Số 0 vẫn hiện vì là thông tin; dòng con còn thêm được thì vẫn hiện để có nút thêm.
+  bool empty(RowData item) {
+    if (editing) return false;
+    if (item['type'] == 'one2many' || item['type'] == 'many2many') {
+      return (asMap(values[item['name']])['count'] ?? 0) == 0 && !canAddLine(item);
+    }
+    return isEmptyValue(raw('${item['name']}'));
+  }
+
+  bool shown(RowData item) => !hidden(item['name']) && (showEmpty || !empty(item));
+
+  bool canAddLine(RowData item) =>
+      item['type'] == 'one2many' &&
+      item['relation_field'] is String &&
+      id != null &&
+      canWrite &&
+      !readonly(item);
+
+  bool hasContent(RowData page) =>
+      asList(page['sections']).any((s) => asList(s['items']).any(shown));
+
+  int emptyCount(List<RowData> pages) => [
+    ...asList(form['title']),
+    for (final s in asList(form['sections'])) ...asList(s['items']),
+    for (final p in pages)
+      for (final s in asList(p['sections'])) ...asList(s['items']),
+  ].where((i) => !hidden(i['name']) && empty(i)).length;
+
   /// Các ô còn sửa được (để ẩn nút Sửa khi bản ghi đã khóa, ví dụ nồi đã nấu xong).
   List<RowData> editableItems() => [
     for (final item in allItems())
@@ -420,7 +451,7 @@ class _RecordFormState extends State<RecordForm> {
   Widget section(RowData s) {
     final items = [
       for (final i in asList(s['items']))
-        if (!hidden(i['name'])) i,
+        if (shown(i)) i,
     ];
     if (items.isEmpty) return const SizedBox.shrink();
     return Panel(
@@ -711,12 +742,7 @@ class _RecordFormState extends State<RecordForm> {
     final v = asMap(values[name]);
     final rows = asList(v['rows']);
     final cols = asList(item['columns']);
-    final canAdd =
-        item['type'] == 'one2many' &&
-        item['relation_field'] is String &&
-        id != null &&
-        canWrite &&
-        !readonly(item);
+    final canAdd = canAddLine(item);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
@@ -826,6 +852,9 @@ class _RecordFormState extends State<RecordForm> {
         for (final p in asList(form['pages']))
           if (!hidden(p['key'])) p,
       ];
+      final empties = emptyCount(pages);
+      // trang có nội dung đầu tiên (thường là thông tin chính) mở sẵn
+      final main = pages.where(hasContent).firstOrNull;
       body = RefreshIndicator(
         onRefresh: editing ? () async {} : load,
         child: ListView(
@@ -834,7 +863,7 @@ class _RecordFormState extends State<RecordForm> {
             statusbar(),
             headerButtons(),
             for (final t in asList(form['title']))
-              if (!hidden(t['name']))
+              if (shown(t))
                 !['char', 'text'].contains(t['type'])
                     ? field(t)
                     : editing && !readonly(t)
@@ -854,7 +883,8 @@ class _RecordFormState extends State<RecordForm> {
                       ),
             for (final s in asList(form['sections'])) section(s),
             for (final p in pages)
-              Card(
+              if (editing || showEmpty || hasContent(p)) Card(
+                key: ValueKey('page-${p['key']}'),
                 elevation: 0,
                 color: brandSurface,
                 margin: const EdgeInsets.symmetric(vertical: 5),
@@ -868,10 +898,18 @@ class _RecordFormState extends State<RecordForm> {
                     '${p['label']}',
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  initiallyExpanded: pages.length == 1,
+                  initiallyExpanded: identical(p, main),
                   childrenPadding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
                   shape: const Border(),
                   children: [for (final s in asList(p['sections'])) section(s)],
+                ),
+              ),
+            if (empties > 0)
+              Center(
+                child: TextButton.icon(
+                  onPressed: () => setState(() => showEmpty = !showEmpty),
+                  icon: Icon(showEmpty ? Icons.expand_less : Icons.expand_more),
+                  label: Text(showEmpty ? 'Ẩn ô trống' : 'Hiện $empties ô trống'),
                 ),
               ),
           ],

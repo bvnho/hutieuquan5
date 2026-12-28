@@ -165,13 +165,45 @@ class _ModulePageState extends State<ModulePage> {
         ),
         bottomNavigationBar: destinations.length < 2
             ? null
-            : AppTabBar(NavigationBar(
+            : AppTabBar(NavigationBarTheme(
+                data: _barTheme(context, destinations),
+                child: NavigationBar(
                 labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
                 selectedIndex: barIndex,
                 onDestinationSelected: (i) =>
                     overflow && i == maxTabs - 1 ? more() : select(i),
                 destinations: destinations,
-              )),
+              ))),
+      ),
+    );
+  }
+
+  /// Tên mục dài (vd. "Báo cáo tổng quan") xuống hai dòng và thanh cao thêm, thay vì bị cắt.
+  NavigationBarThemeData _barTheme(BuildContext context, List<NavigationDestination> tabs) {
+    final base = NavigationBarTheme.of(context);
+    final style = base.labelTextStyle?.resolve({WidgetState.selected});
+    if (style == null) return base;
+    final scaler = MediaQuery.textScalerOf(context);
+    // NavigationBar tự chặn cỡ chữ nhãn ở 1.3 lần
+    final capped = scaler.clamp(maxScaleFactor: 1.3);
+    final width = MediaQuery.sizeOf(context).width / tabs.length;
+    final wraps = tabs.any((t) {
+      final painter = TextPainter(
+        text: TextSpan(text: t.label, style: DefaultTextStyle.of(context).style.merge(style)),
+        textDirection: TextDirection.ltr,
+        textScaler: capped,
+      )..layout();
+      return painter.width > width;
+    });
+    if (!wraps) return base;
+    return base.copyWith(
+      height: 46 + capped.scale(30),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (s) => base.labelTextStyle!.resolve(s)!.copyWith(
+          fontSize: 11.5,
+          height: 1.2,
+          overflow: TextOverflow.clip,
+        ),
       ),
     );
   }
@@ -200,16 +232,7 @@ class _SectionHome extends StatelessWidget {
         onPressed: () => Navigator.of(context, rootNavigator: true).pop(),
       ),
       titleSpacing: 0,
-      title: Column(
-        children: [
-          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          if (!single)
-            Text(
-              '${app['name']}',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: brandMuted),
-            ),
-        ],
-      ),
+      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
     );
     if (children.isEmpty &&
         section['action'] is int &&
@@ -319,6 +342,8 @@ class _AppsPageState extends State<AppsPage> {
   }
 
   void openApp(RowData app, GlobalKey icon) {
+    // quay lại đây thì ô tìm không tự bật bàn phím
+    FocusManager.instance.primaryFocus?.unfocus();
     if (app['native_studio'] == true) {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => StudioPage(api: widget.api)));
       return;
@@ -326,6 +351,18 @@ class _AppsPageState extends State<AppsPage> {
     final at = icon.currentContext;
     ModulePage.open(context, widget.api, app, from: at == null ? null : globalRect(at));
   }
+
+  /// Thanh đổi từ trong suốt sang mờ khi cuộn: giữ nguyên ô tìm và chữ đang gõ.
+  final _search = GlobalKey();
+
+  PageBar get searchBar => PageBar(
+    max: SearchBarRow.height,
+    builder: (_, _) => SearchBarRow(
+      key: _search,
+      hint: 'Tìm ứng dụng',
+      onChanged: (v) => setState(() => query = v),
+    ),
+  );
 
   List<Widget> section(String? title, List<RowData> apps) => [
     if (apps.isNotEmpty) ...[
@@ -419,6 +456,7 @@ class _AppsPageState extends State<AppsPage> {
         if (s.hasError || !s.hasData) {
           return LargeTitlePage(
             title: 'Ứng dụng',
+            bar: searchBar,
             slivers: [
               SliverFillRemaining(
                 child: s.hasError
@@ -438,24 +476,12 @@ class _AppsPageState extends State<AppsPage> {
         ];
         return LargeTitlePage(
           title: 'Ứng dụng',
+          bar: searchBar,
           onRefresh: () async {
             setState(() => future = load());
             await future;
           },
           slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-                sliver: SliverToBoxAdapter(
-                  child: TextField(
-                    onChanged: (v) => setState(() => query = v),
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      prefixIcon: Icon(Icons.search),
-                      hintText: 'Tìm ứng dụng',
-                    ),
-                  ),
-                ),
-              ),
               if (q.isNotEmpty)
                 ...section(null, apps)
               else ...[

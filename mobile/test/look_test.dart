@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hutieu_mobile/app/receipt.dart';
 import 'package:hutieu_mobile/app/shell.dart';
@@ -15,6 +14,9 @@ import 'package:hutieu_mobile/prefs.dart';
 import 'package:hutieu_mobile/style.dart';
 import 'package:hutieu_mobile/ui/appearance.dart';
 import 'package:hutieu_mobile/ui/ios.dart';
+
+import 'fonts.dart';
+import 'no_vault.dart';
 
 const names = ['Thảo luận', 'Quán hủ tiếu', 'Lịch', 'Tồn kho', 'Bảng lương', 'Hóa đơn'];
 
@@ -65,16 +67,7 @@ const receipt = {
 };
 
 void main() {
-  setUpAll(() async {
-    // phông thật để đo tràn chữ và tương phản đúng như trên máy
-    final loader = FontLoader(appFont);
-    for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
-      loader.addFont(
-        File('assets/fonts/BeVietnamPro-$w.ttf').readAsBytes().then((b) => ByteData.sublistView(b)),
-      );
-    }
-    await loader.load();
-  });
+  setUpAll(loadAppFonts);
   setUp(() => Prefs.instance = Prefs.memory());
   tearDown(() => darkMode = false);
 
@@ -99,7 +92,7 @@ void main() {
         await expectLater(tester, meetsGuideline(textContrastGuideline));
       }
 
-      await check(const Shop());
+      await check(const Shop(vault: NoVault()));
       await check(HomeShell(api: _Api(), onLogout: () {}));
       await check(HomeShell(api: _Api(), onLogout: () {}), 'Tôi');
     });
@@ -150,12 +143,19 @@ void main() {
     expect(tester.widget<Text>(find.text('Đổi mật khẩu')).style!.color, isNot(before));
     expect(Theme.of(tester.element(find.text('Đổi mật khẩu'))).brightness, Brightness.dark);
     expect(find.text('Đăng xuất'), findsOneWidget);
+    // tiêu đề lớn ở đầu trang cũng phải đổi màu theo
+    final title = find.descendant(of: find.byType(ProfileBar), matching: find.text('Lan'));
+    expect(tester.widget<Text>(title).style!.color, brandNavy);
+    await tester.tap(find.text('Hôm nay').last);
+    await tester.pumpAndSettle();
+    final today = find.descendant(of: find.byType(BarTitle), matching: find.text('Hôm nay'));
+    expect(tester.widget<Text>(today).style!.color, brandNavy);
   });
 
   testWidgets('Theo điện thoại: máy chuyển tối thì app chuyển theo', (tester) async {
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
-    await tester.pumpWidget(const AppRoot(home: Shop()));
+    await tester.pumpWidget(const AppRoot(home: Shop(vault: NoVault())));
     expect(darkMode, isFalse);
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     await tester.pumpAndSettle();
@@ -207,7 +207,7 @@ void main() {
   testWidgets('Mọi chữ dùng phông tiếng Việt', (tester) async {
     phone(tester);
     for (final (page, tab) in <(Widget, String?)>[
-      (const Shop(), null),
+      (const Shop(vault: NoVault()), null),
       (HomeShell(api: _Api(), onLogout: () {}), null),
       (HomeShell(api: _Api(), onLogout: () {}), 'Ứng dụng'),
       (HomeShell(api: _Api(), onLogout: () {}), 'Tôi'),
@@ -224,7 +224,30 @@ void main() {
         final family = span.style?.fontFamily;
         if (family == 'MaterialIcons') continue;
         expect(family, appFont, reason: span.toPlainText());
+        // dấu tiếng Việt nằm ở file phông riêng, thiếu là rơi về phông của máy
+        expect(span.style?.fontFamilyFallback, containsAll(appFontParts), reason: span.toPlainText());
       }
+    }
+  });
+
+  test('Inter lên đúng độ đậm, chữ có dấu cũng vậy', () {
+    double width(String text, FontWeight weight) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(fontFamily: appFont, fontFamilyFallback: appFontParts, fontSize: 40, fontWeight: weight),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      return painter.width;
+    }
+
+    for (final text in ['Hom nay', 'ếộợửỹạặ']) {
+      final widths = [
+        for (final w in [FontWeight.w400, FontWeight.w500, FontWeight.w600, FontWeight.w700]) width(text, w),
+      ];
+      expect(widths, orderedEquals([...widths]..sort()));
+      expect(widths.toSet(), hasLength(4), reason: '$text $widths');
     }
   });
 

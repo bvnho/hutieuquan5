@@ -9,6 +9,17 @@ class Odoo {
   final Uri server;
   final _client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
   Cookie? cookie;
+
+  /// Gọi khi mã phiên hoặc chi nhánh đổi, để bản nhớ đăng nhập trên máy luôn đúng.
+  void Function()? onSession;
+
+  /// Odoo tự đổi mã phiên vài giờ một lần, mã cũ hết dùng sau đó.
+  void setSession(Cookie c) {
+    final changed = cookie?.value != c.value;
+    cookie = c;
+    if (changed) onSession?.call();
+  }
+
   String user = '', accountKey = '';
   String? _busVersion;
 
@@ -32,6 +43,7 @@ class Odoo {
   void switchCompany(int id) {
     if (!companies.any((c) => c['id'] == id)) throw 'Bạn không có quyền ở chi nhánh này.';
     companyId = id;
+    onSession?.call();
   }
 
   RowData _withCompany(String path, RowData params) {
@@ -166,7 +178,7 @@ class Odoo {
         const Duration(seconds: 20),
       );
       for (final c in response.cookies) {
-        if (c.name == 'session_id') cookie = c;
+        if (c.name == 'session_id') setSession(c);
       }
       final data = jsonDecode(
         await utf8.decoder
@@ -209,12 +221,14 @@ class Odoo {
           throw 'Kiểm tra tài khoản và mật khẩu.';
         }
         if (data['error']['code'] == 100) {
-          throw 'Phiên đã hết hạn. Hãy đăng nhập lại.';
+          throw const SessionExpired();
         }
         throw 'Odoo báo lỗi. Kiểm tra cơ sở dữ liệu và module hutieu_shop.';
       }
       return data['result'];
     } on SaleRejected {
+      rethrow;
+    } on SessionExpired {
       rethrow;
     } on Exception {
       throw 'Không thể kết nối Odoo. Kiểm tra địa chỉ và mạng.';
@@ -228,6 +242,19 @@ class Odoo {
       'password': password,
     });
     if (info?['uid'] is! int || cookie == null) throw 'Đăng nhập thất bại.';
+    _welcome(info, db, login);
+  }
+
+  /// Vào lại bằng phiên đã nhớ trên máy, không cần mật khẩu.
+  Future<void> resume(String db, String login, String session, {Object? company}) async {
+    cookie = Cookie('session_id', session);
+    final info = await rpc('session/get_session_info', {});
+    if (info?['uid'] is! int) throw const SessionExpired();
+    _welcome(info, db, login);
+    if (companies.any((c) => c['id'] == company)) companyId = company as int;
+  }
+
+  void _welcome(dynamic info, String db, String login) {
     _busVersion = info['websocket_worker_version']?.toString();
     accountKey = base64Url.encode(
       utf8.encode(jsonEncode([server.origin, db, info['uid']])),
@@ -328,6 +355,12 @@ class Odoo {
       _client.close(force: true);
     }
   }
+}
+
+class SessionExpired implements Exception {
+  const SessionExpired();
+  @override
+  String toString() => 'Phiên đã hết hạn. Hãy đăng nhập lại.';
 }
 
 class SaleRejected implements Exception {

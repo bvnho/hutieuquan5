@@ -86,9 +86,8 @@ void main() {
         onCompany: (id) => chosen = id,
       ),
     ));
-    expect(find.text('Chi nhánh đang làm việc'), findsOneWidget);
-    expect(find.text('Chi nhánh Quận 5'), findsOneWidget);
-    await tester.tap(find.text('Chi nhánh đang làm việc'));
+    expect(find.text('Quận 5'), findsOneWidget);
+    await tester.tap(find.text('Chi nhánh'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Công ty mẹ'));
     await tester.pumpAndSettle();

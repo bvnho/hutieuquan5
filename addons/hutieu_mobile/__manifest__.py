@@ -1,6 +1,6 @@
 {
     "name": "Hủ tiếu • API giao diện app mobile",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Hidden",
     "summary": "Trả menu, màn hình và dữ liệu dạng JSON gọn để app Flutter dựng giao diện native cho mọi module web",
     "description": """

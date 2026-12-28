@@ -16,6 +16,30 @@ import '../work.dart' show shopNow, shopTime;
 import 'discuss_call_dialog.dart';
 import 'discuss_calls.dart';
 
+/// Chọn chi nhánh để làm việc. Trả về null khi không đổi.
+Future<int?> pickCompany(BuildContext context, Odoo api) async {
+  final id = await showModalBottomSheet<int>(
+    context: context,
+    builder: (sheet) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          for (final c in api.companies)
+            ListTile(
+              leading: Icon(
+                c['id'] == api.companyId ? Icons.radio_button_checked : Icons.radio_button_off,
+                color: odooPrimary,
+              ),
+              title: Text('${c['name']}'),
+              onTap: () => Navigator.pop(sheet, c['id'] as int),
+            ),
+        ],
+      ),
+    ),
+  );
+  return id == api.companyId ? null : id;
+}
+
 /// Khung app sau đăng nhập: 4 tab, tab thứ 2 đổi theo vai trò.
 class HomeShell extends StatefulWidget {
   final Odoo api;
@@ -108,6 +132,16 @@ class _HomeShellState extends State<HomeShell> {
     load();
   }
 
+  Future<void> chooseCompany() async {
+    final id = await pickCompany(context, widget.api);
+    if (mounted && id != null) changeCompany(id);
+  }
+
+  void openTab(int i) => setState(() {
+    tab = i;
+    built.add(i);
+  });
+
   bool _onScroll(UserScrollNotification n) {
     if (n.metrics.axis != Axis.vertical || n.metrics.maxScrollExtent < 60) return false;
     final next = switch (n.direction) {
@@ -139,10 +173,7 @@ class _HomeShellState extends State<HomeShell> {
         Icons.today,
         () => TodayPage(
           api: widget.api,
-          onOpenTab: (i) => setState(() {
-            tab = i;
-            built.add(i);
-          }),
+          onOpenTab: openTab,
         ),
       ),
       if (sells)
@@ -172,9 +203,18 @@ class _HomeShellState extends State<HomeShell> {
         ),
       ),
     ];
+    final company = widget.api.companies
+        .where((c) => c['id'] == widget.api.companyId)
+        .firstOrNull;
     return Scaffold(
       extendBody: true, // nội dung trượt sau thanh tab mờ
-      body: NotificationListener<UserScrollNotification>(
+      body: HomeBar(
+        branch: '${company?['name'] ?? ''}',
+        user: '${asMap(me!['user'])['name'] ?? ''}',
+        onBranch: widget.api.companies.length > 1 ? chooseCompany : null,
+        // đang ở tab Tôi thì không cần nút vào Tôi
+        onProfile: tab == pages.length - 1 ? null : () => openTab(pages.length - 1),
+        child: NotificationListener<UserScrollNotification>(
         onNotification: _onScroll,
         child: Builder(
         builder: (context) => FadeIndexedStack(
@@ -200,7 +240,7 @@ class _HomeShellState extends State<HomeShell> {
                 pages[i].$4(),
           ],
         ),
-      )),
+      ))),
       bottomNavigationBar: FloatingTabBar(
         compact: compact,
         selected: tab,
@@ -479,9 +519,9 @@ class _TodayPageState extends State<TodayPage> with LivePage<TodayPage> {
     };
     const weekdays = ['Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy', 'Chủ nhật'];
     return LargeTitlePage(
-      title: user.isEmpty ? 'Hôm nay' : 'Chào ${user['name']}',
+      title: 'Hôm nay',
       subtitle:
-          '${part.$1} · ${weekdays[now.weekday - 1]}, ${now.day}/${now.month}/${now.year}',
+          '${user.isEmpty ? part.$1 : 'Chào ${user['name']}'} · ${weekdays[now.weekday - 1]}, ${now.day}/${now.month}/${now.year}',
       glow: Color(darkMode ? part.$3 : part.$2),
       actions: [
         IconButton(tooltip: 'Tải lại', onPressed: load, icon: const Icon(Icons.refresh)),
@@ -597,30 +637,29 @@ class _MePageState extends State<MePage> {
   }
 
   Future<void> chooseCompany() async {
-    final id = await showModalBottomSheet<int>(
-      context: context,
-      builder: (sheet) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final c in widget.api.companies)
-              ListTile(
-                leading: Icon(
-                  c['id'] == widget.api.companyId
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_off,
-                  color: odooPrimary,
-                ),
-                title: Text('${c['name']}'),
-                onTap: () => Navigator.pop(sheet, c['id'] as int),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (!mounted || id == null || id == widget.api.companyId) return;
-    widget.onCompany?.call(id);
+    final id = await pickCompany(context, widget.api);
+    if (mounted && id != null) widget.onCompany?.call(id);
   }
+
+  /// Giá trị ở cuối dòng, có mũi tên khi bấm được.
+  Widget _value(String text, {Color? color, bool more = false}) => ConstrainedBox(
+    constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .45),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.end,
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: color ?? brandText),
+          ),
+        ),
+        if (more) Icon(Icons.chevron_right, color: controlBorder, size: 22),
+      ],
+    ),
+  );
 
   static const _modes = {'system': 'Theo điện thoại', 'light': 'Sáng', 'dark': 'Tối'};
 
@@ -676,59 +715,44 @@ class _MePageState extends State<MePage> {
       if (roles['kitchen'] == true) 'Bếp',
     ];
     final name = '${user['name'] ?? ''}';
+    final detail = [
+      for (final x in [emp['job'], emp['department']])
+        if (x is String && x.isNotEmpty) x,
+      roleNames.isEmpty ? 'Nhân viên' : roleNames.join(', '),
+    ].join(' · ');
+    final branch =
+        '${widget.api.companies.where((c) => c['id'] == widget.api.companyId).firstOrNull?['name'] ?? ''}';
     return LargeTitlePage(
       title: 'Tôi',
+      bar: PageBar(
+        max: ProfileBar.heightOf(context),
+        min: MainTabAppBar.rowHeight,
+        builder: (_, t) => ProfileBar(name: name, detail: detail, t: t),
+      ),
       onRefresh: refresh,
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           sliver: SliverList.list(children: [
-            Panel(
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: colorFor(name),
-                    child: Text(
-                      name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-                      style: const TextStyle(color: Colors.white, fontSize: 24),
+            GroupedSection(
+              children: [
+                if (branch.isNotEmpty)
+                  GroupedRow(
+                    icon: Icons.location_on_outlined,
+                    title: 'Chi nhánh',
+                    trailing: _value(
+                      HomeBar.shorten(branch),
+                      color: odooPrimary,
+                      more: widget.api.companies.length > 1,
                     ),
+                    onTap: widget.api.companies.length > 1 ? chooseCompany : null,
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                        if (emp.isNotEmpty)
-                          Text(
-                            [emp['job'], emp['department']]
-                                .where((x) => '${x ?? ''}'.isNotEmpty)
-                                .join(' · '),
-                            style: TextStyle(color: brandMuted),
-                          ),
-                        Text(
-                          roleNames.isEmpty ? 'Nhân viên' : roleNames.join(', '),
-                          style: TextStyle(color: odooPrimary, fontSize: 13),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Panel(
-              child: Row(
-                children: [
-                  Icon(Icons.timer_outlined, color: odooPrimary),
-                  const SizedBox(width: 16),
-                  const Expanded(child: Text('Giờ làm tuần này')),
-                  Text(
-                    '${fmtNum(me['hours_week'] ?? 0)} giờ',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
-                ],
-              ),
+                GroupedRow(
+                  icon: Icons.timer_outlined,
+                  title: 'Giờ làm tuần này',
+                  trailing: _value('${fmtNum(me['hours_week'] ?? 0)} giờ'),
+                ),
+              ],
             ),
             if (slips.isNotEmpty)
               Panel(
@@ -754,14 +778,6 @@ class _MePageState extends State<MePage> {
               ),
             GroupedSection(
               children: [
-                if (widget.api.companies.length > 1)
-                  GroupedRow(
-                    icon: Icons.storefront_outlined,
-                    title: 'Chi nhánh đang làm việc',
-                    subtitle:
-                        '${widget.api.companies.firstWhere((c) => c['id'] == widget.api.companyId, orElse: () => {'name': ''})['name']}',
-                    onTap: chooseCompany,
-                  ),
                 GroupedRow(
                   icon: Icons.contrast,
                   title: 'Giao diện',

@@ -81,6 +81,7 @@ Build kiểm tra không cần chạy: `flutter build ios --simulator`.
 | Camera | Quét mã vạch (kho, vé sự kiện), gọi video trong Thảo luận | `NSCameraUsageDescription` |
 | Lưu ảnh | Lưu ảnh hóa đơn từ bảng Chia sẻ | `NSPhotoLibraryAddUsageDescription` |
 | Micrô | Gọi thoại/video trong Thảo luận | `NSMicrophoneUsageDescription` |
+| Face ID | Mở lại app khi đã bật Nhớ đăng nhập | `NSFaceIDUsageDescription` |
 | Mạng nội bộ | Vào Odoo qua `localhost`/`.local` khi chạy thử | `NSAppTransportSecurity` → `NSAllowsLocalNetworking` |
 
 Mọi quyền này cũng có trên Android (`AndroidManifest.xml`), hai bên luôn giữ đồng bộ.

@@ -529,6 +529,8 @@ class HutieuMobileUi(models.AbstractModel):
             for n, f in ((n, Model._fields[n]) for n in read_names):
                 if f.type == "many2one" and type(raw.get(n)) is int and raw[n]:
                     raw[n] = [raw[n], self.env[f.comodel_name].browse(raw[n]).display_name]
+                elif f.type in ("one2many", "many2many"):
+                    raw[n] = self._default_ids(raw.get(n))
         eval_values = {}
         for n in read_names:
             v = raw.get(n)
@@ -578,6 +580,17 @@ class HutieuMobileUi(models.AbstractModel):
         return {"id": rec.id or False, "name": rec.display_name if rec else "", "values": values, "mods": mods,
                 "view": view, "can_write": bool(rec) and rec.has_access("write") or not rec,
                 "can_unlink": bool(rec) and rec.has_access("unlink")}
+
+    @staticmethod
+    def _default_ids(commands):
+        """Giá trị mặc định của trường nhiều bản ghi là lệnh kiểu (6, 0, ids), (4, id): lấy ra danh sách id."""
+        ids = []
+        for c in commands or []:
+            if isinstance(c, (list, tuple)):
+                ids += c[2] if c[0] == 6 else [c[1]] if c[0] == 4 else []
+            elif c:
+                ids.append(c)
+        return ids
 
     @staticmethod
     def _row_title(rec, cols, values):

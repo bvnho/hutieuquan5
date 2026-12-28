@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import 'style.dart';
 import 'ui/appearance.dart';
 import 'ui/ios.dart';
 import 'ui/motion.dart';
+import 'vault.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,7 +26,10 @@ Future<void> main() async {
 }
 
 class Shop extends StatefulWidget {
-  const Shop({super.key});
+  /// Thay được khi kiểm thử; mặc định là kho khóa của máy và Odoo thật.
+  final LoginVault? vault;
+  final Odoo Function(Uri server)? connect;
+  const Shop({super.key, this.vault, this.connect});
   @override
   State<Shop> createState() => _ShopState();
 }
@@ -48,6 +53,95 @@ class _ShopState extends State<Shop> {
   Odoo? api;
   bool busy = false;
   String error = '';
+
+  late final LoginVault vault = widget.vault ?? DeviceVault();
+  late final connect = widget.connect ?? Odoo.new;
+  bool starting = true; // đang xem máy có nhớ đăng nhập không
+  bool lockable = false, remember = true;
+  RowData? saved;
+  Future<void> _writes = Future.value();
+
+  @override
+  void initState() {
+    super.initState();
+    start();
+  }
+
+  Future<void> start() async {
+    lockable = await vault.canLock();
+    final text = await vault.read();
+    if (text != null && lockable) {
+      try {
+        saved = Map<String, dynamic>.from(jsonDecode(text) as Map);
+      } catch (_) {
+        await vault.clear();
+      }
+    } else if (text != null) {
+      await vault.clear(); // máy đã gỡ khóa màn hình: không giữ phiên nữa
+    }
+    if (saved != null) {
+      inputs[0].text = '${saved!['server']}';
+      inputs[1].text = '${saved!['db']}';
+      inputs[2].text = '${saved!['login']}';
+      await reopen();
+    }
+    if (mounted) setState(() => starting = false);
+  }
+
+  /// Mở lại phiên đã nhớ sau khi người dùng mở khóa.
+  Future<void> reopen() async {
+    final data = saved;
+    if (data == null || busy) return;
+    setState(() {
+      busy = true;
+      error = '';
+    });
+    Odoo? client;
+    try {
+      if (!await vault.unlock()) return;
+      client = connect(Uri.parse('${data['server']}'));
+      await client.resume(
+        '${data['db']}',
+        '${data['login']}',
+        '${data['session']}',
+        company: data['company'],
+      );
+      if (!mounted) return;
+      enter(client, keep: true);
+    } on SessionExpired {
+      saved = null;
+      await forget();
+      error = 'Phiên đã hết hạn. Nhập lại mật khẩu để vào.';
+    } catch (e) {
+      error = e is String ? e : 'Chưa mở lại được. Thử lại hoặc nhập mật khẩu.';
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  void enter(Odoo client, {required bool keep}) {
+    api = client;
+    if (!keep) return;
+    client.onSession = () => store(client);
+    store(client);
+  }
+
+  /// Ghi lần lượt để bản mới nhất luôn là bản cuối. Không có mật khẩu.
+  void store(Odoo client) {
+    final session = client.cookie?.value;
+    if (session == null || !identical(api, client)) return;
+    final text = jsonEncode({
+      'server': client.server.toString(),
+      'db': inputs[1].text.trim(),
+      'login': inputs[2].text.trim(),
+      'session': session,
+      'company': client.companyId,
+    });
+    _writes = _writes.then((_) => vault.write(text));
+  }
+
+  Future<void> forget() => _writes = _writes.then((_) => vault.clear());
+
   @override
   void dispose() {
     for (final c in inputs) {
@@ -66,7 +160,7 @@ class _ShopState extends State<Shop> {
       if (inputs.any((c) => c.text.isEmpty)) {
         throw 'Vui lòng nhập đủ thông tin.';
       }
-      client = Odoo(Uri.parse(inputs.first.text.trim()));
+      client = connect(Uri.parse(inputs.first.text.trim()));
       await client.login(
         inputs[1].text.trim(),
         inputs[2].text.trim(),
@@ -77,7 +171,9 @@ class _ShopState extends State<Shop> {
         client.close();
         return;
       }
-      api = client;
+      saved = null;
+      if (!(lockable && remember)) await forget();
+      enter(client, keep: lockable && remember);
     } catch (e) {
       client?.close();
       error = e is String ? e : 'Kiểm tra địa chỉ Odoo.';
@@ -87,7 +183,10 @@ class _ShopState extends State<Shop> {
   }
 
   void logout() {
+    api?.onSession = null;
     api?.close();
+    saved = null;
+    forget();
     setState(() => api = null);
   }
 
@@ -163,6 +262,21 @@ class _ShopState extends State<Shop> {
                 ],
               ],
             ),
+            if (lockable)
+              GroupedSection(
+                children: [
+                  SwitchListTile.adaptive(
+                    value: remember,
+                    onChanged: busy ? null : (v) => setState(() => remember = v),
+                    activeTrackColor: brandFill,
+                    title: const Text('Nhớ đăng nhập', style: TextStyle(fontSize: 16)),
+                    subtitle: Text(
+                      'Lần sau mở bằng Face ID, vân tay hoặc mã khóa máy',
+                      style: TextStyle(color: brandMuted, fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
             if (error.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
@@ -177,6 +291,16 @@ class _ShopState extends State<Shop> {
                 child: Text(busy ? 'Đang kết nối…' : 'Đăng nhập'),
               ),
             ),
+            if (saved != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: OutlinedButton.icon(
+                  onPressed: busy ? null : reopen,
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                  icon: const Icon(Icons.fingerprint),
+                  label: const Text('Mở khóa để vào'),
+                ),
+              ),
           ],
         ),
       ),
@@ -184,6 +308,9 @@ class _ShopState extends State<Shop> {
   );
   @override
   Widget build(BuildContext context) {
+    if (starting && api == null) {
+      return const Scaffold(body: Center(child: SteamLogo(height: 96)));
+    }
     if (api == null) return Scaffold(body: SafeArea(child: signIn()));
     return HomeShell(key: ValueKey(api), api: api!, onLogout: logout);
   }

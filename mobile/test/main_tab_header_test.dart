@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hutieu_mobile/app/sell.dart';
 import 'package:hutieu_mobile/app/shell.dart';
-import 'package:hutieu_mobile/generic/module.dart';
+import 'package:hutieu_mobile/drafts.dart';
 import 'package:hutieu_mobile/odoo.dart';
 import 'package:hutieu_mobile/sale.dart';
 import 'package:hutieu_mobile/style.dart';
@@ -82,7 +82,7 @@ void main() {
       addTearDown(api.close);
       await tester.pumpWidget(
         MaterialApp(
-          home: SellPage(api: api, storage: _EmptySale()),
+          home: SellPage(api: api, storage: _EmptySale(), draftStore: DraftStore.memory()),
         ),
       );
       await tester.pumpAndSettle();
@@ -125,11 +125,9 @@ void main() {
     final api = _HeaderApi();
     addTearDown(api.close);
     final pages = [
-      ('Chào Administrator', TodayPage(api: api, onOpenTab: (_) {})),
-      ('Bán hàng', SellPage(api: api, storage: _EmptySale())),
+      ('Hôm nay', TodayPage(api: api, onOpenTab: (_) {})),
+      ('Bán hàng', SellPage(api: api, storage: _EmptySale(), draftStore: DraftStore.memory())),
       ('Bếp', KitchenPage(api: api, me: const {})),
-      ('Ứng dụng', AppsPage(api: api)),
-      ('Tôi', MePage(api: api, me: const {}, onLogout: () {})),
     ];
 
     for (final top in [24.0, 47.0]) {
@@ -140,9 +138,14 @@ void main() {
         );
         await tester.pumpAndSettle();
         final text = find.text(title);
-        expect(tester.getCenter(text).dy, closeTo(top + MainTabAppBar.barHeight / 2, .6), reason: title);
+        // hàng trên: chi nhánh và nút; tiêu đề nằm ngay dưới
+        expect(
+          tester.getCenter(text).dy,
+          closeTo(top + MainTabAppBar.rowHeight + MainTabAppBar.titleHeight / 2, .6),
+          reason: title,
+        );
         expect(tester.getTopLeft(text).dx, 16, reason: title);
-        expect(tester.widget<Text>(text).style!.fontSize, 28, reason: title);
+        expect(tester.widget<Text>(text).style!.fontSize, 24, reason: title);
         if (page is SellPage) {
           expect(
             tester.getTopLeft(find.text('Gọi món')).dy,
@@ -151,5 +154,81 @@ void main() {
         }
       }
     }
+  });
+
+  group('Hàng chi nhánh', () {
+    final page = MaterialApp(
+      theme: buildAppTheme(),
+      home: const SizedBox(),
+    );
+    Future<void> show(WidgetTester tester, HomeBar Function(Widget) bar) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 700);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: page.theme,
+          home: bar(
+            LargeTitlePage(
+              title: 'Hôm nay',
+              actions: [IconButton(tooltip: 'Tải lại', onPressed: () {}, icon: const Icon(Icons.refresh))],
+              slivers: [SliverList.list(children: [for (int i = 0; i < 40; i++) Text('Dòng $i')])],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Bấm tên chi nhánh để đổi, bấm ảnh chữ để vào Tôi', (tester) async {
+      final taps = <String>[];
+      await show(
+        tester,
+        (child) => HomeBar(
+          branch: 'Chi nhánh Quận 8',
+          user: 'Quản lý',
+          onBranch: () => taps.add('branch'),
+          onProfile: () => taps.add('me'),
+          child: child,
+        ),
+      );
+      await tester.tap(find.text('Quận 8'));
+      await tester.tap(find.text('Q'));
+      expect(taps, ['branch', 'me']);
+      expect(find.byIcon(Icons.expand_more), findsOneWidget);
+      // hàng chi nhánh nằm trên tiêu đề
+      expect(tester.getCenter(find.text('Quận 8')).dy, lessThan(tester.getCenter(find.text('Hôm nay')).dy));
+    });
+
+    testWidgets('Chỉ có một chi nhánh thì không mời bấm đổi', (tester) async {
+      await show(tester, (child) => HomeBar(branch: 'Chi nhánh Quận 8', user: 'Lan', child: child));
+      expect(find.text('Quận 8'), findsOneWidget);
+      expect(find.byIcon(Icons.expand_more), findsNothing);
+    });
+
+    testWidgets('Cuộn xuống: tiêu đề vào giữa thanh, ô chi nhánh nhường chỗ', (tester) async {
+      await show(tester, (child) => HomeBar(branch: 'Chi nhánh Quận 8', user: 'Lan', onBranch: () {}, child: child));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(find.text('Hôm nay')).dx, closeTo(180, 1));
+      expect(tester.getCenter(find.text('Hôm nay')).dy, closeTo(MainTabAppBar.rowHeight / 2, 1));
+      expect(find.text('Quận 8').hitTestable(), findsNothing);
+    });
+
+    testWidgets('Chữ hệ thống to gấp đôi vẫn không tràn', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await show(
+        tester,
+        (child) => HomeBar(
+          branch: 'Chi nhánh Phú Mỹ Hưng Quận 7 nối dài',
+          user: 'Lan',
+          onBranch: () {},
+          onProfile: () {},
+          child: child,
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
   });
 }
