@@ -9,3 +9,4 @@ from . import mail_bot
 from . import viet_hoa_pos
 from . import quay_ban
 from . import quyen_chi_nhanh
+from . import ir_ui_menu
