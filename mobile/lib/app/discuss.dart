@@ -5,6 +5,7 @@ import '../odoo.dart';
 import '../style.dart';
 import 'discuss_calls.dart';
 import '../ui/motion.dart';
+import 'push.dart';
 
 /// Thảo luận: danh sách kênh/tin nhắn riêng và khung chat native.
 class DiscussPage extends StatefulWidget {
@@ -143,6 +144,19 @@ class ChatPage extends StatefulWidget {
   final String title;
   final bool direct;
   const ChatPage({super.key, required this.api, required this.channelId, required this.title, this.direct = false});
+
+  static final _open = <_ChatPageState>{};
+
+  /// Cuộc trò chuyện đang hiện trên màn hình thì tải tin mới ngay và trả về true.
+  static bool refresh(int channelId) {
+    var seen = false;
+    for (final chat in _open.where((c) => c.widget.channelId == channelId && c.onScreen)) {
+      chat.load(quiet: true);
+      seen = true;
+    }
+    return seen;
+  }
+
   @override
   State<ChatPage> createState() => _ChatPageState();
 }
@@ -155,15 +169,29 @@ class _ChatPageState extends State<ChatPage> {
   final scroll = ScrollController();
   Timer? timer;
 
+  /// Không tính khi bị trang khác che, ở tab ẩn, hoặc app đang ở nền: tin chưa ai đọc thì không đánh dấu đã đọc.
+  bool get onScreen {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return mounted &&
+        (state == null || state == AppLifecycleState.resumed) &&
+        ModalRoute.of(context)?.isCurrent != false &&
+        Visibility.of(context);
+  }
+
   @override
   void initState() {
     super.initState();
+    ChatPage._open.add(this);
+    Push.clear(widget.channelId);
     load();
-    timer = Timer.periodic(const Duration(seconds: 8), (_) => load(quiet: true));
+    timer = Timer.periodic(const Duration(seconds: 8), (_) {
+      if (onScreen) load(quiet: true);
+    });
   }
 
   @override
   void dispose() {
+    ChatPage._open.remove(this);
     timer?.cancel();
     input.dispose();
     scroll.dispose();
@@ -182,6 +210,7 @@ class _ChatPageState extends State<ChatPage> {
         loading = false;
         error = '';
       });
+      if (quiet && changed) Push.clear(widget.channelId);
       if (!quiet || changed) _toBottom();
     } catch (e) {
       if (mounted && !quiet) setState(() => error = '$e');

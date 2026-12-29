@@ -1,5 +1,6 @@
 # Mật khẩu và cấu hình sinh từ .env
 .env
+.env.local
 config/*.conf
 # File truy cập cụm Kubernetes (có token)
 *kubeconfig*

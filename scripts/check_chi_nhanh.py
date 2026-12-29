@@ -6,7 +6,8 @@ from odoo.exceptions import AccessError
 assert env.cr.dbname in ("hutieu_cn", "hutieu_thu"), "chỉ chạy trên bản sao"
 env.cr.commit = lambda: env.cr.flush()
 parent = env.ref("base.main_company")
-branch = env["res.company"].search([("parent_id", "=", parent.id)], limit=1)
+branch = env["res.company"].search([("parent_id", "=", parent.id), ("name", "=", "Chi nhánh Quận 5")], limit=1)
+owner = env.ref("base.user_admin")
 users = {u.login: u for u in env["res.users"].search([("login", "in", ("quanly", "bep", "thungan"))])}
 loi = []
 
@@ -84,7 +85,7 @@ def _():
     env.flush_all()
     thay = nhu(ban, "res.partner").search([("id", "in", (chung | me | rieng).ids)])
     assert chung in thay and rieng in thay, thay.mapped("name")
-    o_me = env["res.partner"].with_user(quanly).with_context(allowed_company_ids=[parent.id]).search([("id", "in", (chung | me | rieng).ids)])
+    o_me = env["res.partner"].with_user(owner).with_context(allowed_company_ids=[parent.id]).search([("id", "in", (chung | me | rieng).ids)])
     assert chung in o_me and rieng not in o_me, "công ty mẹ thấy khách riêng của chi nhánh"
     pos = {r[0] for r in cfg.get_limited_partners_loading()}
     assert rieng.id in pos and me.id not in pos
@@ -137,15 +138,17 @@ def _():
     return "đội: %s" % (t.team_id.name if "team_id" in t._fields else "-")
 
 
-@buoc("thu ngân/bếp không thấy đơn cũ của công ty mẹ, quản lý vẫn xem được")
+@buoc("chỉ chủ quán thấy đơn và báo cáo công ty mẹ")
 def _():
     cu = env["pos.order"].search([("company_id", "=", parent.id)], limit=1)
-    xem = env["pos.order"].with_user(quanly).with_context(allowed_company_ids=[branch.id, parent.id]).search([("id", "=", cu.id)])
+    xem = env["pos.order"].with_user(owner).with_context(allowed_company_ids=[branch.id, parent.id]).search([("id", "=", cu.id)])
     assert xem == cu
-    if ban != quanly:
+    assert not nhu(quanly, "hutieu.sale.report").search_count([("pos_config_id.company_id","=",parent.id)])
+    for staff in users.values():
+        assert staff.company_ids == branch
         try:
-            env["pos.order"].with_user(ban).with_context(allowed_company_ids=[parent.id]).search([("id", "=", cu.id)]).read(["name"])
-            raise AssertionError("thu ngân đọc được công ty mẹ")
+            env["pos.order"].with_user(staff).with_context(allowed_company_ids=[parent.id]).search([("id", "=", cu.id)]).read(["name"])
+            raise AssertionError("nhân viên đọc được công ty mẹ")
         except AccessError:
             pass
     return ""

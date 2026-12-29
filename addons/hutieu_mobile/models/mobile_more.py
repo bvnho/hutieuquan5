@@ -81,7 +81,9 @@ class HutieuMobileMore(models.AbstractModel):
                 return {"type": "notify", "name": str(params.get("title") or action.get("name") or ""),
                         "message": html2plaintext(str(params.get("message") or "")).strip(),
                         "level": params.get("type") or "info"}
-            if atype == "ir.actions.act_url" and "/hr_attendance/" in (action.get("url") or ""):
+            # App mở máy của chi nhánh đang chọn trên thanh trên, nên không cần hộp chọn chi nhánh của web
+            if (atype == "ir.actions.act_url" and "/hr_attendance/" in (action.get("url") or "")
+                    or action.get("res_model") == "hutieu.may.cham.cong"):
                 return {"type": "native", "screen": "kiosk", "name": action.get("name") or "Máy chấm công"}
         result = super()._normalize_action(action, active)
         if result.get("model") == "hutieu.shift":
@@ -279,6 +281,8 @@ class HutieuMobileMore(models.AbstractModel):
                         "unread": m.message_unread_counter if "message_unread_counter" in m._fields else 0,
                         "last": html2plaintext(last.body or "").strip()[:80] if last else "",
                         "last_author": last.author_id.name if last else "",
+                        "mine": bool(last) and last.author_id == partner,
+                        "muted": bool(m.mute_until_dt),
                         "last_id": last.id or 0})
         out.sort(key=lambda c: -c["last_id"])
         return out

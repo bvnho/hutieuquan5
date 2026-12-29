@@ -9,6 +9,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import '../generic/ui_api.dart';
 import '../odoo.dart';
 import 'discuss_peer.dart';
+import 'push.dart';
 
 enum DiscussCallPhase { incoming, preparing, waiting, connected, ended }
 
@@ -43,6 +44,12 @@ class DiscussCalls extends ChangeNotifier {
   final Odoo api;
   static const _ringtone = MethodChannel('hutieu/discuss_ringtone');
   DiscussCall? call;
+
+  /// Có tin nhắn mới ở kênh này (mọi màn hình, khi app đang mở).
+  void Function(int channel)? onMessage;
+
+  /// iPhone đang tự đổ chuông cho kênh này: app không đổ chuông thêm lần nữa.
+  int? _systemRing;
   Timer? _tick;
   bool _ringing = false;
   AppLifecycleListener? _lifecycle;
@@ -154,6 +161,9 @@ class DiscussCalls extends ChangeNotifier {
       final type = message['type'];
       final payload = asMap(message['payload']);
       final current = call;
+      if (type == 'discuss.channel/new_message' && payload['id'] is int) {
+        onMessage?.call(payload['id'] as int);
+      }
       if (type == 'mail.record/insert' &&
           asList(payload['discuss.channel']).any(
             (row) =>
@@ -207,9 +217,7 @@ class DiscussCalls extends ChangeNotifier {
     }
   }
 
-  Future<void> _readInvites(DiscussCall? current) async {
-    if (!_visible) return;
-    final invites = asList(
+  Future<List<RowData>> _invites(int? channel) async => asList(
       await api.rpc('dataset/call_kw', {
         'model': 'discuss.channel.member',
         'method': 'search_read',
@@ -218,7 +226,7 @@ class DiscussCalls extends ChangeNotifier {
             ['is_self', '=', true],
             ['channel_id.channel_type', '=', 'chat'],
             ['rtc_inviting_session_id', '!=', false],
-            if (current != null) ['channel_id', '=', current.channelId],
+            if (channel != null) ['channel_id', '=', channel],
           ],
         ],
         'kwargs': {
@@ -228,7 +236,11 @@ class DiscussCalls extends ChangeNotifier {
         },
       }),
     );
-    if (_closed || !_visible || !identical(current, call)) return;
+
+  Future<void> _readInvites(DiscussCall? current) async {
+    if (!_visible || _systemRing != null) return;
+    final invites = await _invites(current?.channelId);
+    if (_closed || !_visible || _systemRing != null || !identical(current, call)) return;
     if (current != null) {
       if (current.phase != DiscussCallPhase.incoming) return;
       if (invites.isEmpty ||
@@ -297,6 +309,62 @@ class DiscussCalls extends ChangeNotifier {
     notifyListeners();
     unawaited(_join(current));
   }
+
+  /// Bấm Nghe trên thông báo hoặc màn hình cuộc gọi của máy.
+  Future<void> answerFromSystem(int channel, String name) async {
+    _systemRing = null;
+    final now = call;
+    if (now != null && now.phase == DiscussCallPhase.incoming && now.channelId == channel) {
+      return answer(now);
+    }
+    if (now != null && now.phase == DiscussCallPhase.ended) dismiss(now);
+    if (call != null || _closed) return;
+    final current = DiscussCall(channel, name, DiscussCallPhase.preparing);
+    call = current;
+    notifyListeners();
+    try {
+      // Người gọi có thể đã cúp: phải còn lời mời mới vào, nếu không sẽ thành gọi ngược lại.
+      final invites = await _invites(channel);
+      if (!_isCurrent(current)) return;
+      final inviter = invites.isEmpty ? null : invites.first['rtc_inviting_session_id'];
+      if (inviter is! int) {
+        _finish(current, 'Người gọi đã kết thúc cuộc gọi.', leave: false);
+        return;
+      }
+      current._inviter = inviter;
+    } catch (_) {
+      _finish(current, 'Không thể tham gia cuộc gọi trên Odoo.', leave: false);
+      return;
+    }
+    await _join(current);
+  }
+
+  void systemRinging(int channel) {
+    final now = call;
+    if (now != null && now.phase != DiscussCallPhase.incoming) return;
+    _systemRing = channel;
+    if (now == null) return;
+    _stopRinging();
+    now._deadline?.cancel();
+    call = null;
+    notifyListeners();
+  }
+
+  void systemDone(int channel) {
+    _systemRing = null;
+    // máy chủ cần một chút để xóa lời mời vừa từ chối
+    _nextRefresh = DateTime.now().add(const Duration(seconds: 5));
+  }
+
+  void hangUpFromSystem(int channel) {
+    if (call case final now? when now.channelId == channel) hangUp(now);
+  }
+
+  void muteFromSystem(int channel, bool muted) {
+    if (call case final now? when now.channelId == channel && now.muted != muted) toggleMute(now);
+  }
+
+  void checkNow() => unawaited(_refresh(force: true));
 
   Future<void> _join(DiscussCall current) async {
     _setDeadline(current);
@@ -591,6 +659,7 @@ class DiscussCalls extends ChangeNotifier {
     current.phase = DiscussCallPhase.ended;
     current.status = text;
     _stopRinging();
+    Push.callEnded(current.channelId);
     unawaited(_release(current));
     if (leave && (wasIncoming || current._id != null)) {
       unawaited(_leave(current.channelId, current._id));

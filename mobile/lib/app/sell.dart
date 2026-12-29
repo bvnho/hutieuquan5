@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
@@ -8,10 +11,12 @@ import '../sale.dart';
 import '../style.dart';
 import '../ui/ios.dart';
 import '../ui/motion.dart';
+import 'open_order.dart';
 import 'receipt.dart';
 
 /// Tab Bán hàng: POS native gọn cho điện thoại.
-/// Gọi món (bàn, topping theo tô, ghi chú) · Đơn hôm nay · Ca (mở/đóng ca).
+/// Gọi món (bàn, topping theo tô, ghi chú) · Đơn (chưa thanh toán, hôm nay) · Ca (mở/đóng ca).
+/// Đơn chưa thanh toán dùng chung với web và máy khác, xem open_order.dart.
 class SellPage extends StatefulWidget {
   final Odoo api;
   final PendingSale? storage;
@@ -19,80 +24,6 @@ class SellPage extends StatefulWidget {
   const SellPage({super.key, required this.api, this.storage, this.draftStore});
   @override
   State<SellPage> createState() => _SellPageState();
-}
-
-class CartLine {
-  final RowData product;
-  int qty;
-  String note;
-  final List<RowData> toppings; // {id,name,price,qty}
-  CartLine(this.product, {this.qty = 1, this.note = '', List<RowData>? toppings})
-    : toppings = toppings ?? [];
-  int get unit =>
-      (product['price'] as int) +
-      toppings.fold<int>(0, (s, t) => s + (t['price'] as int) * (t['qty'] as int));
-  int get total => unit * qty;
-  RowData toJson() => {
-    'id': product['id'],
-    'qty': qty,
-    'price': product['price'],
-    'note': note,
-    'toppings': [
-      for (final t in toppings)
-        {'id': t['id'], 'qty': t['qty'] * qty, 'price': t['price']},
-    ],
-  };
-}
-
-typedef _OrderKey = ({int sessionId, int? tableId});
-
-class _OrderDraft {
-  final lines = <CartLine>[];
-  int guests = 1;
-  String note = '';
-  _OrderDraft();
-
-  int get total => lines.fold(0, (sum, line) => sum + line.total);
-  int get count => lines.fold(0, (sum, line) => sum + line.qty);
-
-  RowData toJson(_OrderKey key) => {
-    'session_id': key.sessionId,
-    'table_id': key.tableId,
-    'guests': guests,
-    'note': note,
-    'lines': [
-      for (final l in lines)
-        {
-          'id': l.product['id'],
-          'qty': l.qty,
-          'note': l.note,
-          'toppings': [
-            for (final t in l.toppings) {'id': t['id'], 'qty': t['qty']},
-          ],
-        },
-    ],
-  };
-
-  /// Dựng lại từ đơn đã lưu, lấy tên và giá hiện tại trong [menu]; món đã ngừng bán thì bỏ.
-  _OrderDraft.restore(RowData saved, Map<int, RowData> menu) {
-    guests = saved['guests'] is int ? saved['guests'] as int : 1;
-    note = saved['note'] is String ? saved['note'] as String : '';
-    for (final row in asList(saved['lines'])) {
-      final product = menu[row['id']];
-      if (product == null || row['qty'] is! int) continue;
-      lines.add(
-        CartLine(
-          product,
-          qty: row['qty'] as int,
-          note: '${row['note'] ?? ''}',
-          toppings: [
-            for (final t in asList(row['toppings']))
-              if (menu[t['id']] != null && t['qty'] is int) {...menu[t['id']]!, 'qty': t['qty']},
-          ],
-        ),
-      );
-    }
-  }
 }
 
 class _SellPageState extends State<SellPage>
@@ -111,7 +42,7 @@ class _SellPageState extends State<SellPage>
     }
   }
 
-  void _peekStart(_OrderKey key, _OrderDraft draft, String tableName) {
+  void _peekStart(OpenOrder order) {
     peek.stop();
     if (peekEntry != null) return; // nắm lại lúc đang trả về
     peekEntry = OverlayEntry(
@@ -119,7 +50,7 @@ class _SellPageState extends State<SellPage>
         child: AnimatedBuilder(
           animation: peek,
           builder: (_, child) => SheetFrame(t: peek.value, child: child!),
-          child: _cartPage(key, draft, tableName),
+          child: _cartPage(order),
         ),
       ),
     );
@@ -132,12 +63,12 @@ class _SellPageState extends State<SellPage>
     peekEntry = null;
   }
 
-  void _peekEnd(double velocity, _OrderKey key, _OrderDraft draft, String tableName) {
+  void _peekEnd(double velocity, OpenOrder order) {
     if (peekEntry == null) return;
     final v = -velocity / SheetFrame.travel(context);
     if (project(peek.value, v) > .3) {
       final at = peek.value;
-      openCart(key, draft, tableName, at: at, velocity: v);
+      openCart(order, at: at, velocity: v);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _peekRemove();
         peek.value = 0;
@@ -152,8 +83,11 @@ class _SellPageState extends State<SellPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    autosave?.cancel();
+    polling?.cancel();
     _peekRemove();
     peek.dispose();
+    current?.removeListener(_repaint);
     super.dispose();
   }
 
@@ -177,9 +111,19 @@ class _SellPageState extends State<SellPage>
   bool busy = false;
   int part = 0; // 0 gọi món, 1 đơn hôm nay, 2 ca
   String category = 'all', query = '';
-  final drafts = <_OrderKey, _OrderDraft>{};
-  int? tableId;
-  _OrderKey? pendingOrder;
+  final orders = <OpenOrder>[]; // đơn chưa thanh toán của các ca đang mở, kể cả món chưa kịp lưu
+  OpenOrder? current; // đơn đang gọi món
+  String? pendingOrder; // uuid đơn đã gửi thu tiền mà chưa biết kết quả
+  Timer? autosave, polling;
+  bool visible = true;
+  int saves = 0; // số lần lưu/thu tiền đã bắt đầu hoặc xong, để bỏ kết quả tải đã cũ
+
+  static const autosaveAfter = Duration(milliseconds: 2500);
+  static const pollEvery = Duration(seconds: 8);
+
+  bool get opened => counter?['state'] == 'opened' && counter?['error'] == null;
+  List<OpenOrder> get mine => [for (final o in orders) if (o.sessionId == counter?['id']) o];
+  List<OpenOrder> get unpaid => [for (final o in mine) if (o.lines.isNotEmpty) o];
 
   static const categories = {
     'all': 'Tất cả',
@@ -197,24 +141,42 @@ class _SellPageState extends State<SellPage>
     super.initState();
     peek = AnimationController(vsync: this)..addListener(_peekDepth);
     WidgetsBinding.instance.addObserver(this);
+    polling = Timer.periodic(pollEvery, (_) {
+      if (visible && !busy && WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused) syncOrders();
+    });
     load();
   }
 
-  /// Rời app (chuyển app, khóa máy) là lúc máy có thể tắt app: lưu lại mọi thay đổi, kể cả trong giỏ.
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) saveDrafts();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final now = Visibility.of(context);
+    if (now && !visible) syncOrders();
+    if (!now && visible) syncOrders(fetch: false); // sang mục khác: gửi nốt món vừa chọn
+    visible = now;
   }
 
+  /// Rời app (chuyển app, khóa máy) là lúc máy có thể tắt app: giữ lại mọi thay đổi và gửi ngay lên Odoo.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      syncOrders();
+    } else {
+      saveDrafts();
+      if (state == AppLifecycleState.paused) syncOrders(fetch: false);
+    }
+  }
+
+  /// Giữ trên máy những đơn Odoo chưa nhận đủ, để mất mạng hoặc app bị tắt vẫn còn.
   Future<void> saveDrafts() async {
     if (!restored) return;
     await draftStore?.write([
-      for (final e in drafts.entries)
-        if (e.value.lines.isNotEmpty) e.value.toJson(e.key),
+      for (final o in orders)
+        if (o.dirty || (identical(o, current) && o.lines.isNotEmpty)) o.store(current: identical(o, current)),
     ]);
   }
 
-  /// Nạp đơn dở của những ca còn mở. Ca đã đóng thì đơn dở của ca đó bỏ đi.
+  /// Nạp đơn giữ trên máy của những ca còn mở. Ca đã đóng thì đơn dở của ca đó bỏ đi.
   Future<void> restoreDrafts() async {
     if (restored) return;
     final saved = await draftStore?.read() ?? const <RowData>[];
@@ -223,26 +185,176 @@ class _SellPageState extends State<SellPage>
           .where((c) => c['id'] == row['session_id'] && c['state'] == 'opened')
           .firstOrNull;
       if (own == null || own['id'] is! int) continue;
-      final table = row['table_id'];
-      final draft = _OrderDraft.restore(row, {
-        for (final p in asList(own['products'])) p['id'] as int: p,
-      });
-      if (draft.lines.isEmpty) continue;
-      drafts[(sessionId: own['id'] as int, tableId: table is int ? table : null)] = draft;
+      final order = OpenOrder.restore(row, menuOf(own));
+      if (order.blank) continue;
+      orders.add(order);
+      if (row['current'] == true && own['id'] == counter?['id']) _use(order);
     }
     restored = true;
   }
 
-  /// Đơn đã thanh toán: bỏ khỏi đơn dở trên máy để không tính tiền lần nữa.
-  Future<void> forgetDraft(_OrderKey? key) async {
-    drafts.remove(key);
-    if (restored) return saveDrafts();
-    final saved = await draftStore?.read();
-    if (saved == null || key == null) return;
-    await draftStore?.write([
-      for (final row in saved)
-        if (row['session_id'] != key.sessionId || row['table_id'] != key.tableId) row,
-    ]);
+  static Map<int, RowData> menuOf(RowData counter) => {
+    for (final p in asList(counter['products'])) p['id'] as int: p,
+  };
+
+  void _repaint() {
+    if (mounted) setState(() {});
+  }
+
+  void _use(OpenOrder order) {
+    if (identical(order, current)) return;
+    current?.removeListener(_repaint);
+    current = order..addListener(_repaint);
+    if (!orders.contains(order)) orders.add(order);
+    orders.removeWhere((o) => o.blank && !identical(o, order));
+  }
+
+  /// Chuyển sang đơn khác: lưu đơn đang gọi rồi mới rời.
+  void open(OpenOrder order) {
+    final left = current;
+    setState(() => _use(order));
+    if (left != null && !identical(left, order)) flush(left);
+  }
+
+  void openTable(int? id, String name) {
+    if (id == null && current?.tableId == null && current?.saved == false) return;
+    open(
+      (id == null ? null : mine.where((o) => o.tableId == id).firstOrNull) ??
+          OpenOrder(sessionId: counter!['id'] as int, tableId: id, name: name),
+    );
+  }
+
+  /// Bỏ đơn khỏi máy (đã trả, đã hủy). Đang mở đơn đó thì chuyển sang đơn trống cùng bàn.
+  void _drop(OpenOrder order) {
+    orders.remove(order);
+    if (identical(order, current)) {
+      _use(OpenOrder(
+        sessionId: order.sessionId,
+        tableId: order.tableId,
+        name: order.tableId == null ? 'Mang về' : order.name,
+      ));
+    }
+    saveDrafts();
+  }
+
+  /// Món hoặc ghi chú vừa đổi: giữ trên máy ngay, ngừng tay vài giây thì lưu lên Odoo.
+  void edited(OpenOrder order) {
+    order.changed();
+    saveDrafts();
+    autosave?.cancel();
+    autosave = Timer(autosaveAfter, () => flush(order));
+  }
+
+  /// Lưu đơn lên Odoo. Trả về false khi chưa lưu được; món vẫn giữ trên máy và tự gửi lại sau.
+  Future<bool> flush(OpenOrder order) async {
+    while (order.saving != null) {
+      await order.saving;
+    }
+    if (order.settling || order.uuid == pendingOrder || !order.dirty) return !order.dirty;
+    final sent = order.changes();
+    if (order.rejected == jsonEncode(sent)) return false;
+    final done = Completer<void>();
+    order.saving = done.future;
+    saves++;
+    try {
+      final reply = asMap(await widget.api.pos('save_order', {
+        'session_id': order.sessionId,
+        'uuid': order.uuid,
+        'table_id': order.tableId ?? false,
+        'changes': sent,
+      }));
+      if (!mounted) return true;
+      if (reply['closed'] != null) {
+        _closedElsewhere(order, '${reply['closed']}');
+      } else {
+        order.merge(asMap(reply['order']), sent: jsonDecode(jsonEncode(sent)) as RowData);
+        _unite(order);
+      }
+      order.rejected = null;
+      _repaint();
+      return !order.dirty;
+    } on SaleRejected catch (e) {
+      order.rejected = jsonEncode(sent);
+      if (mounted) setState(() => error = '${order.name}: ${e.message}');
+      _restoreServer(order);
+      return false;
+    } catch (_) {
+      return false; // mất mạng: lần tải định kỳ tới gửi lại
+    } finally {
+      saves++;
+      order.saving = null;
+      done.complete();
+      saveDrafts();
+    }
+  }
+
+  /// Odoo vừa từ chối: lấy lại món đã lưu theo Odoo, món mới thêm vẫn giữ.
+  Future<void> _restoreServer(OpenOrder order) async {
+    if (!order.saved) return;
+    try {
+      final rows = asList(await widget.api.pos('open_orders', {'session_id': order.sessionId}));
+      final row = rows.where((r) => r['uuid'] == order.uuid).firstOrNull;
+      if (mounted && row != null && !order.settling) order.dropEdits(row);
+    } catch (_) {}
+  }
+
+  /// Hai đơn trên máy hóa ra là một (cùng bàn, Odoo đã gộp): giữ đơn vừa nhận bản mới.
+  void _unite(OpenOrder order) {
+    for (final o in List.of(orders)) {
+      if (identical(o, order) || o.uuid != order.uuid) continue;
+      orders.remove(o);
+      if (identical(o, current)) _use(order);
+    }
+  }
+
+  void _closedElsewhere(OpenOrder order, String how) {
+    final what = how == 'paid' ? 'đã thanh toán' : how == 'cancel' ? 'đã hủy' : 'đã thanh toán hoặc hủy';
+    final name = order.name;
+    final wasSaved = order.saved;
+    if (order.detach()) {
+      error = '$name $what ở máy khác. Món vừa thêm được giữ thành đơn mới.';
+    } else {
+      if (wasSaved && identical(order, current) && order.uuid != pendingOrder) {
+        if (how != 'cancel' || !order.cancelledHere) error = '$name $what ở máy khác.';
+      }
+      _drop(order);
+    }
+  }
+
+  /// Gửi món chưa lưu, rồi lấy đơn mới nhất của quầy: web và máy khác vừa thêm, trả hay hủy gì thì hiện ngay.
+  Future<void> syncOrders({bool fetch = true}) async {
+    if (!opened || !restored) return;
+    final sessionId = counter!['id'];
+    for (final o in List.of(mine)) {
+      if (o.dirty) await flush(o);
+    }
+    if (!fetch || !mounted) return;
+    final before = saves;
+    final List<RowData> rows;
+    try {
+      rows = asList(await widget.api.pos('open_orders', {'session_id': sessionId}));
+    } catch (_) {
+      return; // mất mạng: giữ danh sách đang có
+    }
+    if (!mounted || counter?['id'] != sessionId || before != saves) return;
+    setState(() {
+      for (final row in rows) {
+        final order = orders.where((o) => o.uuid == row['uuid']).firstOrNull ??
+            orders.where((o) => !o.saved && o.tableId != null && o.tableId == row['table_id'] && !o.settling && o.uuid != pendingOrder).firstOrNull;
+        if (order != null && (order.settling || order.uuid == pendingOrder)) continue;
+        if (order != null) {
+          order.merge(row);
+        } else {
+          orders.add(OpenOrder(sessionId: sessionId as int)..merge(row));
+        }
+      }
+      for (final o in List.of(mine)) {
+        if (o.saved && !o.settling && o.uuid != pendingOrder && !rows.any((r) => r['uuid'] == o.uuid)) {
+          _closedElsewhere(o, '');
+        }
+      }
+    });
+    saveDrafts();
   }
 
   Future<void> run(Future<void> Function() task) async {
@@ -272,7 +384,11 @@ class _SellPageState extends State<SellPage>
           (counters.length == 1 ? counters.first : null),
     );
     await restoreDrafts();
-    await loadTables();
+    for (final o in orders) {
+      final own = counters.where((c) => c['id'] == o.sessionId).firstOrNull;
+      if (own != null) o.reprice(menuOf(own));
+    }
+    await Future.wait([loadTables(), syncOrders()]);
   });
 
   /// Quầy chưa có ca thì `id` (mã ca) là false, nên nhận quầy theo mã cấu hình quầy.
@@ -280,10 +396,12 @@ class _SellPageState extends State<SellPage>
 
   void selectCounter(RowData? next) {
     if (counter?['id'] != next?['id']) {
-      tableId = null;
+      current?.removeListener(_repaint);
+      current = null;
       floors = [];
     }
     counter = next;
+    if (opened && current == null) _use(OpenOrder(sessionId: next!['id'] as int));
   }
 
   Future<void> loadTables() async {
@@ -295,28 +413,21 @@ class _SellPageState extends State<SellPage>
         );
         if (counter?['id'] != sessionId) return;
         floors = result;
-        final selectedTableExists = floors.any(
-          (floor) => asList(floor['tables']).any((table) => table['id'] == tableId),
-        );
-        if (tableId != null && !selectedTableExists) {
-          tableId = null;
-        }
+        final table = current?.tableId;
+        final known = floors.any((f) => asList(f['tables']).any((t) => t['id'] == table));
+        if (table != null && !known && current!.blank) _use(OpenOrder(sessionId: sessionId as int));
       } catch (_) {}
     }
   }
 
   /// Đơn đã gửi nhưng chưa nhận kết quả (mất mạng): gửi lại đúng mã để Odoo không tạo trùng.
   Future<void> reconcile(RowData pending) async {
-    final checkout = pending['kind'] == 'checkout';
-    final payload = checkout ? asMap(pending['payload']) : pending;
-    final sessionId = payload['session_id'];
-    final savedTableId = payload['table_id'];
-    pendingOrder = checkout && sessionId is int
-        ? (sessionId: sessionId, tableId: savedTableId is int ? savedTableId : null)
-        : null;
+    final kind = pending['kind'];
+    final payload = kind == null ? pending : asMap(pending['payload']);
+    pendingOrder = kind == 'settle' ? '${payload['uuid']}' : null;
     try {
-      await widget.api.pos(checkout ? 'checkout' : 'pay', payload);
-      await forgetDraft(pendingOrder);
+      await widget.api.pos('${kind ?? 'pay'}', payload);
+      await forget(pendingOrder);
       await storage.clear();
       pendingOrder = null;
     } on SaleRejected {
@@ -326,13 +437,22 @@ class _SellPageState extends State<SellPage>
     }
   }
 
+  /// Đơn đã thu tiền: bỏ khỏi máy để không tính lần nữa, kể cả khi app vừa mở lại chưa nạp đơn dở.
+  Future<void> forget(String? uuid) async {
+    final order = orders.where((o) => o.uuid == uuid).firstOrNull;
+    if (order != null) _drop(order);
+    if (restored || uuid == null) return;
+    final saved = await draftStore?.read();
+    await draftStore?.write([for (final row in saved ?? const <RowData>[]) if (row['uuid'] != uuid) row]);
+  }
+
   // ------------------------------------------------------------- gọi món
-  Future<void> pickDish(_OrderDraft draft, RowData product, Rect? from) async {
-    final cart = draft.lines;
+  Future<void> pickDish(OpenOrder order, RowData product, Rect? from) async {
+    final cart = order.lines;
     if (product['category'] != 'dish' || toppings.isEmpty) {
       setState(() {
         final same = cart
-            .where((l) => l.product['id'] == product['id'] && l.toppings.isEmpty && l.note.isEmpty)
+            .where((l) => l.product['id'] == product['id'] && l.product['price'] == product['price'] && l.toppings.isEmpty && l.note.isEmpty && !l.locked && l.sent <= 0)
             .firstOrNull;
         if (same != null) {
           same.qty++;
@@ -340,7 +460,7 @@ class _SellPageState extends State<SellPage>
           cart.add(CartLine(product));
         }
       });
-      saveDrafts();
+      edited(order);
       _fly(from);
       return;
     }
@@ -352,7 +472,7 @@ class _SellPageState extends State<SellPage>
     );
     if (mounted && line != null) {
       setState(() => cart.add(line));
-      saveDrafts();
+      edited(order);
       _fly(from);
     }
   }
@@ -364,12 +484,17 @@ class _SellPageState extends State<SellPage>
         .where((p) => '${p['name']}'.toLowerCase().contains(q))
         .toList();
     final tables = [for (final f in floors) ...asList(f['tables'])];
-    final key = (sessionId: counter!['id'] as int, tableId: tableId);
-    final draft = drafts.putIfAbsent(key, _OrderDraft.new);
-    final cart = draft.lines;
-    final awaitingPayment = key == pendingOrder;
-    final table = tables.where((table) => table['id'] == tableId).firstOrNull;
-    final tableName = tableId == null ? 'Mang về' : '${table?['name'] ?? 'Bàn'}';
+    final order = current!;
+    final cart = order.lines;
+    final awaitingPayment = order.uuid == pendingOrder;
+    final takeaways = [for (final o in unpaid) if (o.tableId == null && o.saved) o];
+    Widget takeaway(OpenOrder o) => _OrderChip(
+      icon: Icons.takeout_dining_outlined,
+      name: o.name,
+      total: o.total,
+      selected: identical(o, order),
+      onTap: () => open(o),
+    );
     return Column(
       children: [
         SizedBox(
@@ -382,34 +507,42 @@ class _SellPageState extends State<SellPage>
                 showCheckmark: false,
                 avatar: const Icon(Icons.takeout_dining_outlined, size: 18),
                 label: const Text('Mang về'),
-                selected: tableId == null,
-                onSelected: (_) => setState(() => tableId = null),
+                selected: order.tableId == null && !order.saved,
+                onSelected: (_) => openTable(null, 'Mang về'),
               ),
+              // đơn mang về đang mở nằm đầu hàng, các đơn khác nằm sau bàn để vị trí bàn không xê dịch
+              for (final o in takeaways)
+                if (identical(o, order)) takeaway(o),
               for (final t in tables)
-                Padding(
-                  padding: const EdgeInsets.only(left: 6),
-                  child: ChoiceChip(
-                    showCheckmark: false,
-                    avatar: const Icon(Icons.table_restaurant_outlined, size: 18),
-                    label: Text('${t['name']}'),
-                    selected: tableId == t['id'],
-                    onSelected: (_) => setState(() => tableId = t['id'] as int),
-                  ),
+                _OrderChip(
+                  icon: Icons.table_restaurant_outlined,
+                  name: '${t['name']}',
+                  total: unpaid.where((o) => o.tableId == t['id']).fold(0, (s, o) => s + o.total),
+                  selected: order.tableId == t['id'],
+                  onTap: () => openTable(t['id'] as int, '${t['name']}'),
                 ),
-              if (tableId != null) ...[
+              for (final o in takeaways)
+                if (!identical(o, order)) takeaway(o),
+              if (order.tableId != null) ...[
                 const SizedBox(width: 10),
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  onPressed: !awaitingPayment && draft.guests > 1
-                      ? () => setState(() => draft.guests--)
+                  onPressed: !awaitingPayment && order.guests > 1
+                      ? () {
+                          order.guests--;
+                          edited(order);
+                        }
                       : null,
                   icon: const Icon(Icons.remove_circle_outline),
                 ),
-                Center(child: Text('${draft.guests} khách')),
+                Center(child: Text('${order.guests} khách')),
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  onPressed: !awaitingPayment && draft.guests < 99
-                      ? () => setState(() => draft.guests++)
+                  onPressed: !awaitingPayment && order.guests < 99
+                      ? () {
+                          order.guests++;
+                          edited(order);
+                        }
                       : null,
                   icon: const Icon(Icons.add_circle_outline),
                 ),
@@ -462,7 +595,7 @@ class _SellPageState extends State<SellPage>
               final inCart = cart
                   .where((l) => l.product['id'] == p['id'])
                   .fold<int>(0, (s, l) => s + l.qty);
-              return Builder(builder: (tile) => PressScale(enabled: !awaitingPayment, child: Material(
+              return Builder(builder: (tile) => PressScale(enabled: !awaitingPayment && !order.refund, child: Material(
                 color: brandSurface,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -473,7 +606,7 @@ class _SellPageState extends State<SellPage>
                 ),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(14),
-                  onTap: awaitingPayment ? null : () => pickDish(draft, p, globalRect(tile)),
+                  onTap: awaitingPayment || order.refund ? null : () => pickDish(order, p, globalRect(tile)),
                   child: Padding(
                     padding: const EdgeInsets.all(10),
                     child: Column(
@@ -527,15 +660,15 @@ class _SellPageState extends State<SellPage>
                 key: barKey,
                 onVerticalDragStart: busy || awaitingPayment || still(context)
                     ? null
-                    : (_) => _peekStart(key, draft, tableName),
+                    : (_) => _peekStart(order),
                 onVerticalDragUpdate: (d) {
                   if (peekEntry != null) {
                     peek.value -= d.primaryDelta! / SheetFrame.travel(context);
                   }
                 },
-                onVerticalDragEnd: (d) => _peekEnd(d.primaryVelocity ?? 0, key, draft, tableName),
-                onVerticalDragCancel: () => _peekEnd(0, key, draft, tableName),
-                child: FadeIn(child: Bump(trigger: draft.count, child: FilledButton(
+                onVerticalDragEnd: (d) => _peekEnd(d.primaryVelocity ?? 0, order),
+                onVerticalDragCancel: () => _peekEnd(0, order),
+                child: FadeIn(child: Bump(trigger: order.count, child: FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: brandFill,
                   minimumSize: const Size.fromHeight(54),
@@ -545,20 +678,20 @@ class _SellPageState extends State<SellPage>
                     ? null
                     : awaitingPayment
                     ? load
-                    : () => openCart(key, draft, tableName),
+                    : () => openCart(order),
                 child: Row(
                   children: [
                     CircleAvatar(
                       radius: 14,
                       backgroundColor: Colors.white,
-                      child: Text('${draft.count}', style: const TextStyle(color: brandFill)),
+                      child: Text('${order.count}', style: const TextStyle(color: brandFill)),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(awaitingPayment ? 'Đối soát thanh toán' : 'Xem đơn & thanh toán'),
                     ),
                     RollingNumber(
-                      draft.total,
+                      order.total,
                       format: money,
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
@@ -573,36 +706,35 @@ class _SellPageState extends State<SellPage>
     );
   }
 
-  Widget _cartPage(_OrderKey key, _OrderDraft draft, String tableName) => _CartPage(
+  Widget _cartPage(OpenOrder order) => _CartPage(
     api: widget.api,
     storage: storage,
     counter: counter!,
-    draft: draft,
-    tableId: key.tableId,
-    tableName: tableName,
+    order: order,
+    onEdited: () => edited(order),
+    onSave: () => flush(order),
     onPendingChanged: (pending) {
-      if (mounted) setState(() => pendingOrder = pending ? key : null);
+      if (mounted) setState(() => pendingOrder = pending ? order.uuid : null);
     },
-    onPaid: () => forgetDraft(key),
+    onSettling: () => saves++,
+    onPaid: () => forget(order.uuid),
+    onRejected: syncOrders,
   );
 
-  Future<void> openCart(
-    _OrderKey key,
-    _OrderDraft draft,
-    String tableName, {
-    double at = 0,
-    double velocity = 0,
-  }) async {
-    final page = _cartPage(key, draft, tableName);
-    final paid = await Navigator.of(context).push<RowData>(
+  Future<void> openCart(OpenOrder order, {double at = 0, double velocity = 0}) async {
+    final page = _cartPage(order);
+    final result = await Navigator.of(context).push<RowData>(
       SheetPageRoute(startValue: at, startVelocity: velocity, builder: (_) => page),
     );
     if (!mounted) return;
-    setState(() {
-      if (paid != null) drafts.remove(key);
-    });
-    saveDrafts();
-    if (paid != null) await showReceipt(paid, fresh: true);
+    setState(() {});
+    if (result == null) {
+      saveDrafts();
+    } else if (result['saved'] == true) {
+      openTable(null, 'Mang về'); // đã lưu đơn: sẵn sàng cho khách tiếp theo
+    } else {
+      await showReceipt(result, fresh: true);
+    }
   }
 
   Future<void> showReceipt(RowData r, {bool fresh = false}) => showModalBottomSheet(
@@ -624,14 +756,25 @@ class _SellPageState extends State<SellPage>
     key: ValueKey(counter?['id']),
     api: widget.api,
     sessionId: counter?['id'],
+    unpaid: unpaid,
+    onOpenUnpaid: openUnpaid,
+    onRefresh: syncOrders,
     onOpen: showReceipt,
   );
+
+  Future<void> openUnpaid(OpenOrder order) async {
+    open(order);
+    setState(() => part = 0);
+    if (order.uuid != pendingOrder) await openCart(order);
+  }
 
   // ------------------------------------------------------------- ca
   Widget shiftTab() => _ShiftPanel(
     key: ValueKey('${counter?['config_id']}-${counter?['id']}-${counter?['state']}'),
     api: widget.api,
     counter: counter!,
+    unpaid: unpaid,
+    onOpenUnpaid: openUnpaid,
     onChanged: load,
   );
 
@@ -658,7 +801,7 @@ class _SellPageState extends State<SellPage>
                   Panel(
                     onTap: () => setState(() {
                       selectCounter(x);
-                      loadTables().then((_) => mounted ? setState(() {}) : null);
+                      Future.wait([loadTables(), syncOrders()]).then((_) => _repaint());
                     }),
                     child: Row(
                       children: [
@@ -720,9 +863,12 @@ class _SellPageState extends State<SellPage>
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
               child: SlidingSegments(
-                labels: const ['Gọi món', 'Đơn hôm nay', 'Ca'],
+                labels: ['Gọi món', unpaid.isEmpty ? 'Đơn' : 'Đơn (${unpaid.length})', 'Ca'],
                 selected: part,
-                onChanged: (i) => setState(() => part = i),
+                onChanged: (i) {
+                  setState(() => part = i);
+                  syncOrders();
+                },
               ),
             ),
           if (error.isNotEmpty && c != null)
@@ -735,6 +881,116 @@ class _SellPageState extends State<SellPage>
       ),
     );
   }
+}
+
+/// Nút chọn bàn hoặc đơn mang về. Có khách thì đổi nền và hiện tiền tạm tính.
+class _OrderChip extends StatelessWidget {
+  final IconData icon;
+  final String name;
+  final int total;
+  final bool selected;
+  final VoidCallback onTap;
+  const _OrderChip({
+    required this.icon,
+    required this.name,
+    required this.total,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final busy = total > 0;
+    return Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: ChoiceChip(
+        showCheckmark: false,
+        avatar: Icon(icon, size: 18, color: busy && !selected ? warnOrange : null),
+        label: Text.rich(
+          TextSpan(
+            text: name,
+            children: [
+              if (busy)
+                TextSpan(
+                  text: '  ${money(total)}',
+                  style: TextStyle(fontWeight: FontWeight.w700, color: selected ? null : warnOrange),
+                ),
+            ],
+          ),
+        ),
+        backgroundColor: busy ? Color.alphaBlend(warnOrange.withValues(alpha: .10), brandSurface) : null,
+        side: busy && !selected ? BorderSide(color: warnOrange) : null,
+        selected: selected,
+        onSelected: (_) => onTap(),
+      ),
+    );
+  }
+}
+
+/// Một đơn trong danh sách: giờ và bàn, các món, tiền.
+class _OrderRow extends StatelessWidget {
+  final String time, table, dishes;
+  final int total;
+  final VoidCallback onTap;
+  const _OrderRow({
+    required this.time,
+    required this.table,
+    required this.dishes,
+    required this.total,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Panel(
+    onTap: onTap,
+    child: Row(
+      children: [
+        SizedBox(
+          width: 76,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (time.isNotEmpty) Text(time, style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text(table, style: TextStyle(fontSize: 12, color: brandMuted)),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(dishes, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+        ),
+        const SizedBox(width: 8),
+        Text(money(total), style: TextStyle(color: odooPrimary, fontWeight: FontWeight.bold)),
+      ],
+    ),
+  );
+}
+
+/// Danh sách đơn chưa thanh toán, dùng ở mục Đơn và khi đóng ca.
+class _UnpaidList extends StatelessWidget {
+  final List<OpenOrder> orders;
+  final ValueChanged<OpenOrder> onOpen;
+  const _UnpaidList({required this.orders, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        'Chưa thanh toán · ${orders.length} đơn · ${money(orders.fold<int>(0, (s, o) => s + o.total))}',
+        style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: warnOrange),
+      ),
+      const SizedBox(height: 6),
+      for (final o in orders)
+        _OrderRow(
+          time: o.time,
+          table: o.name.startsWith('Mang về') ? 'Mang về' : o.name, // giờ đã ở dòng trên
+          dishes: o.lines.map((l) => '${fmtNum(l.shownQty)} ${l.product['name']}').join(', '),
+          total: o.total,
+          onTap: () => onOpen(o),
+        ),
+    ],
+  );
 }
 
 // ============================================================ chọn món + topping
@@ -866,20 +1122,24 @@ class _CartPage extends StatefulWidget {
   final Odoo api;
   final PendingSale storage;
   final RowData counter;
-  final _OrderDraft draft;
-  final int? tableId;
-  final String tableName;
+  final OpenOrder order;
+  final VoidCallback onEdited;
+  final Future<bool> Function() onSave;
   final ValueChanged<bool> onPendingChanged;
+  final VoidCallback onSettling;
   final Future<void> Function() onPaid;
+  final Future<void> Function() onRejected;
   const _CartPage({
     required this.api,
     required this.storage,
     required this.counter,
-    required this.draft,
-    required this.tableId,
-    required this.tableName,
+    required this.order,
+    required this.onEdited,
+    required this.onSave,
     required this.onPendingChanged,
+    required this.onSettling,
     required this.onPaid,
+    required this.onRejected,
   });
   @override
   State<_CartPage> createState() => _CartPageState();
@@ -888,14 +1148,15 @@ class _CartPage extends StatefulWidget {
 class _CartPageState extends State<_CartPage> {
   RowData? method;
   final cash = TextEditingController();
-  late final note = TextEditingController(text: widget.draft.note);
+  late final note = TextEditingController(text: order.note);
   bool busy = false;
   bool awaitingRecovery = false;
   String error = '';
 
-  List<CartLine> get cart => widget.draft.lines;
-  int get total => widget.draft.total;
-  bool get locked => busy || awaitingRecovery;
+  OpenOrder get order => widget.order;
+  List<CartLine> get cart => order.lines;
+  int get total => order.total;
+  bool get locked => busy || awaitingRecovery || order.refund;
   List<RowData> get methods => asList(widget.counter['methods']);
   int get received => method?['cash'] == true ? int.tryParse(cash.text) ?? 0 : total;
 
@@ -903,10 +1164,19 @@ class _CartPageState extends State<_CartPage> {
   void initState() {
     super.initState();
     method = methods.where((m) => m['cash'] == true).firstOrNull ?? methods.firstOrNull;
+    order.addListener(_changed);
+  }
+
+  /// Máy khác vừa thêm, bớt món hoặc đổi ghi chú.
+  void _changed() {
+    if (!mounted) return;
+    if (note.text.trim() != order.note.trim()) note.text = order.note;
+    setState(() {});
   }
 
   @override
   void dispose() {
+    order.removeListener(_changed);
     cash.dispose();
     note.dispose();
     super.dispose();
@@ -920,7 +1190,8 @@ class _CartPageState extends State<_CartPage> {
   void removeLine(CartLine line) {
     final at = cart.indexOf(line);
     if (at < 0) return;
-    setState(() => cart.removeAt(at));
+    cart.removeAt(at);
+    widget.onEdited();
     final messenger = messengerKey.currentState!..hideCurrentSnackBar();
     final bar = messenger.showSnackBar(
       SnackBar(
@@ -932,7 +1203,8 @@ class _CartPageState extends State<_CartPage> {
           textColor: const Color(0xff9cc8ff),
           onPressed: () {
             if (!mounted || locked) return;
-            setState(() => cart.insert(at.clamp(0, cart.length), line));
+            cart.insert(at.clamp(0, cart.length), line);
+            widget.onEdited();
           },
         ),
       ),
@@ -967,6 +1239,10 @@ class _CartPageState extends State<_CartPage> {
               child: const BackButton(),
             ),
             title: Text(title),
+            actions: [
+              if (order.canCancel && !locked)
+                IconButton(tooltip: 'Hủy đơn', onPressed: cancel, icon: const Icon(Icons.delete_outline)),
+            ],
           ),
         ),
       ],
@@ -980,6 +1256,46 @@ class _CartPageState extends State<_CartPage> {
     );
   }
 
+  /// Lưu đơn để tính tiền sau, web và máy khác thấy ngay.
+  Future<void> save() async {
+    if (locked || cart.isEmpty) return;
+    undoBar?.close();
+    setState(() {
+      busy = true;
+      error = '';
+    });
+    final ok = await widget.onSave();
+    if (!mounted) return;
+    setState(() => busy = false);
+    if (ok) {
+      Navigator.of(context).pop({'saved': true});
+    } else {
+      setState(() => error = 'Chưa lưu được lên Odoo. Đơn vẫn giữ trên máy này và sẽ tự gửi lại khi có mạng.');
+    }
+  }
+
+  Future<void> cancel() async {
+    final sure = await confirmBox(
+      context,
+      'Hủy đơn này?',
+      '${order.name} · ${money(total)}\nĐơn sẽ bị hủy trên cả web và các máy khác.',
+      'Hủy đơn',
+      true,
+      'Giữ đơn',
+    );
+    if (!sure || !mounted || locked) return;
+    undoBar?.close();
+    cart.clear();
+    order.cancelledHere = true;
+    widget.onEdited();
+    setState(() => busy = true);
+    await widget.onSave();
+    if (mounted) {
+      setState(() => busy = false);
+      Navigator.of(context).pop();
+    }
+  }
+
   Future<void> pay() async {
     if (locked || cart.isEmpty || method == null) return;
     undoBar?.close();
@@ -991,21 +1307,35 @@ class _CartPageState extends State<_CartPage> {
       busy = true;
       error = '';
     });
+    order.settling = true; // từ đây không ghép, không tự lưu: gửi đúng những gì đang thấy
+    final shown = total;
+    await order.saving;
+    widget.onSettling();
+    if (!mounted || total != shown) {
+      order.settling = false;
+      if (mounted) {
+        setState(() {
+          busy = false;
+          error = 'Đơn vừa có thay đổi từ máy khác. Hãy xem lại món và số tiền.';
+        });
+      }
+      return;
+    }
     final payload = {
       'session_id': widget.counter['id'],
+      'uuid': order.uuid,
+      'table_id': order.tableId ?? false,
+      'changes': order.changes(),
       'token': saleId(),
-      'lines': [for (final l in cart) l.toJson()],
+      'total': total,
       'method_id': method!['id'],
       'received': received,
-      'table_id': widget.tableId ?? false,
-      'guests': widget.draft.guests,
-      'note': note.text.trim(),
     };
     try {
-      await widget.storage.save({'kind': 'checkout', 'payload': payload});
+      await widget.storage.save({'kind': 'settle', 'payload': payload});
       awaitingRecovery = true;
       widget.onPendingChanged(true);
-      final r = asMap(await widget.api.pos('checkout', payload));
+      final r = asMap(await widget.api.pos('settle', payload));
       await widget.onPaid();
       await widget.storage.clear();
       widget.onPendingChanged(false);
@@ -1013,18 +1343,22 @@ class _CartPageState extends State<_CartPage> {
     } on SaleRejected catch (e) {
       await widget.storage.clear();
       awaitingRecovery = false;
+      order.settling = false;
       widget.onPendingChanged(false);
       if (mounted) setState(() => error = e.message);
+      await widget.onRejected();
     } catch (e) {
       // Mất mạng: giữ đơn đã lưu, lần mở sau app gửi lại đúng mã để đối soát.
       if (mounted) {
         setState(() {
           error = awaitingRecovery
-              ? '$e\nĐơn đã lưu. Quay lại bàn này và bấm Đối soát thanh toán.'
+              ? '$e\nĐơn đã lưu. Quay lại đơn này và bấm Đối soát thanh toán.'
               : '$e';
         });
       }
     } finally {
+      order.settling = false;
+      widget.onSettling();
       if (mounted) setState(() => busy = false);
     }
   }
@@ -1037,19 +1371,24 @@ class _CartPageState extends State<_CartPage> {
         .where((v) => v >= total)
         .toList()
       ..sort();
-    final guestsLabel = widget.tableId != null ? ' · ${widget.draft.guests} khách' : '';
+    final guestsLabel = order.tableId != null ? ' · ${order.guests} khách' : '';
     final page = Scaffold(
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(64),
-        child: _header('Đơn · ${widget.tableName}$guestsLabel'),
+        child: _header('Đơn · ${order.name}$guestsLabel'),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
         children: [
+          if (order.refund)
+            const Padding(
+              padding: EdgeInsets.all(8),
+              child: Text('Đơn trả hàng, hãy xử lý trên web.'),
+            ),
           for (final l in List.of(cart))
             Dismissible(
-              key: ObjectKey(l),
-              direction: locked ? DismissDirection.none : DismissDirection.endToStart,
+              key: ValueKey(l.uuid),
+              direction: locked || !l.canRemove ? DismissDirection.none : DismissDirection.endToStart,
               background: Container(
                 alignment: Alignment.centerRight,
                 margin: const EdgeInsets.symmetric(vertical: 5),
@@ -1078,29 +1417,40 @@ class _CartPageState extends State<_CartPage> {
                       children: [
                         Text('${l.product['name']}', style: const TextStyle(fontWeight: FontWeight.w600)),
                         for (final t in l.toppings)
-                          Text('+ ${t['qty']} ${t['name']}', style: TextStyle(fontSize: 13, color: brandMuted)),
+                          Text('+ ${fmtNum(t['qty'] as num)} ${t['name']}', style: TextStyle(fontSize: 13, color: brandMuted)),
                         if (l.note.isNotEmpty)
                           Text('“${l.note}”', style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: warnOrange)),
+                        if (l.locked)
+                          Text('Giá riêng, sửa trên web', style: TextStyle(fontSize: 13, color: brandMuted))
+                        else if (l.sent > 0)
+                          Text('Đã gửi bếp ${fmtNum(l.sent)}', style: TextStyle(fontSize: 13, color: successGreen)),
                         Text(money(l.total), style: TextStyle(color: odooPrimary)),
                       ],
                     ),
                   ),
                   IconButton(
-                    onPressed: locked
+                    onPressed: locked || !l.canReduce
                         ? null
-                        : () => setState(() {
+                        : () {
                             if (l.qty > 1) {
                               l.qty--;
+                              widget.onEdited();
                             } else {
                               removeLine(l);
                             }
-                          }),
+                          },
                     icon: Icon(l.qty > 1 ? Icons.remove_circle_outline : Icons.delete_outline),
                   ),
-                  Text('${l.qty}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  Text(fmtNum(l.shownQty), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   IconButton(
-                    onPressed: locked || l.qty >= 99 ? null : () => setState(() => l.qty++),
-                    icon: Icon(Icons.add_circle_outline, color: odooPrimary),
+                    onPressed: locked || l.locked || l.qty >= 99
+                        ? null
+                        : () {
+                            l.qty++;
+                            widget.onEdited();
+                          },
+                    color: odooPrimary,
+                    icon: const Icon(Icons.add_circle_outline),
                   ),
                 ],
               ),
@@ -1111,7 +1461,10 @@ class _CartPageState extends State<_CartPage> {
           TextField(
             controller: note,
             enabled: !locked,
-            onChanged: (value) => widget.draft.note = value,
+            onChanged: (value) {
+              order.note = value;
+              widget.onEdited();
+            },
             maxLength: 200,
             decoration: const InputDecoration(isDense: true, labelText: 'Ghi chú đơn (không bắt buộc)'),
           ),
@@ -1172,7 +1525,15 @@ class _CartPageState extends State<_CartPage> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-          child: FilledButton(
+          child: Row(
+            children: [
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 56)),
+                onPressed: locked || cart.isEmpty ? null : save,
+                child: const Text('Lưu đơn'),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: successFill,
               minimumSize: const Size.fromHeight(56),
@@ -1182,6 +1543,8 @@ class _CartPageState extends State<_CartPage> {
               busy ? 'Đang thanh toán…' : 'Thanh toán ${money(total)}',
               style: const TextStyle(fontSize: 17),
             ),
+          )),
+            ],
           ),
         ),
       ),
@@ -1200,8 +1563,19 @@ class _CartPageState extends State<_CartPage> {
 class _OrdersList extends StatefulWidget {
   final Odoo api;
   final int? sessionId;
+  final List<OpenOrder> unpaid;
+  final ValueChanged<OpenOrder> onOpenUnpaid;
+  final Future<void> Function() onRefresh;
   final Future<void> Function(RowData) onOpen;
-  const _OrdersList({super.key, required this.api, required this.sessionId, required this.onOpen});
+  const _OrdersList({
+    super.key,
+    required this.api,
+    required this.sessionId,
+    required this.unpaid,
+    required this.onOpenUnpaid,
+    required this.onRefresh,
+    required this.onOpen,
+  });
   @override
   State<_OrdersList> createState() => _OrdersListState();
 }
@@ -1224,17 +1598,21 @@ class _OrdersListState extends State<_OrdersList> {
       return RefreshIndicator(
         onRefresh: () async {
           setState(() => future = load());
-          await future;
+          await Future.wait([future, widget.onRefresh()]);
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
           children: [
+            if (widget.unpaid.isNotEmpty) ...[
+              _UnpaidList(orders: widget.unpaid, onOpen: widget.onOpenUnpaid),
+              const SizedBox(height: 14),
+            ],
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    '${d['count']} đơn · ${money(d['total'] ?? 0)}',
+                    'Đã trả hôm nay · ${d['count']} đơn · ${money(d['total'] ?? 0)}',
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -1250,33 +1628,18 @@ class _OrdersListState extends State<_OrdersList> {
             ),
             const SizedBox(height: 6),
             for (final o in orders)
-              Panel(
+              _OrderRow(
+                time: '${o['time']}'.split(' ').first,
+                table: '${o['table']}',
+                dishes: asList(o['lines'])
+                    .where((l) => !'${l['name']}'.startsWith('  +'))
+                    .map((l) => '${fmtNum(l['qty'])} ${l['name']}')
+                    .join(', '),
+                total: (o['total'] as num).toInt(),
                 onTap: () => widget.onOpen(o),
-                child: Row(
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('${o['time']}'.split(' ').first, style: const TextStyle(fontWeight: FontWeight.bold)),
-                        Text('${o['table']}', style: TextStyle(fontSize: 12, color: brandMuted)),
-                      ],
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Text(
-                        asList(o['lines']).where((l) => !'${l['name']}'.startsWith('  +')).map((l) => '${fmtNum(l['qty'])} ${l['name']}').join(', '),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(money(o['total']), style: TextStyle(color: odooPrimary, fontWeight: FontWeight.bold)),
-                  ],
-                ),
               ),
             if (orders.isEmpty)
-              const Padding(padding: EdgeInsets.all(24), child: Text('Chưa có đơn hôm nay.', textAlign: TextAlign.center)),
+              const Padding(padding: EdgeInsets.all(24), child: Text('Chưa có đơn đã trả hôm nay.', textAlign: TextAlign.center)),
           ],
         ),
       );
@@ -1288,8 +1651,17 @@ class _OrdersListState extends State<_OrdersList> {
 class _ShiftPanel extends StatefulWidget {
   final Odoo api;
   final RowData counter;
+  final List<OpenOrder> unpaid;
+  final ValueChanged<OpenOrder> onOpenUnpaid;
   final Future<void> Function() onChanged;
-  const _ShiftPanel({super.key, required this.api, required this.counter, required this.onChanged});
+  const _ShiftPanel({
+    super.key,
+    required this.api,
+    required this.counter,
+    required this.unpaid,
+    required this.onOpenUnpaid,
+    required this.onChanged,
+  });
   @override
   State<_ShiftPanel> createState() => _ShiftPanelState();
 }
@@ -1387,6 +1759,14 @@ class _ShiftPanelState extends State<_ShiftPanel> {
               ],
             ),
           ),
+        if (opened && widget.unpaid.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          _UnpaidList(orders: widget.unpaid, onOpen: widget.onOpenUnpaid),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+            child: Text('Thu tiền hoặc hủy các đơn này rồi mới đóng ca được.'),
+          ),
+        ],
         if (!opened)
           const Padding(
             padding: EdgeInsets.all(8),
@@ -1426,7 +1806,7 @@ class _ShiftPanelState extends State<_ShiftPanel> {
             backgroundColor: opened ? warnFill : brandFill,
             minimumSize: const Size.fromHeight(54),
           ),
-          onPressed: busy || (widget.counter['can_open'] != true && !opened) ? null : act,
+          onPressed: busy || (widget.counter['can_open'] != true && !opened) || (opened && widget.unpaid.isNotEmpty) ? null : act,
           icon: Icon(opened ? Icons.lock_outline : Icons.lock_open),
           label: Text(busy ? 'Đang xử lý…' : opened ? 'Đóng ca' : 'Mở ca'),
         ),

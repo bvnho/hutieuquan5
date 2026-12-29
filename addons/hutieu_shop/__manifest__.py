@@ -1,6 +1,6 @@
 {
     "name": "Quản lý quán hủ tiếu",
-    "version": "19.0.1.14.1",
+    "version": "19.0.1.16.0",
     "category": "Sales/Point of Sale",
     "summary": "Thực đơn, định lượng, nồi nước lèo, tồn kho nguyên liệu và báo cáo doanh số cho quán / chuỗi quán hủ tiếu",
     "description": """

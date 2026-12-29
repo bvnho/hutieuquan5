@@ -97,7 +97,9 @@ print("kho:", kho.name, kho.code, "| quầy:", quay.id, quay.name, quay.om_ui_st
 print("thanh toán:", [(m.name, m.journal_id.name, m.journal_id.company_id.name) for m in quay.payment_method_ids])
 print("giá vốn lệch với chi nhánh mẫu:", len([p for p in env["product.product"].search([]) if p.with_company(mau).standard_price != p.with_company(cn).standard_price]))
 print("tài khoản vào được:", env["res.users"].search([("company_ids", "in", cn.id)]).mapped("login"))
-if LUU:
+if globals().get("defer_branch_commit"):
+    pass
+elif LUU:
     env.registry.clear_all_caches()
     env.cr.commit()
     env.registry.signal_changes()  # báo Odoo đang chạy bỏ bộ nhớ đệm cũ

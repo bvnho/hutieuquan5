@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hutieu_mobile/app/sell.dart';
+import 'package:hutieu_mobile/app/open_order.dart';
 import 'package:hutieu_mobile/app/shell.dart';
 import 'package:hutieu_mobile/generic/module.dart';
 import 'package:hutieu_mobile/generic/ui_api.dart';
@@ -161,7 +161,9 @@ void main() {
       ],
     );
     expect(line.total, 170000);
-    expect(line.toJson()['toppings'], [
+    final topping = (line.toJson()['toppings'] as List).single as Map;
+    expect(topping.remove('uuid'), line.toppings.single['uuid']);
+    expect([topping], [
       {'id': 9, 'qty': 2, 'price': 15000},
     ]);
   });

@@ -116,6 +116,32 @@
         align-self: flex-end;
     }
 
+    .ht_kiosk_content .list-group-item .badge {
+        color: var(--ht-text);
+        background-color: var(--ht-hover) !important;
+    }
+
+    .ht_kiosk_pin_hint strong { color: var(--ht-text); }
+
+    .o_hr_attendance_PINbox_button { min-height: 44px; }
+
+    // Phím "Xóa" là việc phụ: cùng kiểu với phím số, chỉ OK nổi bật
+    .o_hr_attendance_PINbox_button.btn-warning { @include ht-secondary-button; }
+
+    // Logo và tên đã có ở thanh trên
+    .o_hr_attendance_kiosk_company_image { display: none; }
+    .o_hr_kiosk_mode_top { margin-inline: auto !important; }
+
+    // Máy tính bảng để ngang: đủ chỗ cho cả nút Trở lại, không phải cuộn
+    @media (min-width: 768px) and (max-height: 820px) {
+        .o_hr_kiosk_mode_top { margin-block: 0 !important; }
+        .o_hr_kiosk_mode_bottom { margin-block: .5rem !important; }
+        .o_hr_attendance_kiosk_mode .card-body { padding-block: .5rem; }
+        .o_hr_attendance_PINbox_button { padding-block: .5rem !important; }
+        .o_hr_attendance_PINbox { height: 1.75rem; }
+        .o_hr_kiosk_mode_bottom .btn { padding-block: .4rem; }
+    }
+
     .o_attendance_background :is(button, a, input):focus-visible:not(.ht_kiosk_toolbar *),
     .ht_kiosk_content button:focus-visible {
         outline: 2px solid var(--ht-blue);

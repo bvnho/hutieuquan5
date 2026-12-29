@@ -58,7 +58,11 @@ class _Api extends Odoo {
             ],
           },
         ];
-      case 'checkout':
+      case 'open_orders':
+        return const <RowData>[];
+      case 'save_order':
+        throw 'Mất mạng'; // đơn dở phải còn trên máy cả khi chưa gửi được
+      case 'settle':
         return {'number': 'POS/1', 'total': values['received']};
     }
     throw StateError(action);
@@ -111,9 +115,8 @@ void main() {
     await tester.pumpWidget(const SizedBox());
 
     await show(tester, _Api(), store);
-    await tester.tap(find.text('Bàn 1'));
-    await tester.pumpAndSettle();
-    expect(find.text('6.000 ₫'), findsOneWidget);
+    expect(find.text('6.000 ₫'), findsOneWidget); // về đúng đơn đang gọi dở
+    expect(find.textContaining('Bàn 1  6.000 ₫'), findsOneWidget);
   });
 
   testWidgets('Đơn dở của ca cũ không lẫn sang ca mới', (tester) async {

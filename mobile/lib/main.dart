@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'odoo.dart';
 import 'prefs.dart';
+import 'app/push.dart';
 import 'app/shell.dart';
 
 import 'style.dart';
@@ -183,11 +185,13 @@ class _ShopState extends State<Shop> {
   }
 
   void logout() {
-    api?.onSession = null;
-    api?.close();
+    final client = api;
+    client?.onSession = null;
     saved = null;
     forget();
     setState(() => api = null);
+    // gỡ máy khỏi danh sách nhận thông báo trước khi đóng kết nối
+    if (client != null) unawaited(Push.stop(client).whenComplete(client.close));
   }
 
   /// Mở sẵn phần máy chủ khi chưa có địa chỉ (bản phát hành thường đã điền sẵn).

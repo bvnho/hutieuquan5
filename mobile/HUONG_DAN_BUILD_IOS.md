@@ -82,6 +82,8 @@ Build kiểm tra không cần chạy: `flutter build ios --simulator`.
 | Lưu ảnh | Lưu ảnh hóa đơn từ bảng Chia sẻ | `NSPhotoLibraryAddUsageDescription` |
 | Micrô | Gọi thoại/video trong Thảo luận | `NSMicrophoneUsageDescription` |
 | Face ID | Mở lại app khi đã bật Nhớ đăng nhập | `NSFaceIDUsageDescription` |
+| Thông báo | Sau khi đăng nhập, nếu máy chủ đã có khóa thông báo (`docs/THONG-BAO-DAY.md`) | `ios/Runner/Runner.entitlements` (`aps-environment`) |
+| Chạy nền (không hỏi) | Đổ chuông và giữ cuộc gọi khi khóa máy | `UIBackgroundModes`: `voip`, `audio` |
 | Mạng nội bộ | Vào Odoo qua `localhost`/`.local` khi chạy thử | `NSAppTransportSecurity` → `NSAllowsLocalNetworking` |
 
 Mọi quyền này cũng có trên Android (`AndroidManifest.xml`), hai bên luôn giữ đồng bộ.
@@ -95,4 +97,5 @@ Mức iOS tối thiểu: **14.0** (đủ cho mọi thư viện app dùng: quét 
 | `No valid code signing certificates` | Làm bước 4.1 (chọn Team trong Xcode) |
 | App báo "Không thể kết nối Odoo" | Kiểm tra port-forward đang chạy; iPhone thật phải dùng `ten-may.local`/IP Wi-Fi của Mac, không dùng `localhost` |
 | CocoaPods báo phiên bản iOS thấp | Mở `ios/Podfile` (Flutter đã tạo), đặt `platform :ios, '14.0'`, chạy `cd ios && pod install && cd ..` |
+| `Provisioning profile … doesn't include the aps-environment entitlement` | Tài khoản Apple miễn phí không ký được quyền thông báo. Dùng Team trả phí, vào **Signing & Capabilities** bấm **+ Capability → Push Notifications** |
 | Đổi code xong muốn build sạch | `flutter clean && flutter pub get`, rồi `flutter run` |

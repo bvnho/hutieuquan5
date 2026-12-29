@@ -59,10 +59,28 @@
     </record>
 
     <!-- Máy chấm công (kiosk): mở trang chấm công bằng PIN trong tab mới, để trên máy tính bảng ở quán -->
+    <record id="hutieu_may_cham_cong_view_form" model="ir.ui.view">
+        <field name="name">hutieu.may.cham.cong.form</field>
+        <field name="model">hutieu.may.cham.cong</field>
+        <field name="arch" type="xml">
+            <form string="Mở máy chấm công">
+                <field name="chi_nhanh_ids" invisible="1"/>
+                <group>
+                    <field name="company_id" widget="radio" options="{'no_open': True}"/>
+                </group>
+                <p class="text-muted mb-0">Máy chỉ hiện nhân viên của chi nhánh đã chọn. Khi mở, Odoo đăng xuất tài khoản này
+                    trên trình duyệt để nhân viên không vào được phần quản lý.</p>
+                <footer>
+                    <button name="mo_may" type="object" string="Mở máy chấm công" class="btn-primary" data-hotkey="q"/>
+                    <button special="cancel" string="Hủy" class="btn-secondary" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
     <record id="action_hutieu_open_kiosk" model="ir.actions.server">
         <field name="name">Mở máy chấm công</field>
         <field name="model_id" ref="hr.model_hr_employee"/>
         <field name="state">code</field>
-        <field name="code">action = {"type": "ir.actions.act_url", "url": env.company.sudo().attendance_kiosk_url, "target": "new"}</field>
+        <field name="code">action = env["hutieu.may.cham.cong"].bam_nut()</field>
     </record>
 </odoo>

@@ -43,3 +43,9 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Nhận thông báo đẩy. Mã dự án Firebase do máy chủ Odoo gửi lúc chạy, không cần google-services.json trong code.
+    implementation("com.google.firebase:firebase-messaging:25.0.1")
+    implementation("androidx.core:core-ktx:1.17.0")
+}

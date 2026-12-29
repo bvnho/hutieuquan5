@@ -229,6 +229,7 @@ Future<bool> confirmBox(
   String? body,
   String ok = 'Đồng ý',
   bool danger = false,
+  String no = 'Hủy',
 ]) async =>
     await showDialog<bool>(
       context: context,
@@ -239,7 +240,7 @@ Future<bool> confirmBox(
           CupertinoDialogAction(
             textStyle: TextStyle(color: odooPrimary, fontFamily: appFont, fontFamilyFallback: appFontParts),
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('Hủy'),
+            child: Text(no),
           ),
           CupertinoDialogAction(
             isDefaultAction: true,

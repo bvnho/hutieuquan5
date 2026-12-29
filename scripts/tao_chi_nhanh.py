@@ -72,11 +72,10 @@ for model in ("product.category", "product.product"):
 
 # 5. Nhân viên và tài khoản của quán
 employees = env["hr.employee"].with_context(active_test=False).search([("name", "in", STAFF)])
-manager_group = env.ref("hutieu_shop.group_hutieu_manager")
 for emp in employees:
     user = emp.user_id
     if user:
-        companies = branch | parent if manager_group in user.all_group_ids else branch
+        companies = branch
         if user.company_id != branch or user.company_ids != companies:
             user.write({"company_ids": [(6, 0, companies.ids)], "company_id": branch.id})
     if emp.company_id != branch:
@@ -136,8 +135,9 @@ if not cfg:
     made.filtered(lambda f: not f.pos_config_ids).unlink()
 
 env.registry.clear_all_caches()
-env.cr.commit()
-env.registry.signal_changes()  # báo Odoo đang chạy bỏ bộ nhớ đệm cũ
+if not globals().get("defer_branch_commit"):
+    env.cr.commit()
+    env.registry.signal_changes()  # báo Odoo đang chạy bỏ bộ nhớ đệm cũ
 print("chi nhanh ok:", branch.name, "| mẹ:", branch.parent_id.name, "| kho:", wh.name, wh.code, "| quầy:", cfg.name,
       "| tầng:", cfg.floor_ids.mapped("name"), "| bàn:", len(cfg.floor_ids.table_ids),
       "| thanh toán:", [(m.name, m.journal_id.name) for m in cfg.payment_method_ids],

@@ -20,7 +20,7 @@ class Odoo {
     if (changed) onSession?.call();
   }
 
-  String user = '', accountKey = '';
+  String user = '', accountKey = '', db = '';
   String? _busVersion;
 
   /// Ngữ cảnh người dùng (ngôn ngữ, múi giờ) Odoo trả về khi đăng nhập.
@@ -109,7 +109,10 @@ class Odoo {
     );
     return WebSocket.connect(
       uri.toString(),
-      headers: {HttpHeaders.cookieHeader: '${session.name}=${session.value}'},
+      headers: {
+        HttpHeaders.cookieHeader: '${session.name}=${session.value}',
+        'origin': server.origin, // Odoo từ chối kết nối thiếu dòng này
+      },
       customClient: _client,
     );
   }
@@ -259,6 +262,7 @@ class Odoo {
     accountKey = base64Url.encode(
       utf8.encode(jsonEncode([server.origin, db, info['uid']])),
     );
+    this.db = db;
     user = info['name'] ?? login;
     if (info['user_context'] is Map) {
       userContext = Map<String, dynamic>.from(info['user_context']);

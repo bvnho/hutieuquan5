@@ -12,9 +12,12 @@ import '../prefs.dart';
 import '../ui/appearance.dart';
 import '../ui/ios.dart';
 import '../ui/motion.dart';
+import '../ui/notice.dart';
 import '../work.dart' show shopNow, shopTime;
 import 'discuss_call_dialog.dart';
+import 'discuss.dart';
 import 'discuss_calls.dart';
+import 'push.dart';
 
 /// Chọn chi nhánh để làm việc. Trả về null khi không đổi.
 Future<int?> pickCompany(BuildContext context, Odoo api) async {
@@ -57,13 +60,84 @@ class _HomeShellState extends State<HomeShell> {
   final built = <int>{0};
   late final DiscussCalls calls;
   DialogRoute<void>? callRoute;
+  final _told = <String>{}; // tin đã báo
 
   @override
   void initState() {
     super.initState();
     calls = DiscussCalls.of(widget.api)..addListener(_showCall);
-    if (widget.api.cookie != null) calls.start();
+    if (widget.api.cookie != null) {
+      calls.onMessage = _newMessage;
+      calls.start();
+      Push.listen(_onPush);
+      Push.start(widget.api);
+    }
     load();
+  }
+
+  void _onPush(PushEvent e) {
+    if (!mounted) return;
+    switch (e.action) {
+      case 'open':
+        _openChat(e.channel, e.title);
+      case 'answer':
+        calls.answerFromSystem(e.channel, e.title);
+      case 'message':
+        _newMessage(e.channel); // tin đầu tiên của cuộc trò chuyện vừa tạo chỉ đến bằng đường này
+      case 'call':
+        calls.checkNow();
+      case 'system_ring':
+        calls.systemRinging(e.channel);
+      case 'system_done':
+        calls.systemDone(e.channel);
+      case 'hangup':
+        calls.hangUpFromSystem(e.channel);
+      case 'mute':
+        calls.muteFromSystem(e.channel, e.muted);
+    }
+  }
+
+  Future<RowData?> _channel(int id) async {
+    try {
+      return asList(await widget.api.ui('channels')).where((c) => c['id'] == id).firstOrNull;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _openChat(int id, String title, [RowData? known]) async {
+    if (ChatPage.refresh(id)) return;
+    final c = known ?? await _channel(id);
+    if (!mounted || ChatPage.refresh(id)) return;
+    await Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChatPage(
+          api: widget.api,
+          channelId: id,
+          title: '${c?['name'] ?? title}',
+          direct: c?['type'] == 'chat',
+        ),
+      ),
+    );
+  }
+
+  /// Tin mới khi app đang mở: đang xem đúng cuộc trò chuyện thì tải tin, ở màn hình khác thì báo phía trên.
+  Future<void> _newMessage(int id) async {
+    if (ChatPage.refresh(id)) return;
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
+    final c = await _channel(id);
+    // kênh chung chỉ báo khi được nhắc tên, giống Odoo trên web
+    if (!mounted || c == null || c['mine'] == true || c['muted'] == true || c['type'] == 'channel') return;
+    if (c['unread'] == 0 || !_told.add('${c['last_id']}')) return; // cùng một tin đến bằng hai đường
+    final name = '${c['name']}', author = '${c['last_author']}', text = '${c['last']}';
+    final body = text.isEmpty ? 'Đã gửi tệp đính kèm' : text;
+    showNotice(
+      Navigator.of(context, rootNavigator: true).overlay!,
+      title: name,
+      body: c['type'] == 'chat' || author.isEmpty ? body : '$author: $body',
+      onTap: () => _openChat(id, name, c),
+    );
   }
 
   void _showCall() {
@@ -105,6 +179,7 @@ class _HomeShellState extends State<HomeShell> {
         if (route.isActive) route.navigator?.removeRoute(route);
       });
     }
+    if (widget.api.cookie != null) Push.pause();
     calls.removeListener(_showCall);
     calls.dispose();
     super.dispose();

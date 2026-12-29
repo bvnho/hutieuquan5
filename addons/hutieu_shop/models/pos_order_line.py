@@ -32,3 +32,11 @@ class PosOrderLine(models.Model):
         for line in lines:
             line.hutieu_cost = line.qty * line.product_id.standard_price
         return lines
+
+    def write(self, vals):
+        """Đơn lưu từ lúc chưa trả tiền: đổi số lượng thì giá vốn định mức đổi theo."""
+        result = super().write(vals)
+        if "qty" in vals or "product_id" in vals:
+            for line in self.filtered(lambda l: l.order_id.state == "draft"):
+                line.hutieu_cost = line.qty * line.product_id.standard_price
+        return result

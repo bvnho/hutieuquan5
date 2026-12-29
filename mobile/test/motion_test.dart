@@ -45,7 +45,9 @@ class _Api extends Odoo {
             ],
           },
         ];
-      case 'checkout':
+      case 'save_order':
+        throw 'Mất mạng'; // màn hình này chỉ thử chuyển động
+      case 'settle':
         checkouts.add(values);
         await hold?.future;
         return {'number': 'POS/1', 'total': values['received'], 'lines': []};
@@ -180,7 +182,7 @@ void main() {
     expect(find.text('Thanh toán 15.000 ₫'), findsOneWidget);
     await tester.tap(find.text('Thanh toán 15.000 ₫'));
     await tester.pumpAndSettle();
-    expect([for (final l in api.checkouts.single['lines'] as List) l['id']], [1, 2]);
+    expect([for (final l in (api.checkouts.single['changes'] as Map)['lines'] as List) l['id']], [1, 2]);
   });
 
   testWidgets('Giảm chuyển động: không chấm bay, giỏ vẫn mở và thanh toán được', (tester) async {

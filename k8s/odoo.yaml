@@ -49,6 +49,7 @@ spec:
             - {name: addons, mountPath: /mnt/extra-addons}
             - {name: third-party, mountPath: /mnt/third-party}
             - {name: conf, mountPath: /etc/odoo}
+            - {name: push, mountPath: /etc/hutieu-push, readOnly: true}
             - {name: data, mountPath: /var/lib/odoo}
             - {name: scripts, mountPath: /mnt/scripts}
       volumes:
@@ -64,6 +65,8 @@ spec:
           emptyDir: {}
         - name: conf
           secret: {secretName: hutieu-odoo-conf}
+        - name: push   # khóa gửi thông báo tới điện thoại, chưa có thì bỏ qua (docs/THONG-BAO-DAY.md)
+          secret: {secretName: hutieu-push, optional: true}
         - name: data
           persistentVolumeClaim: {claimName: hutieu-odoo-data}
         - name: scripts

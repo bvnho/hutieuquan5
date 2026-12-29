@@ -33,7 +33,7 @@ class _HeaderApi extends Odoo {
         'counters' => [
           {'id': 1, 'name': 'Quầy chính', 'state': 'opened'},
         ],
-        'tables' => [],
+        'tables' || 'open_orders' => [],
         'orders' => {
           'count': 1,
           'total': 125000,
@@ -86,7 +86,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Đơn hôm nay'));
+      await tester.tap(find.text('Đơn'));
       await tester.pumpAndSettle();
       await tester.tap(find.textContaining('Hủ tiếu sườn hầm'));
       await tester.pumpAndSettle();

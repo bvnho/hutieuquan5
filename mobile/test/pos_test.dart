@@ -7,7 +7,8 @@ import 'package:hutieu_mobile/odoo.dart';
 import 'package:hutieu_mobile/pos.dart';
 import 'package:hutieu_mobile/sale.dart';
 
-const dish = {'id': 16, 'price': 55000, 'name': 'Nam Vang', 'category': 'dish'};
+import 'pos_server.dart';
+
 
 class FakeOdoo extends Odoo {
   FakeOdoo() : super(Uri.parse('https://test.invalid'));
@@ -56,64 +57,17 @@ class FakeStorage extends PendingSale {
   }
 }
 
-class TableOdoo extends Odoo {
-  TableOdoo() : super(Uri.parse('https://test.invalid'));
-
-  final checkouts = <RowData>[];
-
-  @override
-  Future<dynamic> pos(String action, [RowData values = const {}]) async {
-    switch (action) {
-      case 'counters':
-        return [
-          {
-            'id': 1,
-            'name': 'Quầy Quận 5',
-            'state': 'opened',
-            'products': [
-              dish,
-              {
-                'id': 17,
-                'price': 70000,
-                'name': 'Đặc biệt',
-                'category': 'dish',
-              },
-              {'id': 18, 'price': 3000, 'name': 'Trà đá', 'category': 'drink'},
-            ],
-            'methods': [
-              {'id': 2, 'name': 'Thẻ', 'cash': false},
-            ],
-          },
-        ];
-      case 'tables':
-        return [
-          {
-            'id': 1,
-            'name': 'Quận 5',
-            'tables': [
-              {'id': 11, 'name': 'Bàn 1'},
-              {'id': 13, 'name': 'Bàn 3'},
-            ],
-          },
-        ];
-      case 'checkout':
-        checkouts.add(values);
-        if (checkouts.length == 1) throw 'Mất kết nối';
-        return {
-          'number': 'POS/${checkouts.length}',
-          'total': values['received'],
-        };
-    }
-    throw StateError('Unexpected POS action: $action');
-  }
-}
-
 void main() {
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
     testWidgets('Bills follow their own table through checkout on $platform', (
       tester,
     ) async {
-      final api = TableOdoo();
+      final shop = PosServer(
+        cash: false,
+        products: const [dish, {'id': 17, 'price': 70000, 'name': 'Đặc biệt', 'category': 'dish'}, tea],
+      )..loseReply = true;
+      final api = SharedOdoo(shop);
+      Finder table(String name) => find.descendant(of: find.byType(ChoiceChip), matching: find.textContaining(name));
       final storage = FakeStorage();
       await tester.pumpWidget(
         MaterialApp(
@@ -129,7 +83,7 @@ void main() {
       }
 
       final open = find.text('Xem đơn & thanh toán');
-      await tap(find.text('Bàn 1'));
+      await tap(table('Bàn 1').first);
       await tap(find.byIcon(Icons.add_circle_outline));
       await tap(find.text('Đặc biệt'));
       await tap(open);
@@ -138,7 +92,7 @@ void main() {
       await tester.enterText(find.byType(TextField).last, 'Ghi chú Bàn 1');
       await tap(find.byType(BackButton));
 
-      await tap(find.text('Bàn 3'));
+      await tap(table('Bàn 3').first);
       expect(open, findsNothing);
       await tap(find.text('Nam Vang'));
       await tap(open);
@@ -155,10 +109,10 @@ void main() {
       expect(find.text('Thanh toán 55.000 ₫'), findsOneWidget);
       await tap(find.byType(BackButton));
 
-      await tap(find.text('Mang về'));
+      await tap(table('Mang về').first);
       expect(open, findsNothing);
       await tap(find.text('Trà đá'));
-      await tap(find.text('Bàn 1'));
+      await tap(table('Bàn 1').first);
       await tap(open);
       expect(find.text('Ghi chú Bàn 1'), findsOneWidget);
       expect(find.text('Thanh toán 70.000 ₫'), findsOneWidget);
@@ -166,35 +120,34 @@ void main() {
       expect(storage.data, isNotNull);
       await tap(find.byType(BackButton));
 
-      await tap(find.text('Bàn 3'));
+      await tap(table('Bàn 3').first);
       expect(open, findsOneWidget);
-      await tap(find.text('Bàn 1'));
+      await tap(table('Bàn 1').first);
       await tap(find.text('Đối soát thanh toán'));
       expect(open, findsNothing);
       expect(storage.data, isNull);
-      expect(api.checkouts[1], api.checkouts[0]);
-      expect(api.checkouts[1]['table_id'], 11);
-      expect(api.checkouts[1]['guests'], 2);
-      expect(api.checkouts[1]['note'], 'Ghi chú Bàn 1');
-      expect(api.checkouts[1]['received'], 70000);
-      expect((api.checkouts[1]['lines'] as List).single['id'], 17);
+      final paid = shop.of('settle');
+      expect(paid[1], paid[0]); // gửi lại đúng mã, không thu tiền hai lần
+      expect(shop.receipts.length, 1);
+      expect([paid[1]['table_id'], paid[1]['total'], paid[1]['received']], [11, 70000, 70000]);
+      final first = shop.orders[paid[1]['uuid']]!;
+      expect([first['state'], first['guests'], first['note']], ['paid', 2, 'Ghi chú Bàn 1']);
+      expect((first['lines'] as Map).values.single['id'], 17);
 
-      await tap(find.text('Bàn 3'));
+      await tap(table('Bàn 3').first);
       await tap(open);
       await tap(find.text('Thanh toán 55.000 ₫'));
-      expect(api.checkouts[2]['table_id'], 13);
-      expect(api.checkouts[2]['received'], 55000);
-      expect((api.checkouts[2]['lines'] as List).single['id'], 16);
-      Navigator.of(tester.element(find.textContaining('POS/3'))).pop();
+      expect([shop.of('settle').last['table_id'], shop.of('settle').last['received']], [13, 55000]);
+      Navigator.of(tester.element(find.textContaining('POS/2'))).pop();
       await tester.pumpAndSettle();
       expect(open, findsNothing);
 
-      await tap(find.text('Mang về'));
+      await tap(table('Mang về 12:05')); // đơn mang về đã lưu thành đơn riêng
       await tap(open);
-      expect(find.text('Đơn · Mang về'), findsOneWidget);
+      expect(find.text('Đơn · Mang về 12:05'), findsOneWidget);
       await tap(find.text('Thanh toán 3.000 ₫'));
-      expect(api.checkouts[3]['table_id'], false);
-      expect((api.checkouts[3]['lines'] as List).single['id'], 18);
+      expect(shop.of('settle').last['table_id'], false);
+      expect(shop.open, isEmpty);
     });
   }
 

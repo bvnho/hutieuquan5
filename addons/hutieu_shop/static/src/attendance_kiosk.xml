@@ -65,4 +65,15 @@
             </button>
         </xpath>
     </t>
+    <t t-name="hutieu_shop.AttendancePinConfirm"
+       t-inherit="hr_attendance.KioskPinConfirm" t-inherit-mode="extension">
+        <xpath expr="//h5" position="replace">
+            <p class="ht_kiosk_pin_hint text-muted my-0">
+                Nhập mã PIN để <strong t-esc="checkedIn ? 'ra ca' : 'vào ca'"/>
+            </p>
+        </xpath>
+        <xpath expr="//t[@t-esc='btn[0]']" position="attributes">
+            <attribute name="t-esc">btn[0] === 'C' ? 'Xóa' : btn[0]</attribute>
+        </xpath>
+    </t>
 </templates>

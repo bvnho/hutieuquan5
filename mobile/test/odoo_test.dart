@@ -47,4 +47,21 @@ void main() {
       await client.close();
     }
   }, skip: Platform.environment['TEST_ODOO_PASSWORD'] == null);
+
+  test('Kênh tức thời gửi kèm origin và phiên, thiếu thì Odoo từ chối', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final seen = <String, String?>{};
+    server.listen((request) async {
+      if (request.uri.path != '/websocket') return request.response.close(); // đóng app: gỡ phiên
+      seen['origin'] = request.headers.value('origin');
+      seen['cookie'] = request.headers.value('cookie');
+      await (await WebSocketTransformer.upgrade(request)).close();
+    });
+    final api = Odoo(Uri.parse('http://localhost:${server.port}'))..cookie = Cookie('session_id', 'abc');
+    addTearDown(api.close);
+    final socket = await api.connectBus();
+    await socket.close();
+    expect(seen, {'origin': 'http://localhost:${server.port}', 'cookie': 'session_id=abc'});
+  });
 }

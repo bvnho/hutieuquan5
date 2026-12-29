@@ -115,22 +115,27 @@ class HutieuMobileSell(models.Model):
                 raise UserError("Bàn không thuộc quầy này.")
             vals.update(table_id=table.id, customer_count=_integer(guests or 1, 1, 99))
         order = self.create(vals)
-        payment = {"pos_order_id": order.id, "payment_method_id": method.id}
-        order.add_payment(dict(payment, amount=received))
-        if received > total:
-            order.add_payment(dict(payment, amount=total - received, is_change=True))
-        order._compute_prices()
-        if order.amount_total != total or order.amount_paid != total:
-            raise UserError("Tổng tiền trên Odoo đã thay đổi.")
-        order.action_pos_order_paid()
-        stock_order = order.sudo()
-        stock_order._create_order_picking()
-        stock_order._compute_total_cost_in_real_time()
-        order._ensure_access_token()
-        if not order.picking_ids or any(p.state != "done" for p in order.picking_ids):
-            raise UserError("Không xuất được kho. Odoo đã hủy giao dịch.")
+        order._mobile_take_payment(method, total, received)
         session.config_id.notify_synchronisation(session.id, "mobile")
         return order._mobile_receipt_full()
+
+    def _mobile_take_payment(self, method, total, received, token=None):
+        """Ghi tiền thu và tiền thối, chốt đơn, xuất kho."""
+        self.ensure_one()
+        payment = {"pos_order_id": self.id, "payment_method_id": method.id}
+        self.add_payment(dict(payment, amount=received, **({"uuid": token} if token else {})))
+        if received > total:
+            self.add_payment(dict(payment, amount=total - received, is_change=True))
+        self._compute_prices()
+        if self.amount_total != total or self.amount_paid != total:
+            raise UserError("Tổng tiền trên Odoo đã thay đổi.")
+        self.action_pos_order_paid()
+        stock_order = self.sudo()
+        stock_order._create_order_picking()
+        stock_order._compute_total_cost_in_real_time()
+        self._ensure_access_token()
+        if not self.picking_ids or any(p.state != "done" for p in self.picking_ids):
+            raise UserError("Không xuất được kho. Odoo đã hủy giao dịch.")
 
     def _mobile_receipt_full(self):
         self.ensure_one()
@@ -139,7 +144,7 @@ class HutieuMobileSell(models.Model):
             "id": self.id, "number": self.pos_reference or self.name, "total": int(self.amount_total),
             "change": int(self.amount_return), "paid": int(self.amount_paid + self.amount_return),
             "time": tz_date.strftime("%H:%M %d/%m/%Y"), "state": self.state,
-            "table": f"Bàn {self.table_id.table_number}" if "table_id" in self._fields and self.table_id else "Mang về",
+            "table": self._mobile_table_name(),
             "guests": self.customer_count if "customer_count" in self._fields else 0,
             "employee": self.employee_id.name or self.user_id.name,
             "methods": ", ".join(self.payment_ids.filtered(lambda p: not p.is_change).payment_method_id.mapped("name")),
@@ -191,12 +196,15 @@ class HutieuMobileSell(models.Model):
             "others": [{"name": m["name"], "amount": int(m["amount"]), "count": m["number"]}
                        for m in data.get("non_cash_payment_methods", [])],
             "max_diff": data.get("amount_authorized_diff"),
+            "open": len(session.order_ids.filtered(lambda o: o.state == "draft" and o.lines)),
         }
 
     @api.model
     def hutieu_mobile_close(self, session_id, counted_cash, note=""):
         session = self._mobile_closing_session(session_id)
         counted = _integer(counted_cash, 0)
+        # Web mở bàn rồi bỏ đi có thể để lại đơn không món; Odoo tính là đơn chưa trả và không cho đóng ca.
+        session.order_ids.filtered(lambda o: o.state == "draft" and not o.lines).write({"state": "cancel"})
         if session.state == "opened":
             res = session.post_closing_cash_details(counted)
             if not res.get("successful"):

@@ -5,7 +5,7 @@
 # Mật khẩu tài khoản bep / quanly lấy từ biến ODOO_STAFF_PASSWORD (file .env). PIN là số mẫu cho demo, đổi khi dùng thật.
 import os
 
-# Đã tách chi nhánh (tao_chi_nhanh.py) thì nhân viên, quầy thuộc chi nhánh; quản lý xem được cả công ty mẹ.
+# Quản lý và nhân viên chỉ được vào chi nhánh của mình.
 main = env.ref("base.main_company")
 company = env["res.company"].search([("parent_id", "=", main.id), ("name", "=", "Chi nhánh Quận 5")], limit=1) or main
 env = env(context=dict(env.context, allowed_company_ids=(company | main).ids))
@@ -28,7 +28,7 @@ for name, job, pin, role, login in STAFF:
     if login:
         user = Users.search([("login", "=", login)], limit=1)
         vals = {"name": name, "login": login, "lang": "vi_VN", "tz": "Asia/Ho_Chi_Minh",
-                "company_id": company.id, "company_ids": [(6, 0, (company | main if role == "manager" else company).ids)],
+                "company_id": company.id, "company_ids": [(6, 0, company.ids)],
                 "group_ids": [(6, 0, (env.ref("base.group_user") | G(role)).ids)]}
         if staff_pw and not user:  # chỉ đặt lúc tạo; mật khẩu đã đổi được giữ nguyên
             vals["password"] = staff_pw
