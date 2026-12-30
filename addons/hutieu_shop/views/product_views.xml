@@ -29,6 +29,7 @@
                 <filter name="hutieu_topping" string="Topping" domain="[('hutieu_type', '=', 'topping')]"/>
                 <filter name="hutieu_drink" string="Đồ uống" domain="[('hutieu_type', '=', 'drink')]"/>
                 <filter name="hutieu_ingredient" string="Nguyên liệu" domain="[('hutieu_type', 'in', ('ingredient', 'broth'))]"/>
+                <filter name="hutieu_tool" string="Dụng cụ" domain="[('hutieu_type', '=', 'tool')]"/>
                 <filter name="hutieu_tam_het" string="Đang tạm hết" domain="[('ht_tam_het', '=', True)]"/>
                 <separator/>
             </xpath>
@@ -96,6 +97,17 @@
         <field name="view_mode">list,form</field>
         <field name="domain">[('hutieu_type', 'in', ('ingredient', 'broth'))]</field>
         <field name="context">{'default_hutieu_type': 'ingredient', 'default_type': 'consu', 'default_is_storable': True, 'default_available_in_pos': False}</field>
+        <field name="view_ids" eval="[Command.clear(),
+            Command.create({'view_mode': 'list', 'view_id': ref('product_template_ingredient_list_view_hutieu')}),
+            Command.create({'view_mode': 'form'})]"/>
+    </record>
+
+    <record id="action_hutieu_tools" model="ir.actions.act_window">
+        <field name="name">Dụng cụ</field>
+        <field name="res_model">product.template</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('hutieu_type', '=', 'tool')]</field>
+        <field name="context">{'default_hutieu_type': 'tool', 'default_type': 'consu', 'default_is_storable': True, 'default_available_in_pos': False}</field>
         <field name="view_ids" eval="[Command.clear(),
             Command.create({'view_mode': 'list', 'view_id': ref('product_template_ingredient_list_view_hutieu')}),
             Command.create({'view_mode': 'form'})]"/>

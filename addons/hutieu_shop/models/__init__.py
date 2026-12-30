@@ -1,5 +1,6 @@
 from . import product_template
 from . import broth_batch
+from . import branch_transfer
 from . import pos_order_line
 from . import pos_du_lieu
 from . import pos_ton_mon

@@ -9,3 +9,10 @@ access_hutieu_may_cham_cong_manager,hutieu.may.cham.cong manager,model_hutieu_ma
 access_hutieu_pos_tam_het_user,hutieu.pos.tam.het user,model_hutieu_pos_tam_het,base.group_user,1,0,0,0
 access_hutieu_pos_tam_het_pos,hutieu.pos.tam.het pos,model_hutieu_pos_tam_het,point_of_sale.group_pos_user,1,1,1,1
 access_hutieu_pos_tam_het_manager,hutieu.pos.tam.het manager,model_hutieu_pos_tam_het,group_hutieu_manager,1,1,1,1
+access_hutieu_branch_user,hutieu.branch user,model_hutieu_branch,base.group_user,1,0,0,0
+access_hutieu_branch_manager,hutieu.branch manager,model_hutieu_branch,group_hutieu_manager,1,1,1,1
+access_hutieu_branch_transfer_user,hutieu.branch.transfer user,model_hutieu_branch_transfer,base.group_user,1,0,0,0
+access_hutieu_branch_transfer_kitchen,hutieu.branch.transfer kitchen,model_hutieu_branch_transfer,group_hutieu_kitchen,1,1,1,0
+access_hutieu_branch_transfer_manager,hutieu.branch.transfer manager,model_hutieu_branch_transfer,group_hutieu_manager,1,1,1,1
+access_hutieu_branch_transfer_line_user,hutieu.branch.transfer.line user,model_hutieu_branch_transfer_line,base.group_user,1,0,0,0
+access_hutieu_branch_transfer_line_kitchen,hutieu.branch.transfer.line kitchen,model_hutieu_branch_transfer_line,group_hutieu_kitchen,1,1,1,1

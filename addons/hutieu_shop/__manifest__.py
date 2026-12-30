@@ -25,6 +25,7 @@ Quản lý quán hủ tiếu trên Odoo Community
         "data/viet_hoa.xml",
         "views/product_views.xml",
         "views/broth_batch_views.xml",
+        "views/branch_transfer_views.xml",
         "report/sale_report_views.xml",
         "views/staff_views.xml",
         "views/menus.xml",

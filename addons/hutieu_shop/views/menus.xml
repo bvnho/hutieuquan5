@@ -19,6 +19,8 @@
     <menuitem id="menu_hutieu_inventory" name="Kho" parent="menu_hutieu_root" sequence="30" groups="group_hutieu_kitchen"/>
     <menuitem id="menu_hutieu_ingredients" name="Nguyên liệu" parent="menu_hutieu_inventory" action="action_hutieu_ingredients" sequence="10"/>
     <menuitem id="menu_hutieu_stock" name="Tồn kho nguyên liệu" parent="menu_hutieu_inventory" action="action_hutieu_stock" sequence="20"/>
+    <menuitem id="menu_hutieu_tools" name="Dụng cụ" parent="menu_hutieu_inventory" action="action_hutieu_tools" sequence="25"/>
+    <menuitem id="menu_hutieu_branch_transfer" name="Ship nội bộ chi nhánh" parent="menu_hutieu_inventory" action="action_hutieu_branch_transfer" sequence="30"/>
 
     <menuitem id="menu_hutieu_staff" name="Nhân viên" parent="menu_hutieu_root" sequence="35" groups="group_hutieu_manager"/>
     <menuitem id="menu_hutieu_employees" name="Danh sách nhân viên" parent="menu_hutieu_staff" action="action_hutieu_employees" sequence="10"/>

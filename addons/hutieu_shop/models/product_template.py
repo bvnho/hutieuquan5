@@ -7,6 +7,7 @@ HUTIEU_TYPES = [
     ("drink", "Đồ uống"),
     ("ingredient", "Nguyên liệu"),
     ("broth", "Nước lèo"),
+    ("tool", "Dụng cụ"),
 ]
 
 

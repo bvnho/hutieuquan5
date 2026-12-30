@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="hutieu_branch_transfer_view_list" model="ir.ui.view">
+        <field name="name">hutieu.branch.transfer.list</field>
+        <field name="model">hutieu.branch.transfer</field>
+        <field name="arch" type="xml">
+            <list string="Ship nội bộ chi nhánh"
+                  decoration-muted="state == 'cancel'"
+                  decoration-warning="has_discrepancy"
+                  decoration-info="state in ('draft', 'requested')">
+                <field name="name"/>
+                <field name="date"/>
+                <field name="src_branch_id"/>
+                <field name="dest_branch_id"/>
+                <field name="delivery_mode" optional="show"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="shipping_cost" sum="Tổng phí ship" optional="show"/>
+                <field name="has_discrepancy" widget="boolean" string="Chênh lệch" optional="show"/>
+                <field name="amount_total" sum="Tổng giá trị" groups="hutieu_shop.group_hutieu_manager" optional="show"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'draft'"
+                       decoration-warning="state in ('requested', 'shipping')"
+                       decoration-success="state == 'received'"
+                       decoration-danger="has_discrepancy"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hutieu_branch_transfer_view_form" model="ir.ui.view">
+        <field name="name">hutieu.branch.transfer.form</field>
+        <field name="model">hutieu.branch.transfer</field>
+        <field name="arch" type="xml">
+            <form string="Ship nội bộ chi nhánh">
+                <header>
+                    <button name="action_request" string="Gửi yêu cầu" type="object"
+                            invisible="state != 'draft'"
+                            confirm="Gửi yêu cầu xin hàng tới chi nhánh gửi?"/>
+                    <button name="action_ship" string="Xuất giao" type="object" class="btn-primary"
+                            invisible="state not in ('draft', 'requested')"
+                            confirm="Xác nhận xuất giao? Hệ thống sẽ trừ tồn kho của chi nhánh gửi và chuyển sang trạng thái Đang giao."/>
+                    <button name="action_receive" string="Đã nhận" type="object" class="btn-primary"
+                            invisible="state != 'shipping'"
+                            confirm="Xác nhận đã nhận hàng? Hệ thống sẽ nhập số thực nhận vào kho chi nhánh nhận và chốt chênh lệch (nếu có)."/>
+                    <button name="action_cancel" string="Hủy" type="object"
+                            invisible="state not in ('draft', 'requested')"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,requested,shipping,received"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box" groups="hutieu_shop.group_hutieu_manager">
+                        <button name="action_view_out_picking" type="object" class="oe_stat_button" icon="fa-upload"
+                                invisible="not out_picking_id">
+                            <field name="out_picking_id" string="Phiếu xuất" widget="statinfo"/>
+                        </button>
+                        <button name="action_view_in_picking" type="object" class="oe_stat_button" icon="fa-download"
+                                invisible="not in_picking_id">
+                            <field name="in_picking_id" string="Phiếu nhập" widget="statinfo"/>
+                        </button>
+                        <button name="action_view_loss_picking" type="object" class="oe_stat_button" icon="fa-exclamation-triangle"
+                                invisible="not loss_picking_id">
+                            <field name="loss_picking_id" string="Chênh lệch" widget="statinfo"/>
+                        </button>
+                    </div>
+                    <div class="alert alert-warning mb-3" role="alert" invisible="not has_discrepancy">
+                        Phiếu này có chênh lệch giữa SL thực xuất và SL thực nhận. Kiểm tra cột Chênh lệch và Lý do bên dưới.
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group string="Điều chuyển giữa chi nhánh">
+                            <field name="date" readonly="state not in ('draft', 'requested')"/>
+                            <field name="src_branch_id" readonly="state != 'draft'"
+                                   options="{'no_open': True, 'no_create': True}"/>
+                            <field name="dest_branch_id" readonly="state != 'draft'"
+                                   options="{'no_open': True, 'no_create': True}"/>
+                            <field name="src_company_id" invisible="1"/>
+                            <field name="dest_company_id" invisible="1"/>
+                            <field name="request_user_id"/>
+                            <field name="send_user_id" invisible="not send_user_id"/>
+                            <field name="shipped_at" invisible="not shipped_at"/>
+                            <field name="receive_user_id" invisible="not receive_user_id"/>
+                            <field name="received_at" invisible="not received_at"/>
+                        </group>
+                        <group string="Giao hàng &amp; giá trị">
+                            <field name="delivery_mode" readonly="state in ('received', 'cancel')"/>
+                            <field name="carrier_note" placeholder="Ví dụ: Anh Ba (Bếp Q5), Ahamove #1234..."
+                                   readonly="state in ('received', 'cancel')"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="shipping_cost" readonly="state in ('received', 'cancel')"/>
+                            <field name="shipping_payer" invisible="shipping_cost &lt;= 0"
+                                   readonly="state in ('received', 'cancel')"/>
+                            <field name="has_discrepancy" invisible="1"/>
+                            <field name="amount_total" groups="hutieu_shop.group_hutieu_manager"/>
+                            <field name="loss_amount" groups="hutieu_shop.group_hutieu_manager"
+                                   invisible="not has_discrepancy" decoration-danger="loss_amount &gt; 0"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Hàng chuyển" name="lines">
+                            <field name="line_ids" readonly="state in ('received', 'cancel')">
+                                <list editable="bottom">
+                                    <field name="product_id"
+                                           readonly="parent.state not in ('draft', 'requested')"/>
+                                    <field name="uom_id" readonly="1"/>
+                                    <field name="src_available_qty" readonly="1"
+                                           column_invisible="parent.state not in ('draft', 'requested')"/>
+                                    <field name="qty_requested"
+                                           readonly="parent.state not in ('draft', 'requested')"/>
+                                    <field name="qty_sent"
+                                           readonly="parent.state not in ('draft', 'requested')"/>
+                                    <field name="qty_received"
+                                           readonly="parent.state != 'shipping'"
+                                           column_invisible="parent.state in ('draft', 'requested')"/>
+                                    <field name="qty_diff" readonly="1"
+                                           decoration-danger="qty_diff &lt; 0"
+                                           decoration-info="qty_diff &gt; 0"
+                                           column_invisible="parent.state in ('draft', 'requested')"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                    <field name="unit_cost" groups="hutieu_shop.group_hutieu_manager" readonly="1" optional="show"/>
+                                    <field name="amount_total" groups="hutieu_shop.group_hutieu_manager" sum="Tổng" optional="show"/>
+                                    <field name="note" optional="show"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Chênh lệch &amp; ghi chú" name="notes">
+                            <group>
+                                <field name="discrepancy_note"
+                                       placeholder="Bắt buộc nhập nếu SL thực nhận khác SL thực xuất (vd: đổ tràn 0,5L nước lèo trên đường)..."
+                                       readonly="state in ('received', 'cancel')"/>
+                                <field name="note"
+                                       placeholder="Ghi chú thêm cho bếp hoặc tài xế..."
+                                       readonly="state in ('received', 'cancel')"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="hutieu_branch_transfer_view_search" model="ir.ui.view">
+        <field name="name">hutieu.branch.transfer.search</field>
+        <field name="model">hutieu.branch.transfer</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="src_branch_id"/>
+                <field name="dest_branch_id"/>
+                <field name="line_ids" string="Mặt hàng" filter_domain="[('line_ids.product_id', 'ilike', self)]"/>
+                <filter name="requested" string="Chờ xuất" domain="[('state', '=', 'requested')]"/>
+                <filter name="shipping" string="Đang giao" domain="[('state', '=', 'shipping')]"/>
+                <filter name="received" string="Đã nhận" domain="[('state', '=', 'received')]"/>
+                <filter name="discrepancy" string="Có chênh lệch" domain="[('has_discrepancy', '=', True)]"/>
+                <filter name="today" string="Hôm nay" domain="[('date', '&gt;=', context_today().strftime('%Y-%m-%d 00:00:00'))]"/>
+                <separator/>
+                <filter name="date" string="Thời gian" date="date"/>
+                <group>
+                    <filter name="by_src" string="Chi nhánh gửi" context="{'group_by': 'src_branch_id'}"/>
+                    <filter name="by_dest" string="Chi nhánh nhận" context="{'group_by': 'dest_branch_id'}"/>
+                    <filter name="by_state" string="Trạng thái" context="{'group_by': 'state'}"/>
+                    <filter name="by_day" string="Ngày" context="{'group_by': 'date:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_hutieu_branch_transfer" model="ir.actions.act_window">
+        <field name="name">Ship nội bộ chi nhánh</field>
+        <field name="res_model">hutieu.branch.transfer</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Tạo phiếu ship nội bộ đầu tiên</p>
+            <p>Dùng cho nguyên liệu, nồi nước lèo, đồ uống chai/lon và dụng cụ giữa các chi nhánh:
+               bấm "Gửi yêu cầu" nếu chi nhánh nhận xin hàng, hoặc "Xuất giao" nếu bên gửi xuất đi ngay;
+               bên nhận kiểm đếm và bấm "Đã nhận".</p>
+        </field>
+    </record>
+
+    <function model="hutieu.branch" name="_sync_from_warehouses"/>
+</odoo>
