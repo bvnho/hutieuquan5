@@ -62,3 +62,56 @@
         min-block-size: 48px;
     }
 }
+.product.ht-mon-het {
+    background: #e9ecef;
+    border-color: #cdd3d9;
+    color: #3f4854;
+    cursor: not-allowed;
+    filter: grayscale(1);
+
+    .product-img {
+        opacity: .6;
+    }
+
+    .ht-mon-het-label {
+        align-self: start;
+        border-radius: .25rem;
+        background: #d7dce1;
+        color: #28323d;
+        font-size: .75rem;
+        font-weight: 600;
+        margin: 0 .5rem .4rem;
+        padding: .15rem .45rem;
+    }
+}
+
+.product.ht-tam-het .ht-mon-het-label {
+    background: #fff3cd;
+    color: #664d03;
+}
+
+.ht_tam_het_bar {
+    background: var(--ht-header);
+    border-bottom: 1px solid var(--ht-border);
+
+    .btn { min-block-size: 38px; font-weight: 600; }
+    .ht_tam_het_hint { color: var(--ht-blue); }
+}
+
+.product.ht-che-do-tam-het {
+    border: 1px dashed var(--ht-blue);
+
+    .ht_card_tam_het_btn {
+        min-block-size: 36px;
+        font-weight: 600;
+    }
+}
+
+.ht_tam_het_dialog {
+    .ht_tam_het_search, .btn { min-block-size: 44px; }
+    .ht_tam_het_list { max-height: 55vh; overflow-y: auto; }
+    .ht_tam_het_row {
+        background: var(--ht-header);
+        border-color: var(--ht-border) !important;
+    }
+}

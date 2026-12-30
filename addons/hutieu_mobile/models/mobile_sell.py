@@ -43,6 +43,7 @@ class HutieuMobileSell(models.Model):
         if not isinstance(lines, list) or not 1 <= len(lines) <= 100:
             raise UserError("Giỏ hàng phải có từ 1 đến 100 món.")
         menu = {p.id: p for p in products}
+        paused_ids = self.env["hutieu.pos.tam.het"].sudo()._paused_template_ids(self.env.company.id)
         commands, total = [], 0
 
         def add(row, prefix="", note="", uuid=None, dish_uuid=False):
@@ -53,6 +54,8 @@ class HutieuMobileSell(models.Model):
             qty, price = _integer(row.get("qty"), maximum=999), _integer(row.get("price"))
             if not product or product.lst_price != price:
                 raise UserError("Món hoặc giá đã thay đổi. Hãy tải lại quầy.")
+            if product.product_tmpl_id.id in paused_ids:
+                raise UserError(f"{product.display_name} đang tạm hết ở chi nhánh này.")
             subtotal = price * qty
             total += subtotal
             commands.append(Command.create({

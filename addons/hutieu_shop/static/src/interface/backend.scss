@@ -863,6 +863,10 @@ body:has(.o-dropdown--menu:is(.ht_ui_flyout, .ht_ui_counters)) .o_popover:has(.h
     }
 }
 
+.ht_ingredient_stock .o_list_footer:not(:has(button, input, td > span)) {
+    display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
     // :is() không nhận ::before, ::after nên phải ghi riêng
     .ht_ui_rail, .ht_ui_rail *, .ht_ui_rail *::before, .ht_ui_rail *::after { transition: none !important; }

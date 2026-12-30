@@ -72,9 +72,10 @@ class MobilePos(models.Model):
                     "can_open": session.user_id == self.env.user or self.env.user.has_group("point_of_sale.group_pos_manager")}
             try:
                 products, methods = self._mobile_menu(session)
+                paused_ids = self.env["hutieu.pos.tam.het"].sudo()._paused_template_ids(self.env.company.id)
                 item.update(
                     products=[{"id": p.id, "name": p.display_name, "category": p.hutieu_type,
-                               "price": int(p.lst_price)} for p in products],
+                               "price": int(p.lst_price), "paused": p.product_tmpl_id.id in paused_ids} for p in products],
                     methods=[{"id": m.id, "name": m.name, "cash": m.type == "cash"} for m in methods],
                 )
             except UserError as exc:
@@ -165,12 +166,15 @@ class MobilePos(models.Model):
         if not method:
             raise UserError("Phương thức thanh toán không còn khả dụng.")
         menu = {p.id: p for p in products}
+        paused_ids = self.env["hutieu.pos.tam.het"].sudo()._paused_template_ids(self.env.company.id)
         commands = []
         total = 0
         for pid, (qty, price) in basket.items():
             product = menu.get(pid)
             if not product or product.lst_price != price:
                 raise UserError("Món hoặc giá đã thay đổi. Hãy tải lại quầy.")
+            if product.product_tmpl_id.id in paused_ids:
+                raise UserError(f"{product.display_name} đang tạm hết ở chi nhánh này.")
             subtotal = price * qty
             total += subtotal
             commands.append(Command.create({

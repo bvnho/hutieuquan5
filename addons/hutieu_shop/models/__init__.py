@@ -2,6 +2,7 @@ from . import product_template
 from . import broth_batch
 from . import pos_order_line
 from . import pos_du_lieu
+from . import pos_ton_mon
 from . import mobile_pos
 from . import mobile_attendance
 from . import may_cham_cong

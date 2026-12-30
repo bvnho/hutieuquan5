@@ -119,7 +119,7 @@ class HutieuMobileOpenOrder(models.Model):
             "order_id": self.id, "index": max(self.course_ids.mapped("index")) + 1,
         })).id
 
-    def _mobile_write_line(self, row, menu, sent, course, note, dish=None):
+    def _mobile_write_line(self, row, menu, sent, course, note, dish=None, paused_ids=()):
         """Thêm dòng, hoặc sửa dòng cùng uuid."""
         uuid, qty = _uuid(row.get("uuid")), _integer(row.get("qty"), maximum=999)
         line = self.lines.filtered(lambda l: l.uuid == uuid)
@@ -128,6 +128,8 @@ class HutieuMobileOpenOrder(models.Model):
                 raise UserError(f"{line.product_id.display_name}: món này có giá riêng, hãy sửa trên web.")
             if qty < sent.get(uuid, 0):
                 raise UserError(f"{line.product_id.display_name} đã gửi bếp, hãy giảm món trên web.")
+            if qty > line.qty and line.product_id.product_tmpl_id.id in paused_ids:
+                raise UserError(f"{line.product_id.display_name} đang tạm hết ở chi nhánh này.")
             vals = {"qty": qty, "customer_note": note or False}
             vals = {k: v for k, v in vals.items() if line[k] != v}
             if vals:
@@ -139,6 +141,8 @@ class HutieuMobileOpenOrder(models.Model):
         price = _integer(row.get("price"))
         if not product or product.lst_price != price:
             raise UserError("Món hoặc giá đã thay đổi. Hãy tải lại quầy.")
+        if product.product_tmpl_id.id in paused_ids:
+            raise UserError(f"{product.display_name} đang tạm hết ở chi nhánh này.")
         if dish and product.hutieu_type != "topping":
             raise UserError("Topping không có trong thực đơn.")
         self.write({"lines": [Command.create({
@@ -194,18 +198,19 @@ class HutieuMobileOpenOrder(models.Model):
                 **({"table_id": table.id, "customer_count": 1} if table else {}),
             })
         menu, sent = {p.id: p for p in products}, order._mobile_sent()
+        paused_ids = self.env["hutieu.pos.tam.het"].sudo()._paused_template_ids(self.env.company.id)
         course = order._mobile_course() if rows else False
         order._mobile_remove_lines(
             order.lines.filtered(lambda l: l.uuid in removed or l.hutieu_dish_uuid in removed), sent)
         for row in rows:
             note = str(row.get("note") or "").strip()[:200]
-            dish = order._mobile_write_line(row, menu, sent, course, note)
+            dish = order._mobile_write_line(row, menu, sent, course, note, paused_ids=paused_ids)
             toppings = _rows(row.get("toppings") or [], 20)
             keep = {_uuid(t.get("uuid")) for t in toppings}
             order._mobile_remove_lines(
                 order.lines.filtered(lambda l: l.hutieu_dish_uuid == dish.uuid and l.uuid not in keep), sent)
             for topping in toppings:
-                order._mobile_write_line(topping, menu, sent, course, f"Thêm cho {dish.product_id.display_name}", dish)
+                order._mobile_write_line(topping, menu, sent, course, f"Thêm cho {dish.product_id.display_name}", dish, paused_ids=paused_ids)
         if len(order.lines) > 300:
             raise UserError("Đơn quá dài, hãy tách đơn.")
         vals = {}
