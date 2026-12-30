@@ -15,7 +15,7 @@ const TRUOT = { duration: 320, easing: "cubic-bezier(.32, .72, 0, 1)" };
 // Menu gốc được gom theo nhóm việc. "phang" = hiện thẳng các mục con, khỏi bấm mở. Menu lạ rơi vào nhóm cuối.
 const NHOM_MENU = [
     { id: "ngay", ten: _t("Việc hằng ngày"), menu: ["hutieu_shop.menu_hutieu_operations", "hutieu_workspace.workspace_menu"], phang: true },
-    { id: "quan", ten: _t("Quản lý quán"), menu: ["hutieu_shop.menu_hutieu_catalog", "hutieu_shop.menu_hutieu_inventory", "hutieu_shop.menu_hutieu_staff"] },
+    { id: "quan", ten: _t("Quản lý quán"), menu: ["hutieu_shop.menu_hutieu_catalog", "hutieu_shop.menu_hutieu_inventory", "hutieu_shop.menu_hutieu_suppliers", "hutieu_shop.menu_hutieu_staff"] },
     { id: "tien", ten: _t("Tiền và báo cáo"), menu: ["hutieu_payroll_vn.menu_hutieu_payroll", "hutieu_accounting_vn.menu_hutieu_accounting", "hutieu_shop.menu_hutieu_reporting"] },
 ];
 const SECTION_ICONS = {
@@ -26,6 +26,7 @@ const SECTION_ICONS = {
     "hutieu_workspace.workspace_menu": "fa-columns",
     "hutieu_shop.menu_hutieu_catalog": "fa-book",
     "hutieu_shop.menu_hutieu_inventory": "fa-cubes",
+    "hutieu_shop.menu_hutieu_suppliers": "fa-address-book-o",
     "hutieu_shop.menu_hutieu_staff": "fa-users",
     "hutieu_payroll_vn.menu_hutieu_payroll": "fa-money",
     "hutieu_accounting_vn.menu_hutieu_accounting": "fa-calculator",

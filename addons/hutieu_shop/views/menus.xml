@@ -23,6 +23,11 @@
     <menuitem id="menu_hutieu_tools" name="Dụng cụ" parent="menu_hutieu_inventory" action="action_hutieu_tools" sequence="25"/>
     <menuitem id="menu_hutieu_branch_transfer" name="Ship nội bộ chi nhánh" parent="menu_hutieu_inventory" action="action_hutieu_branch_transfer" sequence="30"/>
 
+    <menuitem id="menu_hutieu_suppliers" name="Nhà cung cấp" parent="menu_hutieu_root" sequence="32" groups="group_hutieu_manager"/>
+    <menuitem id="menu_hutieu_supplier_list" name="Danh mục nhà cung cấp" parent="menu_hutieu_suppliers" action="action_hutieu_suppliers" sequence="10"/>
+    <menuitem id="menu_hutieu_supplier_pricelists" name="Bảng giá &amp; So sánh giá" parent="menu_hutieu_suppliers" action="action_hutieu_supplier_pricelists" sequence="20"/>
+    <menuitem id="menu_hutieu_vendor_bills" name="Công nợ nhà cung cấp" parent="menu_hutieu_suppliers" action="action_hutieu_vendor_bills" sequence="30"/>
+
     <menuitem id="menu_hutieu_staff" name="Nhân viên" parent="menu_hutieu_root" sequence="35" groups="group_hutieu_manager"/>
     <menuitem id="menu_hutieu_employees" name="Danh sách nhân viên" parent="menu_hutieu_staff" action="action_hutieu_employees" sequence="10"/>
     <menuitem id="menu_hutieu_attendance" name="Chấm công" parent="menu_hutieu_staff" action="action_hutieu_attendance" sequence="20"/>
@@ -31,4 +36,5 @@
 
     <menuitem id="menu_hutieu_reporting" name="Báo cáo" parent="menu_hutieu_root" sequence="40" groups="group_hutieu_manager"/>
     <menuitem id="menu_hutieu_sale_report" name="Doanh số theo món" parent="menu_hutieu_reporting" action="hutieu_sale_report_action" sequence="10"/>
+    <menuitem id="menu_hutieu_purchase_report" name="Giá nhập &amp; Nguồn hàng" parent="menu_hutieu_reporting" action="hutieu_purchase_report_action" sequence="20"/>
 </odoo>

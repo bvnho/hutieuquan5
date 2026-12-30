@@ -153,6 +153,7 @@
                        decoration-warning="ht_expiry_state == 'soon'"
                        decoration-success="ht_expiry_state == 'ok'"
                        optional="show"/>
+                <field name="ht_lot_supplier_id" string="Nhà cung cấp" optional="show"/>
             </field>
             <field name="product_uom_id" position="attributes">
                 <attribute name="string">Đơn vị tính</attribute>
@@ -197,11 +198,17 @@
         <field name="model">stock.quant</field>
         <field name="inherit_id" ref="stock.quant_search_view"/>
         <field name="arch" type="xml">
+            <xpath expr="//field[@name='product_id']" position="after">
+                <field name="ht_lot_supplier_id" string="Nhà cung cấp"/>
+            </xpath>
             <xpath expr="//filter[@name='negative']" position="after">
                 <separator/>
                 <filter name="ht_expired" string="Đã hết hạn" domain="[('ht_expiry_state', '=', 'expired')]"/>
                 <filter name="ht_expiring_soon" string="Sắp hết hạn" domain="[('ht_expiry_state', '=', 'soon')]"/>
                 <filter name="ht_valid_expiry" string="Còn hạn" domain="[('ht_expiry_state', '=', 'ok')]"/>
+            </xpath>
+            <xpath expr="//group" position="inside">
+                <filter name="groupby_ht_supplier" string="Nhà cung cấp" context="{'group_by': 'ht_lot_supplier_id'}"/>
             </xpath>
         </field>
     </record>
