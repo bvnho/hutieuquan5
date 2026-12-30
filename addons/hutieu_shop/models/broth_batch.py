@@ -263,6 +263,10 @@ class HutieuBrothBatch(models.Model):
                 assigned = 0.0
                 for lot, take in allocs:
                     assigned += take
+                    if not lot:
+                        lot = self.env["stock.lot"]._hutieu_auto_lot(
+                            move.product_id, company=False, prefix="NL-RAW",
+                        )
                     MoveLine.create({
                         "move_id": move.id,
                         "product_id": move.product_id.id,
@@ -271,7 +275,7 @@ class HutieuBrothBatch(models.Model):
                         "location_id": move.location_id.id,
                         "location_dest_id": move.location_dest_id.id,
                         "company_id": production.company_id.id,
-                        "lot_id": lot.id if lot else False,
+                        "lot_id": lot.id,
                         "picked": True,
                     })
                 remainder = qty_needed - assigned
