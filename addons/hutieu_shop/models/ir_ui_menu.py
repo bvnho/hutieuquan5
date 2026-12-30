@@ -10,6 +10,9 @@ HIDDEN_MENU_XMLIDS = (
     "om_magento.om_magento_menu_root",
     "fleet.menu_root",
     "lunch.menu_lunch",
+    "website_slides.website_slides_menu_root",
+    "website_slides.menu_slide_channel_pages",
+    "hr_skills_slides.menu_learnings_training_attendances_elearning",
 )
 
 
