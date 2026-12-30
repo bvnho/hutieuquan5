@@ -52,6 +52,7 @@ class HutieuPosTamHet(models.Model):
             existing.unlink()
             changed = True
         if changed:
+            templates.invalidate_recordset(["ht_tam_het"])
             self.env["pos.config"]._hutieu_notify_tam_het(company)
         return changed
 
