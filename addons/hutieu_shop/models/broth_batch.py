@@ -244,10 +244,58 @@ class HutieuBrothBatch(models.Model):
         production.action_confirm()
         production.qty_producing = production.product_qty
         production._set_qty_producing()
+        if self.product_id.tracking != "none":
+            lot = self.env["stock.lot"]._hutieu_auto_lot(
+                self.product_id, company=False, name=self.name,
+            )
+            production.lot_producing_ids = [Command.set([lot.id])]
+        Quant = self.env["stock.quant"].sudo()
+        MoveLine = self.env["stock.move.line"].sudo()
         for move in production.move_raw_ids:
-            move.quantity = move.product_uom_qty
-        (production.move_raw_ids | production.move_finished_ids).picked = True
-        res = production.with_context(skip_redirection=True, skip_consumption=True, skip_backorder=True).button_mark_done()
+            if move.product_id.tracking != "none":
+                qty_needed = move.product_uom._compute_quantity(
+                    move.product_uom_qty, move.product_id.uom_id, round=False
+                )
+                allocs = Quant._hutieu_pick_fefo_lots(
+                    move.product_id, move.location_id, qty_needed, production.company_id
+                )
+                move.move_line_ids.unlink()
+                assigned = 0.0
+                for lot, take in allocs:
+                    assigned += take
+                    MoveLine.create({
+                        "move_id": move.id,
+                        "product_id": move.product_id.id,
+                        "product_uom_id": move.product_id.uom_id.id,
+                        "quantity": take,
+                        "location_id": move.location_id.id,
+                        "location_dest_id": move.location_dest_id.id,
+                        "company_id": production.company_id.id,
+                        "lot_id": lot.id if lot else False,
+                        "picked": True,
+                    })
+                remainder = qty_needed - assigned
+                if remainder > 1e-6:
+                    fallback_lot = self.env["stock.lot"]._hutieu_auto_lot(
+                        move.product_id, company=False, prefix="NL-RAW",
+                    )
+                    MoveLine.create({
+                        "move_id": move.id,
+                        "product_id": move.product_id.id,
+                        "product_uom_id": move.product_id.uom_id.id,
+                        "quantity": remainder,
+                        "location_id": move.location_id.id,
+                        "location_dest_id": move.location_dest_id.id,
+                        "company_id": production.company_id.id,
+                        "lot_id": fallback_lot.id,
+                        "picked": True,
+                    })
+            else:
+                move.quantity = move.product_uom_qty
+        production.move_raw_ids.picked = True
+        res = production.with_context(
+            skip_redirection=True, skip_consumption=True, skip_backorder=True, skip_expired=True,
+        ).button_mark_done()
         if production.state != "done":
             raise UserError("Không hoàn tất được lệnh sản xuất %s (%s)." % (production.name, res))
         return production

@@ -20,7 +20,7 @@
         <field name="sequence">20</field>
         <field name="privilege_id" ref="res_groups_privilege_hutieu"/>
         <field name="comment">Ghi nhận nồi nước lèo, xem tồn kho nguyên liệu. Không xem giá vốn, báo cáo.</field>
-        <field name="implied_ids" eval="[Command.link(ref('stock.group_stock_user'))]"/>
+        <field name="implied_ids" eval="[Command.link(ref('stock.group_stock_user')), Command.link(ref('stock.group_production_lot'))]"/>
     </record>
 
     <record id="group_hutieu_manager" model="res.groups">

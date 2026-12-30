@@ -110,12 +110,17 @@ class PosConfig(models.Model):
 
         ingredient_ids = {ingredient for recipe in recipes.values() for ingredient in recipe}
         available = dict.fromkeys(ingredient_ids, 0.0)
+        now = fields.Datetime.now()
         for ingredient, on_hand, reserved in config.env["stock.quant"]._read_group(
             [
                 ("company_id", "=", company.id),
                 ("location_id", "child_of", location.id),
                 ("location_id.usage", "=", "internal"),
                 ("product_id", "in", list(ingredient_ids)),
+                "|", "|",
+                ("lot_id", "=", False),
+                ("lot_id.expiration_date", "=", False),
+                ("lot_id.expiration_date", ">=", now),
             ],
             ["product_id"],
             ["quantity:sum", "reserved_quantity:sum"],

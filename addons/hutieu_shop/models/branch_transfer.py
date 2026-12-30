@@ -284,10 +284,15 @@ class HutieuBranchTransfer(models.Model):
         return loc
 
     def _validate_internal_picking(self, company, picking_type, src_loc, dst_loc, moves_data, origin):
-        """Tạo và xác nhận ngay một phiếu chuyển kho (location -> location) qua sudo."""
+        """Tạo và xác nhận ngay một phiếu chuyển kho (location -> location) qua sudo.
+
+        moves_data là danh sách các tuple (product, total_qty, lot_allocs)
+        trong đó lot_allocs là [(lot_record_or_False, qty), ...] hoặc rỗng nếu không theo lô.
+        """
         if not picking_type:
             raise UserError(_("Chi nhánh %s chưa có loại thao tác Chuyển nội bộ.") % company.name)
         Picking = self.env["stock.picking"].sudo().with_company(company)
+        MoveLine = self.env["stock.move.line"].sudo().with_company(company)
         picking = Picking.create({
             "picking_type_id": picking_type.id,
             "location_id": src_loc.id,
@@ -303,14 +308,34 @@ class HutieuBranchTransfer(models.Model):
                     "location_dest_id": dst_loc.id,
                     "company_id": company.id,
                 })
-                for product, qty in moves_data
+                for product, qty, _allocs in moves_data
             ],
         })
         picking.action_confirm()
-        for move in picking.move_ids:
-            move.quantity = move.product_uom_qty
-            move.picked = True
-        picking.with_context(skip_backorder=True).button_validate()
+        alloc_by_move = list(zip(picking.move_ids, moves_data))
+        for move, (product, qty, allocs) in alloc_by_move:
+            if allocs:
+                move.move_line_ids.unlink()
+                for lot, take in allocs:
+                    if take <= EPS:
+                        continue
+                    MoveLine.create({
+                        "move_id": move.id,
+                        "picking_id": picking.id,
+                        "product_id": product.id,
+                        "product_uom_id": product.uom_id.id,
+                        "quantity": take,
+                        "location_id": src_loc.id,
+                        "location_dest_id": dst_loc.id,
+                        "company_id": company.id,
+                        "lot_id": lot.id if lot else False,
+                        "picked": True,
+                    })
+                move.picked = True
+            else:
+                move.quantity = qty
+                move.picked = True
+        picking.with_context(skip_backorder=True, skip_expired=True).button_validate()
         if picking.state != "done":
             raise UserError(_("Không hoàn tất được phiếu kho %s.") % picking.name)
         return picking
@@ -347,18 +372,49 @@ class HutieuBranchTransfer(models.Model):
                 raise AccessError(_("Chỉ nhân viên ở chi nhánh gửi (%s) hoặc Quản lý mới bấm Xuất giao.") % src_comp.name)
             rec._check_branches()
             rec.line_ids._check_product()
+            Quant = self.env["stock.quant"].sudo()
+            Lot = self.env["stock.lot"].sudo()
             moves_data = []
             for line in rec.line_ids:
                 qty_sent = line.qty_sent if line.qty_sent > 0 else line.qty_requested
                 if qty_sent <= 0:
                     continue
                 unit_cost = line.product_id.sudo().with_company(src_comp).standard_price
+                allocs = []
+                primary_lot = line.sudo().lot_id
+                if line.product_id.tracking != "none":
+                    if primary_lot:
+                        primary_lot = Lot._hutieu_make_shared_if_safe(primary_lot)
+                        allocs = [(primary_lot, qty_sent)]
+                    else:
+                        picked = Quant._hutieu_pick_fefo_lots(
+                            line.product_id, src_wh.lot_stock_id, qty_sent, src_comp
+                        )
+                        assigned = 0.0
+                        for lot, take in picked:
+                            if lot:
+                                lot = Lot._hutieu_make_shared_if_safe(lot)
+                                if not primary_lot:
+                                    primary_lot = lot
+                            else:
+                                lot = Lot._hutieu_auto_lot(line.product_id, company=False, prefix="CN")
+                                if not primary_lot:
+                                    primary_lot = lot
+                            allocs.append((lot, take))
+                            assigned += take
+                        rem = qty_sent - assigned
+                        if rem > EPS:
+                            auto_lot = Lot._hutieu_auto_lot(line.product_id, company=False, prefix="CN")
+                            if not primary_lot:
+                                primary_lot = auto_lot
+                            allocs.append((auto_lot, rem))
                 super(HutieuBranchTransferLine, line.sudo()).write({
                     "qty_sent": qty_sent,
                     "qty_received": qty_sent,
                     "unit_cost": unit_cost,
+                    "lot_id": primary_lot.id if primary_lot else False,
                 })
-                moves_data.append((line.product_id, qty_sent))
+                moves_data.append((line.product_id, qty_sent, allocs))
             if not moves_data:
                 raise UserError(_("Nhập ít nhất 1 mặt hàng có SL thực xuất lớn hơn 0."))
             picking = rec._validate_internal_picking(
@@ -397,21 +453,56 @@ class HutieuBranchTransfer(models.Model):
             if has_diff and not (rec.discrepancy_note or "").strip():
                 raise UserError(_("Có chênh lệch giữa SL thực xuất và SL thực nhận. Vui lòng nhập Lý do chênh lệch."))
 
+            # Đọc chính xác các lô đã xuất từ out_picking_id để giữ nguyên số lô & hạn sử dụng khi nhận.
+            shipped_lots_by_prod = {}
+            for ml in rec.sudo().out_picking_id.move_line_ids:
+                shipped_lots_by_prod.setdefault(ml.product_id.id, []).append([ml.lot_id, ml.quantity])
+
+            Lot = self.env["stock.lot"].sudo()
+
+            def pop_shipped_lots(product, qty_needed):
+                if product.tracking == "none":
+                    return []
+                pool = shipped_lots_by_prod.get(product.id, [])
+                result = []
+                rem = qty_needed
+                for entry in pool:
+                    if rem <= EPS:
+                        break
+                    if entry[1] <= EPS:
+                        continue
+                    take = min(rem, entry[1])
+                    lot = Lot._hutieu_make_shared_if_safe(entry[0]) if entry[0] else False
+                    result.append((lot, take))
+                    entry[1] -= take
+                    rem -= take
+                if rem > EPS:
+                    fallback = (pool[-1][0] if pool and pool[-1][0] else Lot._hutieu_auto_lot(product, company=False, prefix="CN"))
+                    result.append((fallback, rem))
+                return result
+
             in_moves = []
             shortage_by_loss = {}
             surplus_by_loss = {}
             for line in rec.line_ids:
                 if line.qty_received < 0:
                     raise ValidationError(_("Số lượng thực nhận không được âm."))
-                if line.qty_received > EPS:
-                    in_moves.append((line.product_id, line.qty_received))
                 diff = line.qty_sent - line.qty_received
+                if line.qty_received > EPS:
+                    recv_allocs = pop_shipped_lots(line.product_id, line.qty_received)
+                    in_moves.append((line.product_id, line.qty_received, recv_allocs))
                 if diff > EPS:
                     loss_loc = rec._get_loss_location(line.product_id, src_comp)
-                    shortage_by_loss.setdefault(loss_loc, []).append((line.product_id, diff))
+                    loss_allocs = pop_shipped_lots(line.product_id, diff)
+                    shortage_by_loss.setdefault(loss_loc, []).append((line.product_id, diff, loss_allocs))
                 elif diff < -EPS:
                     loss_loc = rec._get_loss_location(line.product_id, src_comp)
-                    surplus_by_loss.setdefault(loss_loc, []).append((line.product_id, -diff))
+                    surplus_qty = -diff
+                    surplus_lot = line.sudo().lot_id
+                    if line.product_id.tracking != "none" and not surplus_lot:
+                        surplus_lot = Lot._hutieu_auto_lot(line.product_id, company=False, prefix="CN")
+                    surplus_allocs = [(surplus_lot, surplus_qty)] if line.product_id.tracking != "none" else []
+                    surplus_by_loss.setdefault(loss_loc, []).append((line.product_id, surplus_qty, surplus_allocs))
 
             loss_picking = False
             for loss_loc, moves_data in surplus_by_loss.items():
@@ -492,6 +583,12 @@ class HutieuBranchTransferLine(models.Model):
     product_id = fields.Many2one(
         "product.product", "Mặt hàng", required=True, domain=TRANSFER_PRODUCT_DOMAIN,
     )
+    lot_id = fields.Many2one(
+        "stock.lot", "Số lô",
+        domain="[('product_id', '=', product_id)]",
+        help="Để trống để hệ thống tự chọn lô còn hạn gần hết hạn nhất (FEFO).",
+    )
+    expiration_date = fields.Datetime(related="lot_id.expiration_date", string="Hạn sử dụng")
     uom_id = fields.Many2one(related="product_id.uom_id", string="Đơn vị")
     src_available_qty = fields.Float(
         "Tồn kho gửi", digits="Product Unit", compute="_compute_src_available_qty",
@@ -522,15 +619,21 @@ class HutieuBranchTransferLine(models.Model):
             if line.transfer_id.state in ("draft", "requested"):
                 line.qty_sent = line.qty_requested
 
-    @api.depends("product_id", "transfer_id.src_branch_id")
+    @api.depends("product_id", "lot_id", "transfer_id.src_branch_id")
     def _compute_src_available_qty(self):
         Quant = self.env["stock.quant"].sudo()
+        now = fields.Datetime.now()
         for line in self:
             loc = line.transfer_id.sudo().src_branch_id.warehouse_id.lot_stock_id
             if not line.product_id or not loc:
                 line.src_available_qty = 0.0
                 continue
-            quants = Quant.search([("product_id", "=", line.product_id.id), ("location_id", "=", loc.id)])
+            domain = [("product_id", "=", line.product_id.id), ("location_id", "=", loc.id)]
+            if line.sudo().lot_id:
+                domain.append(("lot_id", "=", line.sudo().lot_id.id))
+            else:
+                domain += ["|", "|", ("lot_id", "=", False), ("lot_id.expiration_date", "=", False), ("lot_id.expiration_date", ">=", now)]
+            quants = Quant.search(domain)
             line.src_available_qty = sum(quants.mapped("available_quantity"))
 
     @api.depends(

@@ -1,4 +1,5 @@
 from . import product_template
+from . import stock_expiry
 from . import broth_batch
 from . import branch_transfer
 from . import pos_order_line
