@@ -47,9 +47,12 @@ def _():
 @buoc("bán tại bàn (tiền mặt) và mang về (thẻ), trừ kho chi nhánh, đóng ca")
 def _():
     # khởi tạo trong ngữ cảnh người bán; đóng ca bằng quản lý
+    # món mẫu có định lượng đã ẩn khỏi quầy, bật lại trong bài thử để kiểm việc trừ kho
+    mau = env.ref("hutieu_shop.dish_nam_vang")
+    mau.available_in_pos = True
     P = nhu(ban, "pos.order")
     quay = P.hutieu_mobile_counters()[0]
-    mon = next(p for p in quay["products"] if p["category"] == "dish")
+    mon = next(p for p in quay["products"] if p["id"] == mau.id)
     them = next(p for p in quay["products"] if p["category"] == "topping")
     tien = next(m for m in quay["methods"] if m["cash"])
     the = next(m for m in quay["methods"] if not m["cash"])
@@ -70,7 +73,7 @@ def _():
     assert P.hutieu_mobile_orders()["count"] >= 2  # bản sao có thể đã có đơn trong ngày
     Q = nhu(quanly, "pos.order")
     dem = Q.hutieu_mobile_closing(quay["id"])
-    assert dem["cash_expected"] == 500000 + tong, dem
+    assert dem["cash_expected"] == dem["cash_opening"] + tong, dem  # ca trong bản sao có thể mở sẵn
     Q.hutieu_mobile_close(quay["id"], dem["cash_expected"])
     ca = env["pos.session"].browse(quay["id"])
     assert ca.state == "closed" and ca.move_id.company_id == branch and ca.move_id.state == "posted"

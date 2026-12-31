@@ -7,6 +7,8 @@ assert env.cr.dbname.startswith("hutieu_mobile_test_")
 user = env["res.users"].search([("login", "=", "quanly")], limit=1)
 env = env(context=dict(env.context, allowed_company_ids=user.company_id.ids))  # tồn kho xem theo chi nhánh của quầy
 user = user.with_env(env)
+# món mẫu có định lượng đã ẩn khỏi quầy, bật lại trong bài thử để kiểm việc trừ kho
+env.ref("hutieu_shop.dish_nam_vang").available_in_pos = True
 pos = env["pos.order"].with_user(user)
 counter = pos.hutieu_mobile_counters()[0]
 if counter["state"] != "opened":

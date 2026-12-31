@@ -53,8 +53,9 @@ class MobilePos(models.Model):
             *domain, ("hutieu_type", "in", ["dish", "drink", "topping"]),
             ("type", "=", "consu"), ("taxes_id", "=", False),
         ])
+        # Đồ uống theo dõi lô vẫn bán được: máy chủ tự trừ lô còn hạn (stock_expiry.py). Chỉ hàng có số sê-ri là không.
         products = templates.product_variant_ids.filtered(
-            lambda p: p.tracking == "none" and p.lst_price > 0 and p.lst_price == int(p.lst_price)
+            lambda p: p.tracking != "serial" and p.lst_price > 0 and p.lst_price == int(p.lst_price)
         )
         # Món chưa có định lượng vẫn bán được như POS web, chỉ là chưa trừ kho nguyên liệu.
         return products, methods

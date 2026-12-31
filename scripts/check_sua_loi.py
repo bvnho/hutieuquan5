@@ -355,8 +355,12 @@ def canh_bep():
     p.action_confirm()
     env.invalidate_all()
     p.move_ids.quantity = 3
+    if sp.tracking == "lot":  # nguyên liệu theo dõi lô, hạn dùng: nhập kho phải ghi số lô
+        p.move_ids.move_line_ids.lot_name = "THU-LO-1"
     p.move_ids.picked = True
-    p.button_validate()
+    hoi = p.button_validate()
+    if isinstance(hoi, dict) and hoi.get("res_model") == "expiry.picking.confirmation":  # lô tới ngày loại bỏ: Odoo hỏi lại
+        vai(bep, "expiry.picking.confirmation").with_context(hoi["context"]).create({}).process()
     assert p.state == "done" and abs(p.move_ids.sudo().value - 150000) < 1, p.move_ids.sudo().value
     env.invalidate_all()
     assert vai(bep, "stock.quant").search([("product_id", "=", sp.id)]).mapped("quantity")
