@@ -1,7 +1,7 @@
 {
     "name": "Helpdesk, Kế hoạch, Lịch hẹn",
     "summary": "Ba app riêng như Odoo: Helpdesk (đội, giai đoạn, SLA), Kế hoạch (ca, vai trò, mẫu ca), Lịch hẹn (loại lịch hẹn, đặt bàn)",
-    "version": "19.0.2.1.0",
+    "version": "19.0.2.2.0",
     "depends": ["hutieu_shop", "mail"],
     "author": "Hủ tiếu Quận 5",
     "license": "LGPL-3",

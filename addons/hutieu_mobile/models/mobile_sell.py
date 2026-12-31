@@ -209,6 +209,8 @@ class HutieuMobileSell(models.Model):
             res = session.post_closing_cash_details(counted)
             if not res.get("successful"):
                 raise UserError(res.get("message") or "Chưa đóng được ca.")
+            note = str(note or "").strip()
+            session._hutieu_check_cash_note(note)
             session.update_closing_control_state_session((note or "Đóng ca từ ứng dụng di động")[:500])
         res = session.close_session_from_ui()
         if not res.get("successful"):

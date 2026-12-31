@@ -715,4 +715,9 @@
     <menuitem id="appointment_report" name="Phân tích lịch hẹn" parent="appointment_reporting" action="action_appointment_report" sequence="10"/>
     <menuitem id="appointment_config" name="Cấu hình" parent="appointment_app" sequence="90" groups="hutieu_shop.group_hutieu_manager"/>
     <menuitem id="appointment_config_type" name="Loại lịch hẹn" parent="appointment_config" action="action_appointment_type_config" sequence="10"/>
+
+    <!-- Lối vào từ menu Quán hủ tiếu: dùng chung action nên cùng dữ liệu với hai app ở trên -->
+    <menuitem id="menu_hutieu_shift" name="Lịch ca" parent="hutieu_shop.menu_hutieu_staff" action="action_shift" sequence="15"/>
+    <menuitem id="menu_hutieu_appointment" name="Lịch hẹn" parent="hutieu_shop.menu_hutieu_operations" action="action_appointment" sequence="40"
+              groups="hutieu_shop.group_hutieu_cashier"/>
 </odoo>

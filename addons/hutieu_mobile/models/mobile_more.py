@@ -390,7 +390,9 @@ class HutieuMobileMore(models.AbstractModel):
             raise UserError("Không tìm thấy nhân viên.")
         company = self.env.company
         use_pin = "attendance_kiosk_use_pin" in company._fields and company["attendance_kiosk_use_pin"]
-        if use_pin and emp.pin and str(pin or "") != emp.pin:
+        if use_pin and not emp.pin:
+            raise UserError(f"{emp.name} chưa có mã PIN. Nhờ quản lý đặt mã PIN trong hồ sơ nhân viên.")
+        if use_pin and str(pin or "") != emp.pin:
             raise UserError("Mã PIN không đúng.")
         emp._attendance_action_change({"browser": "app", "mode": "kiosk"})
         return {"name": emp.name, "in": emp.attendance_state == "checked_in",

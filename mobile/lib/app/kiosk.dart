@@ -40,7 +40,11 @@ class _KioskPageState extends State<KioskPage> {
 
   Future<void> tap(RowData e) async {
     String pin = '';
-    if (data?['use_pin'] == true && e['has_pin'] == true) {
+    if (data?['use_pin'] == true && e['has_pin'] != true) {
+      toast(context, '${e['name']} chưa có mã PIN. Nhờ quản lý đặt mã PIN trong hồ sơ nhân viên.');
+      return;
+    }
+    if (data?['use_pin'] == true) {
       final entered = await showDialog<String>(context: context, builder: (_) => _PinDialog(name: '${e['name']}'));
       if (entered == null) return;
       pin = entered;
@@ -76,9 +80,9 @@ class _KioskPageState extends State<KioskPage> {
           ? (error.isEmpty ? const Center(child: CircularProgressIndicator()) : ErrorBox(error, onRetry: load))
           : GridView.builder(
               padding: const EdgeInsets.all(12),
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 180,
-                mainAxisExtent: 150,
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: MediaQuery.textScalerOf(context).scale(180), // chữ to thì ít cột hơn
+                mainAxisExtent: 108 + MediaQuery.textScalerOf(context).scale(72), // ảnh + tên hai dòng + trạng thái
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
               ),
@@ -97,9 +101,17 @@ class _KioskPageState extends State<KioskPage> {
                         child: Text('${e['name']}'.characters.first, style: const TextStyle(color: Colors.white, fontSize: 22)),
                       ),
                       const SizedBox(height: 8),
-                      Text('${e['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
                       Text(
-                        inShift ? '● Đang trong ca' : 'Ngoài ca',
+                        '${e['name']}',
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        inShift ? '● Trong ca' : 'Ngoài ca',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12, color: inShift ? successGreen : brandMuted),
                       ),
                     ],

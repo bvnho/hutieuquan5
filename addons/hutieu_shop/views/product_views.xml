@@ -8,6 +8,10 @@
             <xpath expr="//field[@name='categ_id']" position="after">
                 <field name="hutieu_type"/>
             </xpath>
+            <!-- giá vốn: ô và nhãn do models/gia_von.py gỡ, còn chữ "mỗi kg" phía sau -->
+            <xpath expr="//div[@name='standard_price_uom']" position="attributes">
+                <attribute name="groups">hutieu_shop.group_hutieu_manager,base.group_system,account.group_account_readonly,account.group_account_invoice</attribute>
+            </xpath>
         </field>
     </record>
 

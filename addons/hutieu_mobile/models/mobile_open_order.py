@@ -92,6 +92,10 @@ class HutieuMobileOpenOrder(models.Model):
             "lines": lines,
         }
 
+    def _mobile_seen(self):
+        """{uuid dòng: [món, số lượng, giá]} của cả món lẫn topping, cùng dạng với "seen" app gửi khi thu tiền."""
+        return {l.uuid: [l.product_id.id, l.qty, int(l.price_unit)] for l in self.lines}
+
     def _mobile_table_name(self):
         if self.table_id:
             return f"Bàn {self.table_id.table_number}"
@@ -149,12 +153,15 @@ class HutieuMobileOpenOrder(models.Model):
         })]})
         return self.lines.filtered(lambda l: l.uuid == uuid)
 
-    def _mobile_remove_lines(self, lines, sent):
+    def _mobile_check_removable(self, lines, sent):
         for line in lines:
             if self._mobile_line_locked(line):
                 raise UserError(f"{line.product_id.display_name}: món này có giá riêng, hãy sửa trên web.")
             if sent.get(line.uuid):
                 raise UserError(f"{line.product_id.display_name} đã gửi bếp, hãy bỏ món trên web.")
+
+    def _mobile_remove_lines(self, lines, sent):
+        self._mobile_check_removable(lines, sent)
         lines.unlink()
 
     @api.model
@@ -230,11 +237,38 @@ class HutieuMobileOpenOrder(models.Model):
                                  allowed_company_ids=[self.env.company.id])
 
     @api.model
+    def _mobile_cancel(self, session, uuid, changes):
+        """Bỏ hết món là hủy đơn: giữ món lại trong đơn đã hủy để quản lý xem. Trả False khi đây chỉ là sửa đơn."""
+        removed = set((changes.get("removed") or [])[:200])
+        order = self._mobile_find_open(session, _uuid(uuid), False, [])
+        if not removed or changes.get("lines") or not order or order.state != "draft" or not order.lines:
+            return False
+        uuids = set(order.lines.mapped("uuid"))
+        left = order.lines.filtered(lambda l: l.uuid not in removed and not (
+            l.hutieu_dish_uuid in removed and l.hutieu_dish_uuid in uuids))
+        reason = str(changes.get("cancel_reason") or "").strip()
+        if left:
+            if reason:
+                raise UserError("Đơn vừa có món thêm từ máy khác. Hãy xem lại rồi hủy.")
+            return False
+        order._mobile_check_removable(order.lines, order._mobile_sent())
+        order.hutieu_cancel_note(reason or "Không ghi lý do (ứng dụng bản cũ)")
+        order.write({"state": "cancel"})
+        order._mobile_touch()
+        session.config_id.notify_synchronisation(session.id, "mobile")
+        return True
+
+    @api.model
     def hutieu_mobile_save_order(self, session_id, uuid, table_id=False, changes=None):
-        """Lưu đơn chưa thanh toán. {"order": …} hoặc {"closed": "paid"|"cancel"} khi đơn không còn mở."""
+        """Lưu đơn chưa thanh toán. {"order": …} hoặc {"closed": "paid"|"cancel"} khi đơn không còn mở.
+
+        changes["cancel_reason"]: lý do khi thu ngân hủy đơn, đi cùng "removed" là mọi món đang thấy.
+        """
         self._mobile_authorize()
         self = self._mobile_clean_env()
         session = self._mobile_session(session_id, "opened")
+        if isinstance(changes, dict) and self._mobile_cancel(session, uuid, changes):
+            return {"closed": "cancel"}
         order = self._mobile_apply(session, self._mobile_menu(session)[0], uuid, table_id, changes or {})
         if not order:
             return {"closed": "cancel"}
@@ -252,7 +286,10 @@ class HutieuMobileOpenOrder(models.Model):
 
     @api.model
     def hutieu_mobile_settle(self, session_id, uuid, changes, token, total, method_id, received, table_id=False):
-        """Tính tiền đơn dùng chung. token là mã lần thu tiền: gửi lại đúng mã thì trả lại biên nhận cũ."""
+        """Tính tiền đơn dùng chung. token là mã lần thu tiền: gửi lại đúng mã thì trả lại biên nhận cũ.
+
+        changes["seen"]: những món thu ngân đang nhìn thấy. Khác với đơn thật thì dừng, kể cả khi tổng tiền vẫn bằng.
+        """
         self._mobile_authorize()
         self = self._mobile_clean_env()
         _uuid(token)
@@ -278,7 +315,7 @@ class HutieuMobileOpenOrder(models.Model):
             raise UserError("Đơn chưa có món.")
         if order.is_refund or order.payment_ids:
             raise UserError("Đơn này đang được thu tiền hoặc trả hàng trên web. Hãy xử lý trên web.")
-        if order.amount_total != total:
+        if order.amount_total != total or ("seen" in changes and changes["seen"] != order._mobile_seen()):
             raise UserError("Đơn vừa có thay đổi từ máy khác. Hãy xem lại món và số tiền.")
         if received < total or (method.type != "cash" and received != total):
             raise UserError("Số tiền nhận không khớp với đơn hàng.")

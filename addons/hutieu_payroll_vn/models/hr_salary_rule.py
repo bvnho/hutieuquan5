@@ -21,3 +21,14 @@ class HrSalaryRule(models.Model):
                 debit, credit = VN_ACCOUNTS[rule.code]
                 rule.write({"account_debit": acc(debit).id, "account_credit": acc(credit).id})
         return True
+
+    @api.model
+    def _hutieu_tai_khoan_chi_nhanh(self):
+        """Tài khoản Nợ/Có lưu riêng từng công ty. Chi nhánh chưa đặt thì lấy theo công ty mẹ, không thì phiếu lương
+        của chi nhánh chốt xong mà không sinh bút toán nào. Chỗ đã đặt riêng giữ nguyên."""
+        for branch in self.env["res.company"].search([("parent_id", "!=", False)]):
+            for rule in self.search([("company_id", "parent_of", branch.id)]):
+                goc, rieng = rule.with_company(branch.root_id), rule.with_company(branch)
+                if not rieng.account_debit and not rieng.account_credit and (goc.account_debit or goc.account_credit):
+                    rieng.write({"account_debit": goc.account_debit.id, "account_credit": goc.account_credit.id})
+        return True

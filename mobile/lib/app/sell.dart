@@ -309,13 +309,14 @@ class _SellPageState extends State<SellPage>
 
   void _closedElsewhere(OpenOrder order, String how) {
     final what = how == 'paid' ? 'đã thanh toán' : how == 'cancel' ? 'đã hủy' : 'đã thanh toán hoặc hủy';
+    final cancelledHere = how != 'paid' && order.cancelReason != null;
     final name = order.name;
     final wasSaved = order.saved;
     if (order.detach()) {
-      error = '$name $what ở máy khác. Món vừa thêm được giữ thành đơn mới.';
+      error = '$name ${cancelledHere ? 'đã hủy' : '$what ở máy khác'}. Món vừa thêm được giữ thành đơn mới.';
     } else {
       if (wasSaved && identical(order, current) && order.uuid != pendingOrder) {
-        if (how != 'cancel' || !order.cancelledHere) error = '$name $what ở máy khác.';
+        if (!cancelledHere) error = '$name $what ở máy khác.';
       }
       _drop(order);
     }
@@ -1152,6 +1153,7 @@ class _CartPageState extends State<_CartPage> {
   bool busy = false;
   bool awaitingRecovery = false;
   String error = '';
+  static const notSaved = 'Chưa lưu được lên Odoo. Đơn vẫn giữ trên máy này và sẽ tự gửi lại khi có mạng.';
 
   OpenOrder get order => widget.order;
   List<CartLine> get cart => order.lines;
@@ -1171,7 +1173,9 @@ class _CartPageState extends State<_CartPage> {
   void _changed() {
     if (!mounted) return;
     if (note.text.trim() != order.note.trim()) note.text = order.note;
-    setState(() {});
+    setState(() {
+      if (error == notSaved && !order.dirty) error = ''; // đã tự gửi lại xong
+    });
   }
 
   @override
@@ -1186,10 +1190,17 @@ class _CartPageState extends State<_CartPage> {
   final messengerKey = GlobalKey<ScaffoldMessengerState>();
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? undoBar;
 
+  /// Đơn đã lưu mà bỏ nốt món cuối thì là hủy đơn, phải có lý do.
+  bool isLast(CartLine line) => order.saved && cart.length == 1 && identical(cart.first, line);
+
   /// Xóa món, có nút hoàn tác đưa về đúng chỗ cũ.
   void removeLine(CartLine line) {
     final at = cart.indexOf(line);
     if (at < 0) return;
+    if (isLast(line)) {
+      cancel();
+      return;
+    }
     cart.removeAt(at);
     widget.onEdited();
     final messenger = messengerKey.currentState!..hideCurrentSnackBar();
@@ -1270,23 +1281,22 @@ class _CartPageState extends State<_CartPage> {
     if (ok) {
       Navigator.of(context).pop({'saved': true});
     } else {
-      setState(() => error = 'Chưa lưu được lên Odoo. Đơn vẫn giữ trên máy này và sẽ tự gửi lại khi có mạng.');
+      setState(() => error = notSaved);
     }
   }
 
   Future<void> cancel() async {
-    final sure = await confirmBox(
-      context,
-      'Hủy đơn này?',
-      '${order.name} · ${money(total)}\nĐơn sẽ bị hủy trên cả web và các máy khác.',
-      'Hủy đơn',
-      true,
-      'Giữ đơn',
+    final reason = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => _CancelSheet(what: '${order.name} · ${money(total)}'),
     );
-    if (!sure || !mounted || locked) return;
+    if (reason == null || !mounted || locked) return;
     undoBar?.close();
     cart.clear();
-    order.cancelledHere = true;
+    order.cancelReason = reason;
     widget.onEdited();
     setState(() => busy = true);
     await widget.onSave();
@@ -1308,10 +1318,10 @@ class _CartPageState extends State<_CartPage> {
       error = '';
     });
     order.settling = true; // từ đây không ghép, không tự lưu: gửi đúng những gì đang thấy
-    final shown = total;
+    final shown = jsonEncode(order.seen);
     await order.saving;
     widget.onSettling();
-    if (!mounted || total != shown) {
+    if (!mounted || jsonEncode(order.seen) != shown) {
       order.settling = false;
       if (mounted) {
         setState(() {
@@ -1325,7 +1335,7 @@ class _CartPageState extends State<_CartPage> {
       'session_id': widget.counter['id'],
       'uuid': order.uuid,
       'table_id': order.tableId ?? false,
-      'changes': order.changes(),
+      'changes': {...order.changes(), 'seen': order.seen},
       'token': saleId(),
       'total': total,
       'method_id': method!['id'],
@@ -1406,6 +1416,11 @@ class _CartPageState extends State<_CartPage> {
                   ],
                 ),
               ),
+              confirmDismiss: (_) async {
+                if (!isLast(l)) return true;
+                cancel();
+                return false;
+              },
               onDismissed: (_) => removeLine(l),
               child: Panel(
               padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
@@ -1648,6 +1663,86 @@ class _OrdersListState extends State<_OrdersList> {
 }
 
 // ============================================================ mở / đóng ca
+class _CancelSheet extends StatefulWidget {
+  final String what;
+  const _CancelSheet({required this.what});
+  @override
+  State<_CancelSheet> createState() => _CancelSheetState();
+}
+
+/// Hỏi lý do hủy đơn: chạm một lý do có sẵn là đủ, chỉ "Khác" mới phải gõ.
+class _CancelSheetState extends State<_CancelSheet> {
+  static const reasons = ['Khách đổi ý', 'Khách về', 'Ghi nhầm', 'Hết món', other];
+  static const other = 'Khác';
+  final typed = TextEditingController();
+  String? picked;
+
+  String get reason => picked == other ? typed.text.trim() : picked ?? '';
+
+  @override
+  void dispose() {
+    typed.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 12 + MediaQuery.paddingOf(context).bottom),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Hủy đơn này?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+          Text('${widget.what}\nĐơn sẽ bị hủy trên cả web và các máy khác.', style: TextStyle(color: brandMuted)),
+          const SizedBox(height: 16),
+          const Text('Lý do hủy', style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final r in reasons)
+                ChoiceChip(label: Text(r), selected: picked == r, onSelected: (_) => setState(() => picked = r)),
+            ],
+          ),
+          if (picked == other) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: typed,
+              autofocus: true,
+              maxLength: 120,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(labelText: 'Lý do khác', isDense: true),
+            ),
+          ],
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Giữ đơn'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: errorFill, minimumSize: const Size.fromHeight(50)),
+                  onPressed: reason.isEmpty ? null : () => Navigator.pop(context, reason),
+                  child: const Text('Hủy đơn'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _ShiftPanel extends StatefulWidget {
   final Odoo api;
   final RowData counter;
@@ -1697,10 +1792,22 @@ class _ShiftPanelState extends State<_ShiftPanel> {
     }
   }
 
+  /// Tiền đếm được lệch với tiền phải có bao nhiêu; null khi chưa nhập hoặc chưa tải xong tổng kết.
+  int? get diff {
+    final counted = int.tryParse(cash.text), expected = summary?['cash_expected'] as int?;
+    return !opened || counted == null || expected == null ? null : counted - expected;
+  }
+
+  bool get off => (diff ?? 0) != 0;
+
   Future<void> act() async {
     final amount = int.tryParse(cash.text);
     if (amount == null) {
       setState(() => error = 'Nhập số tiền mặt.');
+      return;
+    }
+    if (off && note.text.trim().isEmpty) {
+      setState(() => error = 'Két ${diff! > 0 ? 'thừa' : 'thiếu'} ${money(diff!.abs())}. Hãy ghi chú lý do rồi đóng ca.');
       return;
     }
     final ok = await confirmBox(
@@ -1737,7 +1844,7 @@ class _ShiftPanelState extends State<_ShiftPanel> {
   @override
   Widget build(BuildContext context) {
     final s = summary;
-    final diff = s == null || cash.text.isEmpty ? null : (int.tryParse(cash.text) ?? 0) - (s['cash_expected'] as int);
+    final diff = this.diff;
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
       children: [
@@ -1787,7 +1894,7 @@ class _ShiftPanelState extends State<_ShiftPanel> {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
-              diff > 0 ? 'Dư ${money(diff)}' : 'Thiếu ${money(-diff)}',
+              diff > 0 ? 'Thừa ${money(diff)}' : 'Thiếu ${money(-diff)}',
               style: TextStyle(color: diff > 0 ? successGreen : errorRed, fontWeight: FontWeight.bold),
             ),
           ),
@@ -1796,7 +1903,10 @@ class _ShiftPanelState extends State<_ShiftPanel> {
           TextField(
             controller: note,
             maxLength: 300,
-            decoration: const InputDecoration(labelText: 'Ghi chú đóng ca (không bắt buộc)', isDense: true),
+            decoration: InputDecoration(
+              labelText: off ? 'Ghi chú lý do lệch (bắt buộc)' : 'Ghi chú đóng ca (không bắt buộc)',
+              isDense: true,
+            ),
           ),
         ],
         if (error.isNotEmpty) Text(error, style: TextStyle(color: errorRed)),

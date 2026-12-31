@@ -151,10 +151,129 @@ void main() {
     await tap(tester, find.text('Giữ đơn'));
     expect(shop.open.length, 1);
     await tap(tester, find.byTooltip('Hủy đơn'));
+    await tap(tester, find.text('Khách đổi ý'));
     await tap(tester, find.text('Hủy đơn').last);
     expect(shop.open, isEmpty);
+    expect(shop.orders.values.single['reason'], 'Khách đổi ý');
+    expect((shop.orders.values.single['lines'] as Map).length, 1);
     expect(find.textContaining('máy khác'), findsNothing);
     expect(chip('Bàn 1  '), findsNothing);
+  });
+
+  testWidgets('Chưa chọn lý do thì chưa hủy được; lý do khác phải gõ', (tester) async {
+    await other(dish);
+    await show(tester);
+    await tap(tester, chip('Bàn 1'));
+    await tap(tester, bar);
+    await tap(tester, find.byTooltip('Hủy đơn'));
+    final button = find.ancestor(of: find.text('Hủy đơn'), matching: find.byType(FilledButton));
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    await tap(tester, find.text('Khác'));
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    await tester.enterText(find.widgetWithText(TextField, 'Lý do khác'), 'Trời mưa');
+    await tester.pumpAndSettle();
+    await tap(tester, button);
+    expect(shop.orders.values.single['reason'], 'Trời mưa');
+  });
+
+  testWidgets('Xóa món cuối của đơn đã lưu là hủy đơn: hỏi lý do, không báo "ở máy khác"', (tester) async {
+    await other(dish);
+    await show(tester);
+    await tap(tester, chip('Bàn 1'));
+    await tap(tester, bar);
+    await tap(tester, find.byIcon(Icons.delete_outline).last);
+    expect(find.text('Khách đổi ý'), findsOneWidget);
+    await tap(tester, find.text('Giữ đơn'));
+    expect(find.text('Nam Vang'), findsWidgets);
+    await tester.drag(find.text('Nam Vang').last, const Offset(-380, 0));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Ghi nhầm'));
+    await tap(tester, find.text('Hủy đơn').last);
+    await tester.pump(const Duration(seconds: 9));
+    await tester.pumpAndSettle();
+    expect(shop.orders.values.single['reason'], 'Ghi nhầm');
+    expect(find.textContaining('máy khác'), findsNothing);
+  });
+
+  testWidgets('Mất mạng lúc hủy: có mạng thì gửi kèm lý do, mở lại app vẫn nhớ', (tester) async {
+    final store = DraftStore.memory();
+    await other(dish);
+    await show(tester, store: store);
+    await tap(tester, chip('Bàn 1'));
+    await tap(tester, bar);
+    shop.offline = true;
+    await tap(tester, find.byTooltip('Hủy đơn'));
+    await tap(tester, find.text('Khách về'));
+    await tap(tester, find.text('Hủy đơn').last);
+    expect(shop.open.length, 1);
+    await tester.pumpWidget(const SizedBox());
+    shop.offline = false;
+    await show(tester, store: store);
+    expect(shop.orders.values.single['reason'], 'Khách về');
+    expect(find.textContaining('máy khác'), findsNothing);
+  });
+
+  testWidgets('Máy khác vừa thêm món thì chưa hủy, món hiện lại đủ', (tester) async {
+    await other(dish);
+    await show(tester);
+    await tap(tester, chip('Bàn 1'));
+    await tap(tester, bar);
+    await other(tea, line: 'dong-moi');
+    await tap(tester, find.byTooltip('Hủy đơn'));
+    await tap(tester, find.text('Khách đổi ý'));
+    await tap(tester, find.text('Hủy đơn').last);
+    expect(shop.open.single['total'], 58000);
+    expect(find.textContaining('món thêm từ máy khác'), findsOneWidget);
+    expect(chip('Bàn 1  58.000 ₫'), findsOneWidget);
+  });
+
+  testWidgets('Máy khác đổi sang món cùng giá: không thu tiền theo món cũ', (tester) async {
+    const same = {'id': 21, 'price': 3000, 'name': 'Sâm lạnh', 'category': 'drink'};
+    shop.products = [dish, tea, same];
+    final uuid = await other(tea);
+    await show(tester);
+    await tap(tester, chip('Bàn 1'));
+    await tap(tester, bar);
+    await tap(tester, find.text('Thẻ'));
+    (shop.orders[uuid]!['lines'] as Map).clear();
+    await other(same, line: 'dong-moi');
+    await tap(tester, find.text('Thanh toán 3.000 ₫'));
+    expect(shop.receipts, isEmpty);
+    expect(find.textContaining('thay đổi từ máy khác'), findsOneWidget);
+    expect(find.text('Sâm lạnh'), findsWidgets);
+    await tap(tester, find.text('Thanh toán 3.000 ₫'));
+    expect(shop.receipts.length, 1);
+  });
+
+  testWidgets('Đơn đã tự lưu xong thì dòng "Chưa lưu được" mất đi', (tester) async {
+    await show(tester);
+    shop.offline = true;
+    await tap(tester, chip('Bàn 1'));
+    await tap(tester, find.text('Trà đá'));
+    await tap(tester, bar);
+    await tap(tester, find.text('Lưu đơn'));
+    expect(find.textContaining('Chưa lưu được lên Odoo'), findsOneWidget);
+    shop.offline = false;
+    await tester.pump(const Duration(seconds: 9));
+    await tester.pumpAndSettle();
+    expect(shop.open.length, 1);
+    expect(find.textContaining('Chưa lưu được lên Odoo'), findsNothing);
+  });
+
+  testWidgets('Két lệch thì phải ghi chú mới đóng ca được', (tester) async {
+    shop.cashExpected = 100000;
+    await show(tester);
+    await tap(tester, find.text('Ca'));
+    await tester.enterText(find.widgetWithText(TextField, 'Tiền mặt đếm được trong két'), '85000');
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Ghi chú lý do lệch (bắt buộc)'), findsOneWidget);
+    await tap(tester, find.text('Đóng ca'));
+    expect(find.text('Két thiếu 15.000 ₫. Hãy ghi chú lý do rồi đóng ca.'), findsOneWidget);
+    expect(shop.of('close'), isEmpty);
+    await tester.enterText(find.widgetWithText(TextField, 'Ghi chú lý do lệch (bắt buộc)'), 'Thối nhầm');
+    await tap(tester, find.text('Đóng ca'));
+    await tap(tester, find.text('Đóng ca').last);
+    expect(shop.of('close').single['note'], 'Thối nhầm');
   });
 
   testWidgets('Món đã gửi bếp từ web thì app khóa nút giảm', (tester) async {

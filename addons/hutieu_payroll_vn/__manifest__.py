@@ -1,6 +1,6 @@
 {
     "name": "Lương Việt Nam cho quán hủ tiếu",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Human Resources/Payroll",
     "summary": "Lương tháng theo luật VN: BHXH, BHYT, BHTN, thuế TNCN lũy tiến, giảm trừ gia cảnh; hạch toán theo TK VN",
     "description": """

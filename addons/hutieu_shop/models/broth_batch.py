@@ -178,7 +178,7 @@ class HutieuBrothBatch(models.Model):
             raise UserError("Không xóa nồi đã nhập kho.")
 
     def action_load_bom(self):
-        """Điền nguyên liệu theo công thức, nhân theo số lít dự kiến."""
+        """Điền nguyên liệu theo công thức, nhân theo số lít dự kiến. Số lít nấu được để bếp đo rồi nhập."""
         self._check_open_batch()
         for batch in self:
             batch._require_bom()
@@ -192,8 +192,6 @@ class HutieuBrothBatch(models.Model):
                 })
                 for line in bom.bom_line_ids
             ]
-            if not batch.qty_cooked:
-                batch.qty_cooked = batch.qty_planned
 
     def action_done(self):
         self._lock_batch()
@@ -207,6 +205,7 @@ class HutieuBrothBatch(models.Model):
             if not any(line.qty > 0 for line in batch.line_ids):
                 raise UserError("Chưa có nguyên liệu. Bấm \"Lấy theo công thức\" hoặc thêm dòng.")
             production = batch.sudo()._create_production()
+            batch.sudo().line_ids.mapped("cost")  # tính xong chi phí theo giá hiện tại, từ đây nồi giữ nguyên số này
             super(HutieuBrothBatch, batch).write({"production_id": production.id, "state": "done"})
             # Giá vốn nước lèo = chi phí thực / lít của nồi vừa nấu, rồi tính lại giá vốn các món
             batch.product_id.sudo().with_company(batch.company_id).standard_price = batch.sudo().cost_per_unit
@@ -315,5 +314,9 @@ class HutieuBrothBatchLine(models.Model):
 
     @api.depends("qty", "product_id.standard_price")
     def _compute_cost(self):
+        """Nồi đã nấu xong giữ chi phí lúc nấu, giá nguyên liệu đổi sau đó không tính lại."""
         for line in self:
-            line.cost = line.qty * line.product_id.standard_price
+            if line.batch_id.state == "done":
+                line.cost = line.cost
+            else:
+                line.cost = line.qty * line.product_id.with_company(line.batch_id.company_id).standard_price

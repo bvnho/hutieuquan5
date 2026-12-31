@@ -179,4 +179,7 @@
     <!-- Sổ nhật ký Lương, tài khoản hạch toán theo hệ thống TK VN, biểu thuế TNCN mặc định -->
     <function model="hr.salary.rule" name="_hutieu_setup_vn_accounting"/>
     <function model="hutieu.payroll.config" name="_hutieu_ensure"/>
+    <!-- Chi nhánh lập phiếu lương bằng cấu trúc lương dùng chung của công ty mẹ -->
+    <function model="ir.rule" name="_hutieu_chi_nhanh_doc_cau_truc_luong"/>
+    <function model="hr.salary.rule" name="_hutieu_tai_khoan_chi_nhanh"/>
 </odoo>

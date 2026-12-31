@@ -114,7 +114,7 @@ class OpenOrder extends ChangeNotifier {
 
   Future<void>? saving;
   bool settling = false; // đang thu tiền, không ghép thay đổi từ máy khác
-  bool cancelledHere = false; // vừa bấm Hủy đơn ở máy này, không báo "máy khác đã hủy"
+  String? cancelReason; // vừa hủy ở máy này, chờ Odoo nhận; không báo "máy khác đã hủy"
   String? rejected; // thay đổi Odoo vừa từ chối, không gửi lại y hệt
 
   OpenOrder({required this.sessionId, this.tableId, this.name = 'Mang về', String? uuid})
@@ -125,6 +125,14 @@ class OpenOrder extends ChangeNotifier {
   bool get blank => !saved && lines.isEmpty;
   bool get canCancel => saved && lines.every((l) => l.canRemove);
 
+  /// Những gì đang thấy trong giỏ, gửi kèm khi thu tiền để Odoo dừng lại nếu đơn thật đã khác, kể cả khi bằng tiền.
+  RowData get seen => {
+    for (final l in lines) ...{
+      l.uuid: [l.product['id'], l.shownQty, l.product['price']],
+      for (final t in asList(l.toJson()['toppings'])) '${t['uuid']}': [t['id'], t['qty'], t['price']],
+    },
+  };
+
   RowData changes() => {
     'lines': [
       for (final l in lines)
@@ -134,6 +142,7 @@ class OpenOrder extends ChangeNotifier {
       for (final uuid in _base.keys)
         if (!lines.any((l) => l.uuid == uuid)) uuid,
     ],
+    if (cancelReason != null && lines.isEmpty) 'cancel_reason': cancelReason,
     if (note.trim() != _baseNote) 'note': note.trim(),
     if (tableId != null && guests != _baseGuests) 'guests': guests,
   };
@@ -200,6 +209,7 @@ class OpenOrder extends ChangeNotifier {
   void dropEdits(RowData server) {
     lines.removeWhere((l) => _base.containsKey(l.uuid));
     _base.clear();
+    cancelReason = null;
     note = _baseNote;
     guests = _baseGuests;
     merge(server);
@@ -209,6 +219,7 @@ class OpenOrder extends ChangeNotifier {
   bool detach() {
     lines.removeWhere((l) => _base.containsKey(l.uuid));
     _base.clear();
+    cancelReason = null;
     _baseNote = '';
     _baseGuests = 1;
     note = '';
@@ -250,6 +261,7 @@ class OpenOrder extends ChangeNotifier {
     'current': current,
     'guests': guests,
     'note': note,
+    'cancel_reason': ?cancelReason,
     'base': _base,
     'base_guests': _baseGuests,
     'base_note': _baseNote,
@@ -269,6 +281,7 @@ class OpenOrder extends ChangeNotifier {
     order.saved = saved['saved'] == true;
     order.guests = saved['guests'] is int ? saved['guests'] as int : 1;
     order.note = saved['note'] is String ? saved['note'] as String : '';
+    order.cancelReason = saved['cancel_reason'] as String?;
     if (saved['base'] is Map) {
       order._base.addAll(Map<String, String>.from(saved['base'] as Map));
       order._baseGuests = saved['base_guests'] as int? ?? 1;

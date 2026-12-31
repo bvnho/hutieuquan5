@@ -4,6 +4,8 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 
 assert env.cr.dbname.startswith("hutieu_shift_test_")
 manager = env["res.users"].search([("login", "=", "quanly")], limit=1)
+env = env(context=dict(env.context, allowed_company_ids=manager.company_id.ids))  # nhân viên thử thuộc chi nhánh
+manager = manager.with_env(env)
 kitchen = env["res.users"].search([("login", "=", "bep")], limit=1)
 employee = kitchen.employee_id
 Shift = env["hutieu.shift"].with_user(manager)

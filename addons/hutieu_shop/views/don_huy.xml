@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="pos_order_form_don_huy" model="ir.ui.view">
+        <field name="name">pos.order.form.hutieu.don.huy</field>
+        <field name="model">pos.order</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_pos_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='date_order']" position="after">
+                <field name="hutieu_cancel_reason" invisible="state != 'cancel'"/>
+                <field name="hutieu_cancel_by" invisible="state != 'cancel'"/>
+                <field name="hutieu_cancel_date" invisible="state != 'cancel'"/>
+            </xpath>
+            <xpath expr="//field[@name='margin_percent' and @nolabel]/../.." position="attributes">
+                <attribute name="groups">hutieu_shop.group_hutieu_manager,base.group_system,account.group_account_readonly,account.group_account_invoice</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="pos_order_list_don_huy" model="ir.ui.view">
+        <field name="name">pos.order.list.hutieu.don.huy</field>
+        <field name="model">pos.order</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_order_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='state']" position="after">
+                <field name="hutieu_cancel_reason" optional="hide"/>
+                <field name="hutieu_cancel_by" optional="hide"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

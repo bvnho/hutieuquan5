@@ -67,7 +67,7 @@ def _():
     assert banh.with_context(allowed_company_ids=[branch.id]).qty_available < kho_moi, "kho chi nhánh không trừ"
     don = env["pos.order"].browse(b1["id"])
     assert don.company_id == branch and don.lines[0].total_cost > 0, "đơn sai công ty hoặc giá vốn 0"
-    assert P.hutieu_mobile_orders()["count"] == 2
+    assert P.hutieu_mobile_orders()["count"] >= 2  # bản sao có thể đã có đơn trong ngày
     Q = nhu(quanly, "pos.order")
     dem = Q.hutieu_mobile_closing(quay["id"])
     assert dem["cash_expected"] == 500000 + tong, dem

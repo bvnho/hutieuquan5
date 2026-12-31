@@ -5,8 +5,13 @@ from odoo.exceptions import UserError, AccessError
 
 assert env.cr.dbname.startswith("hutieu_mobile_test_")
 user = env["res.users"].search([("login", "=", "quanly")], limit=1)
+env = env(context=dict(env.context, allowed_company_ids=user.company_id.ids))  # tồn kho xem theo chi nhánh của quầy
+user = user.with_env(env)
 pos = env["pos.order"].with_user(user)
 counter = pos.hutieu_mobile_counters()[0]
+if counter["state"] != "opened":
+    pos.hutieu_mobile_open(counter["id"], 0, counter["config_id"])
+    counter = pos.hutieu_mobile_counters()[0]
 print(counter, flush=True)
 if counter["state"] == "opening_control":
     pos.hutieu_mobile_open(counter["id"], 0)

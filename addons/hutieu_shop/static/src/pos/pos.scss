@@ -54,6 +54,10 @@
 
     .ht_khach_dua_nhan { color: var(--ht-muted); }
 
+    // Hủy đơn: nút lý do
+    .ht_ly_do_huy, .ht_nut_huy, .ht_huy_don input { min-block-size: 48px; }
+    .ht_ly_do_huy.active { background: var(--ht-hover); border-color: var(--ht-blue); color: var(--ht-blue); }
+
     .paymentline .delete-button {
         display: inline-flex;
         align-items: center;

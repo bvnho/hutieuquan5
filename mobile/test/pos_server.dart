@@ -17,6 +17,7 @@ class PosServer {
   final receipts = <String, RowData>{};
   final calls = <(String, RowData)>[];
   bool offline = false, loseReply = false;
+  int cashExpected = 0;
 
   List<RowData> of(String action) => [for (final c in calls) if (c.$1 == action) c.$2];
   List<RowData> get open => [for (final o in orders.values) if (o['state'] == 'draft') view(o)];
@@ -100,8 +101,22 @@ class PosServer {
       case 'orders':
         return {'count': receipts.length, 'total': 0, 'orders': <RowData>[]};
       case 'closing':
-        return {'orders': 0, 'amount': 0, 'cash_expected': 0, 'cash_opening': 0, 'cash_sales': 0, 'others': [], 'open': open.length};
+        return {'orders': 0, 'amount': 0, 'cash_expected': cashExpected, 'cash_opening': 0, 'cash_sales': 0, 'others': [], 'open': open.length};
+      case 'close':
+        if (v['counted_cash'] != cashExpected && '${v['note']}'.isEmpty) throw SaleRejected('Hãy ghi chú lý do rồi đóng ca.');
+        return {'closed': true};
       case 'save_order':
+        final changes = v['changes'] as RowData, reason = '${changes['cancel_reason'] ?? ''}';
+        final open = orders[v['uuid']];
+        if (reason.isNotEmpty && open?['state'] == 'draft' && (changes['lines'] as List).isEmpty) {
+          if ((open!['lines'] as Map).keys.any((k) => !(changes['removed'] as List).contains(k))) {
+            throw SaleRejected('Đơn vừa có món thêm từ máy khác. Hãy xem lại rồi hủy.');
+          }
+          open
+            ..['state'] = 'cancel'
+            ..['reason'] = reason;
+          return {'closed': 'cancel'};
+        }
         final o = apply(v['uuid'] as String, v['table_id'], v['changes'] as RowData);
         if (o == null) return {'closed': 'cancel'};
         if (o['state'] != 'draft') return {'closed': o['state']};
@@ -119,7 +134,13 @@ class PosServer {
           if (o == null) throw SaleRejected('Đơn chưa có món.');
           if (o['state'] != 'draft') throw SaleRejected('Đơn này đã được thanh toán ở máy khác.');
           final total = view(o)['total'];
-          if (total != v['total']) throw SaleRejected('Đơn vừa có thay đổi từ máy khác. Hãy xem lại món và số tiền.');
+          final seen = (v['changes'] as RowData)['seen'] as Map?;
+          final real = {
+            for (final l in (view(o)['lines'] as List).cast<RowData>())
+              for (final r in [l, ...(l['toppings'] as List).cast<RowData>()]) r['uuid']: [r['id'], r['qty'], r['price']],
+          };
+          final same = seen == null || jsonEncode(seen.entries.map((e) => '$e').toList()..sort()) == jsonEncode(real.entries.map((e) => '$e').toList()..sort());
+          if (total != v['total'] || !same) throw SaleRejected('Đơn vừa có thay đổi từ máy khác. Hãy xem lại món và số tiền.');
           o['state'] = 'paid';
           final r = receipts[v['token'] as String] = {
             'number': 'POS/${receipts.length + 1}', 'total': total, 'change': (v['received'] as int) - (total as int),

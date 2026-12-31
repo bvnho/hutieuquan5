@@ -22,6 +22,7 @@ const SECTION_ICONS = {
     "hutieu_shop.menu_hutieu_pos": "fa-desktop",
     "hutieu_shop.menu_hutieu_broth": "fa-fire",
     "hutieu_shop.menu_hutieu_purchase": "fa-truck",
+    "hutieu_operations.menu_hutieu_appointment": "fa-calendar-check-o",
     "hutieu_shop.menu_hutieu_operations": "fa-tasks",
     "hutieu_workspace.workspace_menu": "fa-columns",
     "hutieu_shop.menu_hutieu_catalog": "fa-book",

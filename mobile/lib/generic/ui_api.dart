@@ -159,17 +159,13 @@ class AppIcon extends StatelessWidget {
   }
 }
 
+/// Số kiểu Việt Nam, tối đa 2 số lẻ: 1234.5 → 1.234,5.
 String fmtNum(num n) {
-  if (n == n.roundToDouble()) {
-    final s = n.round().abs().toString().replaceAllMapped(
-      RegExp(r'\d(?=(\d{3})+$)'),
-      (m) => '${m[0]}.',
-    );
-    return n < 0 ? '-$s' : s;
-  }
-  final fixed = n.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '');
-  final parts = fixed.split('.');
-  return '${fmtNum(num.parse(parts[0]))},${parts[1]}';
+  final parts = n.abs().toStringAsFixed(2).split('.');
+  final whole = parts[0].replaceAllMapped(RegExp(r'\d(?=(\d{3})+$)'), (m) => '${m[0]}.');
+  final decimals = parts[1].replaceAll(RegExp(r'0+$'), '');
+  final text = decimals.isEmpty ? whole : '$whole,$decimals';
+  return n < 0 && text != '0' ? '-$text' : text;
 }
 
 /// Giá trị hiển thị (đã được Odoo định dạng sẵn: tiền, ngày…).
