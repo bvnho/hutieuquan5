@@ -771,6 +771,102 @@ body:has(.o-dropdown--menu:is(.ht_ui_flyout, .ht_ui_counters)) .o_popover:has(.h
     font-size: 12px !important;
 }
 
+// Màn hình Mã vạch (om_stock_barcode) dùng màu tím mặc định của Odoo: đồng bộ về bảng màu Hủ tiếu Quận 5
+.o_web_client .o_om_barcode {
+    background-color: var(--ht-canvas);
+    color: var(--ht-text);
+
+    .o_om_barcode_header {
+        background-color: var(--ht-navy);
+        color: var(--ht-on-primary);
+
+        .o_om_barcode_icon_btn { color: var(--ht-on-primary); }
+    }
+
+    .o_om_barcode_prompt {
+        background-color: var(--ht-header);
+        border-bottom-color: var(--ht-border);
+        color: var(--ht-text);
+
+        &.o_om_barcode_prompt_info {
+            background-color: var(--ht-hover);
+            color: var(--ht-text);
+        }
+    }
+
+    .o_om_barcode_group { color: var(--ht-muted); }
+
+    .o_om_barcode_tile {
+        background-color: var(--ht-header);
+        border-color: var(--ht-border);
+        color: var(--ht-text);
+
+        .oi { color: var(--ht-blue); }
+        &:hover, &:active {
+            background-color: var(--ht-hover);
+            border-color: var(--ht-blue);
+        }
+        &.o_om_barcode_tile_tool {
+            background-color: var(--ht-hover);
+            border-color: var(--ht-border);
+        }
+        &.o_om_barcode_tile_incoming .oi { color: #0e7490; }
+        &.o_om_barcode_tile_outgoing .oi { color: #b45309; }
+    }
+
+    .o_om_barcode_card {
+        background-color: var(--ht-header);
+        border-color: var(--ht-border);
+        border-left-color: var(--ht-border);
+        color: var(--ht-text);
+    }
+
+    .o_om_barcode_line {
+        &.o_om_barcode_line_last { box-shadow: 0 0 0 2px var(--ht-primary); }
+        .o_om_barcode_line_buttons .btn { border-color: var(--ht-border); }
+    }
+
+    .o_om_barcode_tag {
+        background-color: var(--ht-hover);
+        color: var(--ht-text);
+
+        &.o_om_barcode_tag_lot {
+            background-color: var(--ht-hover);
+            color: var(--ht-blue);
+        }
+    }
+
+    .o_om_barcode_qty .o_om_barcode_qty_demand { color: var(--ht-muted); }
+
+    .o_om_barcode_chip {
+        background-color: var(--ht-header);
+        border-color: var(--ht-border);
+        color: var(--ht-text);
+    }
+
+    .o_om_barcode_footer {
+        background-color: var(--ht-header);
+        border-top-color: var(--ht-border);
+
+        .o_om_barcode_footer_btn { border-color: var(--ht-control-border); }
+    }
+
+    .o_om_barcode_figure {
+        background-color: var(--ht-hover);
+        span { color: var(--ht-muted); }
+    }
+
+    .o_om_barcode_big_icon { color: var(--ht-blue); }
+
+    .o_om_barcode_busy {
+        background-image: linear-gradient(90deg, transparent, var(--ht-primary), transparent);
+    }
+}
+
+.ht_ingredient_stock .o_list_footer:not(:has(button, input, td > span)) {
+    display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
     // :is() không nhận ::before, ::after nên phải ghi riêng
     .ht_ui_rail, .ht_ui_rail *, .ht_ui_rail *::before, .ht_ui_rail *::after { transition: none !important; }

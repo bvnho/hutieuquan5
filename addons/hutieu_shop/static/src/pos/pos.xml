@@ -2,15 +2,102 @@
 <templates xml:space="preserve">
     <!-- Ô món: giá bán ngay trên ô -->
     <t t-name="hutieu_shop.ProductCard" t-inherit="point_of_sale.ProductCard" t-inherit-mode="extension">
+        <xpath expr="//article" position="attributes">
+            <attribute name="t-attf-class" add="{{ (!props.htCheDoTamHet and props.htTonLabel) ? 'ht-mon-het' : '' }} {{ (!props.htCheDoTamHet and props.htTamHet) ? 'ht-tam-het' : '' }} {{ props.htCheDoTamHet ? 'ht-che-do-tam-het' : '' }}" separator=" "/>
+            <attribute name="t-att-aria-disabled">(!props.htCheDoTamHet and props.htTonLabel) ? 'true' : undefined</attribute>
+            <attribute name="t-att-tabindex">(!props.htCheDoTamHet and props.htTonLabel) ? -1 : 0</attribute>
+            <attribute name="t-on-keypress">(event) => event.code === 'Space' ? (props.htCheDoTamHet ? props.htOnDoiTamHet() : (!props.htTonLabel and props.onClick(event))) : undefined</attribute>
+            <attribute name="t-on-click.stop">(event) => props.htCheDoTamHet ? props.htOnDoiTamHet() : (!props.htTonLabel and props.onClick(event))</attribute>
+        </xpath>
         <xpath expr="//article/t[@t-slot='quantityButtons']" position="before">
             <div t-if="props.htGia" class="ht_gia px-2 pb-1" t-out="props.htGia"/>
+            <span t-if="props.htTonLabel and !props.htCheDoTamHet" class="ht-mon-het-label" t-out="props.htTonLabel"/>
+            <div t-if="props.htCheDoTamHet" class="ht_card_tam_het_wrap px-2 pb-2">
+                <button type="button"
+                        t-attf-class="btn btn-sm w-100 ht_card_tam_het_btn {{ props.htTamHet ? 'btn-primary' : 'btn-secondary' }}"
+                        t-on-click.stop="() => props.htOnDoiTamHet()"
+                        t-out="props.htTamHet ? 'Bán lại' : 'Tạm hết'"/>
+            </div>
         </xpath>
     </t>
 
     <t t-name="hutieu_shop.ProductScreen" t-inherit="point_of_sale.ProductScreen" t-inherit-mode="extension">
+        <xpath expr="//CategorySelector" position="after">
+            <div t-if="!this.pos.isSmallProductScreen || !pos.scanning"
+                 class="ht_tam_het_bar d-flex flex-wrap align-items-center gap-2 px-2 py-1">
+                <button type="button"
+                        t-attf-class="btn btn-sm {{ pos.htCheDoTamHet ? 'btn-primary' : 'btn-secondary' }}"
+                        t-att-aria-pressed="pos.htCheDoTamHet ? 'true' : 'false'"
+                        t-on-click="htBatTatCheDoTamHet">
+                    <i class="fa fa-pause-circle me-1" aria-hidden="true"/>
+                    <t t-out="pos.htCheDoTamHet ? 'Xong (Tạm hết / Bán lại)' : 'Tạm hết / Bán lại'"/>
+                </button>
+                <button type="button" class="btn btn-sm btn-secondary" t-on-click="htMoDanhSachTamHet">
+                    <i class="fa fa-list me-1" aria-hidden="true"/>
+                    <span>Món &amp; Topping</span>
+                    <span t-if="pos.htDemMonHet(currentOrder)" class="badge rounded-pill text-bg-warning ms-1"
+                          t-out="pos.htDemMonHet(currentOrder)"/>
+                </button>
+                <span t-if="pos.htCheDoTamHet" class="ht_tam_het_hint small">
+                    Bấm vào món để chuyển Tạm hết / Bán lại tại <strong t-out="pos.company.name"/>
+                </span>
+            </div>
+        </xpath>
+        <xpath expr="//div[hasclass('product-list')]" position="before">
+            <t t-set="htDaDung" t-value="pos.htNguyenLieuTrongDon(currentOrder)"/>
+        </xpath>
         <xpath expr="//ProductCard" position="attributes">
             <attribute name="htGia">product.displayPriceUnit</attribute>
+            <attribute name="htTonLabel">pos.htTrangThaiTonMon(product, 1, currentOrder, htDaDung)</attribute>
+            <attribute name="htTamHet">pos.htLaMonTamHet(product)</attribute>
+            <attribute name="htCheDoTamHet">!!pos.htCheDoTamHet</attribute>
+            <attribute name="htOnDoiTamHet">() => pos.htDoiTamHet(product)</attribute>
         </xpath>
+    </t>
+
+    <t t-name="hutieu_shop.HtTamHetDialog">
+        <Dialog title="'Tạm hết / Bán lại theo chi nhánh · ' + pos.company.name" size="'lg'">
+            <div class="ht_tam_het_dialog d-flex flex-column gap-2">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <input type="search" class="form-control ht_tam_het_search flex-grow-1"
+                           placeholder="Tìm món, topping hoặc đồ uống…"
+                           t-model="state.tuKhoa"/>
+                    <div class="btn-group" role="group" aria-label="Lọc trạng thái">
+                        <button type="button" t-attf-class="btn {{ state.loc === 'tat_ca' ? 'btn-primary' : 'btn-secondary' }}"
+                                t-on-click="() => state.loc = 'tat_ca'">Tất cả</button>
+                        <button type="button" t-attf-class="btn {{ state.loc === 'tam_het' ? 'btn-primary' : 'btn-secondary' }}"
+                                t-on-click="() => state.loc = 'tam_het'">Tạm hết</button>
+                        <button type="button" t-attf-class="btn {{ state.loc === 'thieu_ton' ? 'btn-primary' : 'btn-secondary' }}"
+                                t-on-click="() => state.loc = 'thieu_ton'">Hết nguyên liệu</button>
+                    </div>
+                </div>
+                <div class="ht_tam_het_list d-flex flex-column gap-2">
+                    <div t-if="!danhSachMon.length" class="text-center text-muted py-4">
+                        Không có món phù hợp.
+                    </div>
+                    <div t-foreach="danhSachMon" t-as="item" t-key="item.tmpl.id"
+                         class="ht_tam_het_row d-flex align-items-center justify-content-between gap-2 p-2 rounded border">
+                        <div class="d-flex flex-column min-w-0">
+                            <div class="fw-semibold text-truncate" t-out="item.tmpl.display_name"/>
+                            <div class="d-flex flex-wrap align-items-center gap-2 small">
+                                <span class="text-muted" t-out="item.loaiLabel"/>
+                                <span t-if="item.tamHet" class="badge text-bg-warning">Tạm hết (thủ công)</span>
+                                <span t-if="item.thieuTon" class="badge text-bg-secondary">Thiếu nguyên liệu</span>
+                                <span t-if="!item.tamHet and !item.thieuTon" class="badge text-bg-success">Đang bán</span>
+                            </div>
+                        </div>
+                        <button type="button"
+                                t-attf-class="btn flex-shrink-0 {{ item.tamHet ? 'btn-primary' : 'btn-secondary' }}"
+                                t-att-disabled="state.dangLuuId === item.tmpl.id"
+                                t-on-click="() => this.doiTrangThai(item.tmpl)"
+                                t-out="item.tamHet ? 'Bán lại' : 'Tạm hết'"/>
+                    </div>
+                </div>
+            </div>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-secondary" t-on-click="props.close">Đóng</button>
+            </t>
+        </Dialog>
     </t>
 
     <t t-name="hutieu_shop.OptionalProductPopup" t-inherit="point_of_sale.OptionalProductPopup" t-inherit-mode="extension">
@@ -19,6 +106,10 @@
         </xpath>
         <xpath expr="//h5[hasclass('product-name')]" position="after">
             <div class="ht_gia mb-1" t-out="'+' + optional_product.product_tmpl_id.displayPriceUnit"/>
+            <span t-if="htTonTopping(optional_product, 1)" class="text-muted small" t-out="htTonTopping(optional_product, 1)"/>
+        </xpath>
+        <xpath expr="//button[contains(@t-on-click, 'changeQuantity(optional_product, true)')]" position="attributes">
+            <attribute name="t-att-disabled">!!htTonTopping(optional_product, optional_product.qty + 1)</attribute>
         </xpath>
         <xpath expr="//button[@t-on-click='confirm']" position="replace">
             <button class="btn btn-primary btn-lg lh-lg w-50" t-on-click="confirm" t-att-disabled="buttonDisabled">Xong</button>

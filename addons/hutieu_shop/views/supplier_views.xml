@@ -1,0 +1,352 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 1. DANH MỤC NHÀ CUNG CẤP -->
+    <record id="res_partner_list_view_hutieu_suppliers" model="ir.ui.view">
+        <field name="name">res.partner.list.hutieu.suppliers</field>
+        <field name="model">res.partner</field>
+        <field name="priority">92</field>
+        <field name="arch" type="xml">
+            <list string="Nhà cung cấp"
+                  decoration-danger="ht_overdue_amount &gt; 0 or ht_food_safety_state == 'expired'"
+                  decoration-warning="ht_food_safety_state == 'soon'">
+                <field name="ht_currency_id" column_invisible="True"/>
+                <field name="name" string="Nhà cung cấp"/>
+                <field name="ht_supply_category" widget="badge" optional="show"/>
+                <field name="ht_zalo_contact" string="Zalo / SĐT đặt hàng" optional="show"/>
+                <field name="phone" string="Điện thoại" optional="hide"/>
+                <field name="ht_delivery_window" optional="show"/>
+                <field name="ht_payment_mode" optional="show"/>
+                <field name="ht_supplier_rating" widget="priority" optional="show"/>
+                <field name="ht_food_safety_state" widget="badge"
+                       decoration-danger="ht_food_safety_state == 'expired'"
+                       decoration-warning="ht_food_safety_state == 'soon'"
+                       decoration-success="ht_food_safety_state == 'ok'"
+                       optional="show"/>
+                <field name="ht_pricelist_count" string="Mặt hàng" optional="show"/>
+                <field name="ht_purchase_order_count" string="Số đơn" optional="show"/>
+                <field name="ht_purchase_total" string="Tổng đã mua" widget="monetary"
+                       options="{'currency_field': 'ht_currency_id'}" sum="Tổng" optional="show"/>
+                <field name="ht_payable_amount" string="Đang nợ NCC" widget="monetary"
+                       options="{'currency_field': 'ht_currency_id'}" sum="Tổng" optional="show"/>
+                <field name="ht_overdue_amount" string="Nợ quá hạn" widget="monetary"
+                       options="{'currency_field': 'ht_currency_id'}" sum="Tổng"
+                       decoration-danger="ht_overdue_amount &gt; 0" decoration-bf="ht_overdue_amount &gt; 0"
+                       optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="res_partner_form_view_hutieu_supplier" model="ir.ui.view">
+        <field name="name">res.partner.form.hutieu.supplier</field>
+        <field name="model">res.partner</field>
+        <field name="priority">92</field>
+        <field name="arch" type="xml">
+            <form string="Nhà cung cấp">
+                <sheet>
+                    <field name="ht_currency_id" invisible="1"/>
+                    <field name="supplier_rank" invisible="1"/>
+                    <field name="is_company" invisible="1"/>
+                    <div class="oe_button_box" name="button_box">
+                        <button class="oe_stat_button" type="object"
+                                name="action_hutieu_view_supplier_pricelists" icon="fa-tags">
+                            <field string="Mặt hàng báo giá" name="ht_pricelist_count" widget="statinfo"/>
+                        </button>
+                        <button class="oe_stat_button" type="object"
+                                name="action_hutieu_view_supplier_orders" icon="fa-truck">
+                            <div class="o_field_widget o_stat_info">
+                                <span class="o_stat_value">
+                                    <field name="ht_purchase_order_count"/> đơn
+                                </span>
+                                <span class="o_stat_text">
+                                    <field name="ht_purchase_total" widget="monetary"
+                                           options="{'currency_field': 'ht_currency_id'}"/>
+                                </span>
+                            </div>
+                        </button>
+                        <button class="oe_stat_button" type="object"
+                                name="action_hutieu_view_supplier_bills" icon="fa-money">
+                            <div class="o_field_widget o_stat_info">
+                                <span class="o_stat_value">
+                                    <field name="ht_payable_amount" widget="monetary"
+                                           options="{'currency_field': 'ht_currency_id'}"/>
+                                </span>
+                                <span class="o_stat_text">Đang nợ NCC</span>
+                            </div>
+                        </button>
+                    </div>
+
+                    <div class="alert alert-danger mb-3" role="alert" invisible="ht_overdue_amount &lt;= 0">
+                        <strong>Công nợ quá hạn:</strong>
+                        Nhà cung cấp này đang có hóa đơn quá hạn thanh toán
+                        (<field name="ht_overdue_amount" widget="monetary"
+                                options="{'currency_field': 'ht_currency_id'}" readonly="1" class="oe_inline"/>).
+                    </div>
+                    <div class="alert alert-warning mb-3" role="alert"
+                         invisible="ht_food_safety_state not in ('expired', 'soon')">
+                        <strong>Lưu ý VSATTP:</strong>
+                        Giấy chứng nhận VSATTP / nguồn gốc của nhà cung cấp này đang ở trạng thái
+                        <field name="ht_food_safety_state" readonly="1" class="oe_inline"/>.
+                    </div>
+
+                    <div class="oe_title">
+                        <label for="name" string="Tên nhà cung cấp"/>
+                        <h1>
+                            <field name="name" placeholder="Ví dụ: VISSAN, Sạp Khô Tám Tỷ, Chợ Lớn..."/>
+                        </h1>
+                        <div class="d-flex align-items-center gap-3 mt-1">
+                            <field name="ht_supply_category" placeholder="Chọn nhóm hàng cung cấp"/>
+                            <field name="ht_supplier_rating" widget="priority"/>
+                        </div>
+                    </div>
+
+                    <group>
+                        <group string="Liên hệ &amp; Giao hàng">
+                            <field name="ht_zalo_contact" placeholder="Ví dụ: 0909 123 456 (Chị Lan)"/>
+                            <field name="phone" widget="phone" string="Số điện thoại"/>
+                            <field name="email" widget="email"/>
+                            <field name="ht_delivery_window" placeholder="Ví dụ: 04:30 - 05:30 sáng mỗi ngày"/>
+                            <field name="ht_payment_mode"/>
+                            <field name="street" string="Địa chỉ / Sạp"/>
+                            <field name="city" string="Quận / Thành phố"/>
+                        </group>
+                        <group string="Nguồn gốc &amp; Thanh toán">
+                            <field name="ht_food_safety_cert" placeholder="Mã chứng nhận VSATTP / kiểm dịch"/>
+                            <field name="ht_food_safety_expiry"/>
+                            <field name="ht_food_safety_state" widget="badge"
+                                   decoration-danger="ht_food_safety_state == 'expired'"
+                                   decoration-warning="ht_food_safety_state == 'soon'"
+                                   decoration-success="ht_food_safety_state == 'ok'"/>
+                            <field name="vat" string="Mã số thuế"/>
+                            <field name="property_supplier_payment_term_id" string="Điều khoản công nợ"/>
+                            <field name="company_id" groups="base.group_multi_company"
+                                   placeholder="Dùng chung toàn chuỗi"/>
+                        </group>
+                    </group>
+
+                    <notebook>
+                        <page string="Ghi chú đặt hàng" name="supplier_notes">
+                            <field name="ht_supplier_note"
+                                   placeholder="Ghi chú cách đặt hàng, quy cách đóng gói, chất lượng gần đây, số tài khoản chuyển khoản..."/>
+                        </page>
+                        <page string="Tổng quan mua hàng &amp; Công nợ" name="supplier_finance">
+                            <group>
+                                <group>
+                                    <field name="ht_purchase_order_count" readonly="1"/>
+                                    <field name="ht_purchase_total" widget="monetary"
+                                           options="{'currency_field': 'ht_currency_id'}" readonly="1"/>
+                                </group>
+                                <group>
+                                    <field name="ht_payable_amount" widget="monetary"
+                                           options="{'currency_field': 'ht_currency_id'}" readonly="1"/>
+                                    <field name="ht_overdue_amount" widget="monetary"
+                                           options="{'currency_field': 'ht_currency_id'}" readonly="1"/>
+                                </group>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="res_partner_search_view_hutieu_suppliers" model="ir.ui.view">
+        <field name="name">res.partner.search.hutieu.suppliers</field>
+        <field name="model">res.partner</field>
+        <field name="priority">92</field>
+        <field name="arch" type="xml">
+            <search string="Tìm nhà cung cấp">
+                <field name="name" string="Nhà cung cấp"/>
+                <field name="ht_zalo_contact"/>
+                <field name="phone"/>
+                <field name="ht_food_safety_cert"/>
+                <filter name="cat_meat" string="Thịt &amp; xương" domain="[('ht_supply_category', '=', 'meat')]"/>
+                <filter name="cat_seafood" string="Hải sản tươi" domain="[('ht_supply_category', '=', 'seafood')]"/>
+                <filter name="cat_noodle_veg" string="Bánh &amp; rau tươi" domain="[('ht_supply_category', '=', 'noodle_veg')]"/>
+                <filter name="cat_dry" string="Đồ khô &amp; gia vị" domain="[('ht_supply_category', '=', 'dry')]"/>
+                <filter name="cat_drink" string="Đồ uống" domain="[('ht_supply_category', '=', 'drink')]"/>
+                <filter name="cat_tool" string="Dụng cụ" domain="[('ht_supply_category', '=', 'tool')]"/>
+                <separator/>
+                <filter name="pay_credit" string="Có công nợ tuần/tháng"
+                        domain="[('ht_payment_mode', 'in', ('weekly', 'monthly'))]"/>
+                <filter name="top_rated" string="Uy tín cao (4–5 sao)"
+                        domain="[('ht_supplier_rating', 'in', ('4', '5'))]"/>
+                <group>
+                    <filter name="by_category" string="Nhóm hàng" context="{'group_by': 'ht_supply_category'}"/>
+                    <filter name="by_payment_mode" string="Hình thức thanh toán" context="{'group_by': 'ht_payment_mode'}"/>
+                    <filter name="by_rating" string="Đánh giá" context="{'group_by': 'ht_supplier_rating'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_hutieu_suppliers" model="ir.actions.act_window">
+        <field name="name">Danh mục nhà cung cấp</field>
+        <field name="res_model">res.partner</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('supplier_rank', '&gt;', 0)]</field>
+        <field name="search_view_id" ref="res_partner_search_view_hutieu_suppliers"/>
+        <field name="context">{'default_is_company': True, 'default_supplier_rank': 1, 'hutieu_supplier_form': True}</field>
+        <field name="view_ids" eval="[Command.clear(),
+            Command.create({'view_mode': 'list', 'view_id': ref('res_partner_list_view_hutieu_suppliers')}),
+            Command.create({'view_mode': 'form', 'view_id': ref('res_partner_form_view_hutieu_supplier')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Thêm nhà cung cấp đầu tiên</p>
+            <p>Lưu thông tin Zalo/SĐT đặt hàng, giờ giao hàng, giấy VSATTP, tổng chi mua và công nợ phải trả theo từng đầu mối.</p>
+        </field>
+    </record>
+
+    <!-- 2. BẢNG GIÁ & SO SÁNH GIÁ NHÀ CUNG CẤP -->
+    <record id="product_supplierinfo_list_view_hutieu" model="ir.ui.view">
+        <field name="name">product.supplierinfo.list.hutieu</field>
+        <field name="model">product.supplierinfo</field>
+        <field name="priority">92</field>
+        <field name="arch" type="xml">
+            <list string="Bảng giá nhà cung cấp" editable="bottom"
+                  decoration-success="ht_is_best_price">
+                <field name="product_tmpl_id" string="Mặt hàng / Nguyên liệu" required="1"/>
+                <field name="ht_product_type" string="Loại" optional="show"/>
+                <field name="partner_id" string="Nhà cung cấp" required="1"
+                       context="{'res_partner_search_mode': 'supplier', 'default_is_company': True, 'default_supplier_rank': 1, 'hutieu_supplier_form': True}"/>
+                <field name="price" string="Đơn giá bảng giá"/>
+                <field name="product_uom_id" string="Đơn vị" optional="show"/>
+                <field name="ht_is_best_price" string="Giá tốt nhất" readonly="1" optional="show"/>
+                <field name="ht_last_purchase_price" string="Giá nhập gần nhất" readonly="1" optional="show"/>
+                <field name="min_qty" string="SL tối thiểu" optional="show"/>
+                <field name="delay" string="Giao (ngày)" optional="show"/>
+                <field name="company_id" string="Chi nhánh (trống = Toàn chuỗi)"
+                       groups="base.group_multi_company" optional="show" placeholder="Toàn chuỗi"/>
+                <field name="date_start" string="Từ ngày" optional="hide"/>
+                <field name="date_end" string="Đến ngày" optional="hide"/>
+                <field name="write_date" string="Cập nhật" readonly="1" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="product_supplierinfo_form_view_hutieu" model="ir.ui.view">
+        <field name="name">product.supplierinfo.form.hutieu</field>
+        <field name="model">product.supplierinfo</field>
+        <field name="priority">92</field>
+        <field name="arch" type="xml">
+            <form string="Bảng giá nhà cung cấp">
+                <sheet>
+                    <group>
+                        <group string="Nguồn hàng">
+                            <field name="partner_id" string="Nhà cung cấp"
+                                   context="{'res_partner_search_mode': 'supplier', 'default_is_company': True, 'default_supplier_rank': 1, 'hutieu_supplier_form': True}"/>
+                            <field name="product_tmpl_id" string="Mặt hàng / Nguyên liệu"/>
+                            <field name="ht_product_type" readonly="1"/>
+                            <field name="company_id" groups="base.group_multi_company"
+                                   placeholder="Để trống để áp dụng toàn chuỗi"/>
+                            <field name="ht_scope_label" readonly="1"/>
+                        </group>
+                        <group string="Giá &amp; Điều kiện giao">
+                            <field name="price" string="Đơn giá"/>
+                            <field name="product_uom_id" string="Đơn vị"/>
+                            <field name="ht_is_best_price" readonly="1"/>
+                            <field name="ht_last_purchase_price" readonly="1"/>
+                            <field name="min_qty" string="Số lượng tối thiểu"/>
+                            <field name="delay" string="Thời gian giao (ngày)"/>
+                            <field name="date_start" string="Hiệu lực từ"/>
+                            <field name="date_end" string="Hiệu lực đến"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="product_supplierinfo_search_view_hutieu" model="ir.ui.view">
+        <field name="name">product.supplierinfo.search.hutieu</field>
+        <field name="model">product.supplierinfo</field>
+        <field name="priority">92</field>
+        <field name="arch" type="xml">
+            <search string="Tìm bảng giá NCC">
+                <field name="product_tmpl_id" string="Mặt hàng"/>
+                <field name="partner_id" string="Nhà cung cấp"/>
+                <filter name="type_ingredient" string="Nguyên liệu" domain="[('ht_product_type', 'in', ('ingredient', 'broth'))]"/>
+                <filter name="type_drink" string="Đồ uống" domain="[('ht_product_type', '=', 'drink')]"/>
+                <filter name="type_tool" string="Dụng cụ" domain="[('ht_product_type', '=', 'tool')]"/>
+                <separator/>
+                <filter name="shared_chain" string="Dùng chung toàn chuỗi" domain="[('company_id', '=', False)]"/>
+                <filter name="branch_override" string="Giá riêng chi nhánh" domain="[('company_id', '!=', False)]"/>
+                <separator/>
+                <filter name="active_price" string="Đang hiệu lực" domain="['|', ('date_end', '=', False), ('date_end', '&gt;=', context_today().strftime('%Y-%m-%d'))]"/>
+                <group>
+                    <filter name="groupby_product" string="Mặt hàng (So sánh NCC)" context="{'group_by': 'product_tmpl_id'}"/>
+                    <filter name="groupby_vendor" string="Nhà cung cấp" context="{'group_by': 'partner_id'}"/>
+                    <filter name="groupby_company" string="Phạm vi chi nhánh" context="{'group_by': 'company_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_hutieu_supplier_pricelists" model="ir.actions.act_window">
+        <field name="name">Bảng giá &amp; So sánh giá NCC</field>
+        <field name="res_model">product.supplierinfo</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="product_supplierinfo_search_view_hutieu"/>
+        <field name="context">{'default_company_id': False, 'visible_product_tmpl_id': False, 'search_default_groupby_product': 1}</field>
+        <field name="view_ids" eval="[Command.clear(),
+            Command.create({'view_mode': 'list', 'view_id': ref('product_supplierinfo_list_view_hutieu')}),
+            Command.create({'view_mode': 'form', 'view_id': ref('product_supplierinfo_form_view_hutieu')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Chưa có bảng giá nhà cung cấp</p>
+            <p>Nhập đơn giá từng nhà cung cấp cho cùng một nguyên liệu để so sánh ai rẻ nhất. Để trống Chi nhánh để dùng chung toàn chuỗi.</p>
+        </field>
+    </record>
+
+    <!-- 3. CẢNH BÁO BIẾN ĐỘNG GIÁ TRÊN ĐƠN NHẬP HÀNG -->
+    <record id="purchase_order_form_view_hutieu_price_alert" model="ir.ui.view">
+        <field name="name">purchase.order.form.hutieu.price.alert</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/div[hasclass('oe_button_box')]" position="after">
+                <field name="ht_has_price_alert" invisible="1"/>
+                <div class="alert alert-warning d-flex align-items-center mb-3" role="alert"
+                     invisible="not ht_has_price_alert">
+                    <i class="fa fa-exclamation-triangle me-2" title="Cảnh báo tăng giá"/>
+                    <field name="ht_price_alert_msg" readonly="1" nolabel="1"/>
+                </div>
+            </xpath>
+            <xpath expr="//field[@name='order_line']/list/field[@name='price_unit']" position="after">
+                <field name="ht_ref_price" string="Giá trước" readonly="1" optional="show"/>
+                <field name="ht_price_diff_pct" string="Lệch %" readonly="1" optional="show"/>
+                <field name="ht_price_alert" string="Biến động" widget="badge" readonly="1"
+                       decoration-danger="ht_price_alert == 'up_high'"
+                       decoration-warning="ht_price_alert == 'up_warn'"
+                       decoration-success="ht_price_alert == 'down'"
+                       optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- 4. CÔNG NỢ NHÀ CUNG CẤP (CHUẨN HÓA ĐƠN MUA HÀNG KẾ TOÁN ODOO) -->
+    <record id="action_hutieu_vendor_bills" model="ir.actions.act_window">
+        <field name="name">Công nợ nhà cung cấp</field>
+        <field name="res_model">account.move</field>
+        <field name="view_mode">list,kanban,form</field>
+        <field name="domain">[('move_type', 'in', ('in_invoice', 'in_refund', 'in_receipt'))]</field>
+        <field name="search_view_id" ref="account.view_account_bill_filter"/>
+        <field name="context">{'default_move_type': 'in_invoice', 'display_account_trust': True, 'search_default_open': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Không có hóa đơn nhà cung cấp chưa thanh toán</p>
+            <p>Màn hình này dùng chung sổ Kế toán chuẩn của Odoo: mọi hóa đơn tạo từ đơn Nhập nguyên liệu hoặc tạo mới tại đây sẽ tự đồng bộ công nợ phải trả theo từng nhà cung cấp và chi nhánh.</p>
+        </field>
+    </record>
+
+    <!-- 5. TRUY XUẤT NHÀ CUNG CẤP TRÊN FORM SỐ LÔ -->
+    <record id="stock_lot_form_view_hutieu_supplier" model="ir.ui.view">
+        <field name="name">stock.lot.form.hutieu.supplier</field>
+        <field name="model">stock.lot</field>
+        <field name="inherit_id" ref="stock.view_production_lot_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='product_id']" position="after">
+                <field name="ht_supplier_id"/>
+            </xpath>
+        </field>
+    </record>
+
+    <function model="product.supplierinfo" name="_hutieu_setup_suppliers"/>
+</odoo>

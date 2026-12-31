@@ -7,6 +7,14 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='categ_id']" position="after">
                 <field name="hutieu_type"/>
+                <label for="ht_tam_het" invisible="hutieu_type not in ('dish', 'topping', 'drink')"/>
+                <div class="d-flex align-items-center gap-2" invisible="hutieu_type not in ('dish', 'topping', 'drink')">
+                    <field name="ht_tam_het" readonly="1"/>
+                    <button name="action_hutieu_tam_het" type="object" string="Tạm hết" class="btn-secondary"
+                            invisible="ht_tam_het"/>
+                    <button name="action_hutieu_ban_lai" type="object" string="Bán lại" class="btn-primary"
+                            invisible="not ht_tam_het"/>
+                </div>
             </xpath>
             <!-- giá vốn: ô và nhãn do models/gia_von.py gỡ, còn chữ "mỗi kg" phía sau -->
             <xpath expr="//div[@name='standard_price_uom']" position="attributes">
@@ -25,6 +33,8 @@
                 <filter name="hutieu_topping" string="Topping" domain="[('hutieu_type', '=', 'topping')]"/>
                 <filter name="hutieu_drink" string="Đồ uống" domain="[('hutieu_type', '=', 'drink')]"/>
                 <filter name="hutieu_ingredient" string="Nguyên liệu" domain="[('hutieu_type', 'in', ('ingredient', 'broth'))]"/>
+                <filter name="hutieu_tool" string="Dụng cụ" domain="[('hutieu_type', '=', 'tool')]"/>
+                <filter name="hutieu_tam_het" string="Đang tạm hết" domain="[('ht_tam_het', '=', True)]"/>
                 <separator/>
             </xpath>
         </field>
@@ -43,6 +53,11 @@
                 <field name="list_price" string="Giá bán"/>
                 <field name="standard_price" string="Giá vốn" optional="show"/>
                 <field name="available_in_pos" optional="show"/>
+                <field name="ht_tam_het" string="Tạm hết" readonly="1" optional="show"/>
+                <button name="action_hutieu_tam_het" type="object" string="Tạm hết" class="btn-secondary"
+                        invisible="ht_tam_het"/>
+                <button name="action_hutieu_ban_lai" type="object" string="Bán lại" class="btn-primary"
+                        invisible="not ht_tam_het"/>
                 <field name="uom_id" string="Đơn vị" optional="hide"/>
             </list>
         </field>
@@ -91,6 +106,17 @@
             Command.create({'view_mode': 'form'})]"/>
     </record>
 
+    <record id="action_hutieu_tools" model="ir.actions.act_window">
+        <field name="name">Dụng cụ</field>
+        <field name="res_model">product.template</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('hutieu_type', '=', 'tool')]</field>
+        <field name="context">{'default_hutieu_type': 'tool', 'default_type': 'consu', 'default_is_storable': True, 'default_available_in_pos': False}</field>
+        <field name="view_ids" eval="[Command.clear(),
+            Command.create({'view_mode': 'list', 'view_id': ref('product_template_ingredient_list_view_hutieu')}),
+            Command.create({'view_mode': 'form'})]"/>
+    </record>
+
     <record id="action_hutieu_bom" model="ir.actions.act_window">
         <field name="name">Định lượng món</field>
         <field name="res_model">mrp.bom</field>
@@ -103,11 +129,116 @@
         </field>
     </record>
 
+    <record id="stock_quant_list_view_hutieu_ingredients" model="ir.ui.view">
+        <field name="name">stock.quant.list.hutieu.ingredients</field>
+        <field name="model">stock.quant</field>
+        <field name="inherit_id" ref="stock.view_stock_quant_tree_editable"/>
+        <field name="mode">primary</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="attributes">
+                <attribute name="class" add="ht_ingredient_stock" separator=" "/>
+                <attribute name="decoration-danger">ht_expiry_state == 'expired'</attribute>
+                <attribute name="decoration-warning">ht_expiry_state == 'soon'</attribute>
+            </xpath>
+            <xpath expr="//header" position="inside">
+                <button name="action_hutieu_scrap_expired" string="Hủy hàng hết hạn" type="object"
+                        class="btn-danger" groups="hutieu_shop.group_hutieu_kitchen"
+                        confirm="Xác nhận hủy toàn bộ tồn khả dụng của các lô đã chọn vào hao hụt hết hạn?"/>
+            </xpath>
+            <field name="lot_id" position="attributes">
+                <attribute name="groups"/>
+                <attribute name="string">Số lô</attribute>
+            </field>
+            <field name="lot_id" position="after">
+                <field name="expiration_date" string="Hạn sử dụng" optional="show"/>
+                <field name="ht_expiry_state" widget="badge"
+                       decoration-danger="ht_expiry_state == 'expired'"
+                       decoration-warning="ht_expiry_state == 'soon'"
+                       decoration-success="ht_expiry_state == 'ok'"
+                       optional="show"/>
+                <field name="ht_lot_supplier_id" string="Nhà cung cấp" optional="show"/>
+            </field>
+            <field name="product_uom_id" position="attributes">
+                <attribute name="string">Đơn vị tính</attribute>
+                <attribute name="groups"/>
+            </field>
+            <field name="inventory_quantity_auto_apply" position="before">
+                <field name="product_uom_id" position="move"/>
+            </field>
+            <field name="inventory_quantity_auto_apply" position="attributes">
+                <attribute name="sum"/>
+            </field>
+            <field name="reserved_quantity" position="attributes">
+                <attribute name="sum"/>
+            </field>
+            <field name="available_quantity" position="attributes">
+                <attribute name="sum"/>
+            </field>
+            <button name="action_view_orderpoints" position="after">
+                <button name="action_hutieu_scrap_expired" string="Hủy hết hạn" type="object"
+                        class="btn-link text-danger" icon="fa-trash" groups="hutieu_shop.group_hutieu_kitchen"
+                        invisible="ht_expiry_state not in ('expired', 'soon') or inventory_quantity_auto_apply &lt;= 0"
+                        confirm="Xác nhận hủy toàn bộ tồn khả dụng của lô này vào hao hụt hết hạn?"/>
+            </button>
+        </field>
+    </record>
+
+    <record id="stock_quant_list_view_hutieu_expiry" model="ir.ui.view">
+        <field name="name">stock.quant.list.hutieu.expiry</field>
+        <field name="model">stock.quant</field>
+        <field name="inherit_id" ref="stock_quant_list_view_hutieu_ingredients"/>
+        <field name="mode">primary</field>
+        <field name="priority">95</field>
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="attributes">
+                <attribute name="default_order">expiration_date asc, id desc</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="stock_quant_search_view_hutieu_expiry" model="ir.ui.view">
+        <field name="name">stock.quant.search.hutieu.expiry</field>
+        <field name="model">stock.quant</field>
+        <field name="inherit_id" ref="stock.quant_search_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='product_id']" position="after">
+                <field name="ht_lot_supplier_id" string="Nhà cung cấp"/>
+            </xpath>
+            <xpath expr="//filter[@name='negative']" position="after">
+                <separator/>
+                <filter name="ht_expired" string="Đã hết hạn" domain="[('ht_expiry_state', '=', 'expired')]"/>
+                <filter name="ht_expiring_soon" string="Sắp hết hạn" domain="[('ht_expiry_state', '=', 'soon')]"/>
+                <filter name="ht_valid_expiry" string="Còn hạn" domain="[('ht_expiry_state', '=', 'ok')]"/>
+            </xpath>
+            <xpath expr="//group" position="inside">
+                <filter name="groupby_ht_supplier" string="Nhà cung cấp" context="{'group_by': 'ht_lot_supplier_id'}"/>
+            </xpath>
+        </field>
+    </record>
+
     <record id="action_hutieu_stock" model="ir.actions.act_window">
         <field name="name">Tồn kho nguyên liệu</field>
         <field name="res_model">stock.quant</field>
         <field name="view_mode">list</field>
+        <field name="view_id" ref="stock_quant_list_view_hutieu_ingredients"/>
         <field name="domain">[('product_id.hutieu_type', 'in', ('ingredient', 'broth')), ('location_id.usage', '=', 'internal')]</field>
-        <field name="context">{'search_default_productgroup': 1}</field>
+        <field name="context">{}</field>
     </record>
+
+    <record id="action_hutieu_expiry_stock" model="ir.actions.act_window">
+        <field name="name">Quản lý hạn sử dụng</field>
+        <field name="res_model">stock.quant</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="stock_quant_list_view_hutieu_expiry"/>
+        <field name="domain">[('product_id.hutieu_type', 'in', ('ingredient', 'broth', 'drink')), ('product_id.is_storable', '=', True), ('location_id.usage', '=', 'internal'), ('quantity', '&gt;', 0)]</field>
+        <field name="context">{}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Chưa có lô hàng nào đang tồn kho</p>
+            <p>Theo dõi hạn sử dụng của nguyên liệu, nước lèo và đồ uống đóng chai/lon theo thứ tự sắp hết hạn trước (FEFO).
+               Các lô đã quá hạn sẽ tự động bị loại khỏi tồn bán trên POS và có thể bấm "Hủy hết hạn" ngay tại đây.</p>
+        </field>
+    </record>
+
+    <function model="product.template" name="_hutieu_setup_expiry"/>
 </odoo>

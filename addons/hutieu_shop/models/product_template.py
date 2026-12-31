@@ -1,4 +1,5 @@
-from odoo import api, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import AccessError
 
 HUTIEU_TYPES = [
     ("dish", "Món hủ tiếu"),
@@ -6,6 +7,7 @@ HUTIEU_TYPES = [
     ("drink", "Đồ uống"),
     ("ingredient", "Nguyên liệu"),
     ("broth", "Nước lèo"),
+    ("tool", "Dụng cụ"),
 ]
 
 
@@ -18,6 +20,46 @@ class ProductTemplate(models.Model):
         index=True,
         help="Phân loại dùng cho các menu và báo cáo của app Quán hủ tiếu.",
     )
+    ht_tam_het = fields.Boolean(
+        string="Tạm hết (chi nhánh)",
+        compute="_compute_ht_tam_het",
+        inverse="_inverse_ht_tam_het",
+        search="_search_ht_tam_het",
+        help="Đánh dấu tạm hết trên POS của chi nhánh hiện tại.",
+    )
+
+    @api.depends_context("company")
+    def _compute_ht_tam_het(self):
+        paused = self.env["hutieu.pos.tam.het"].sudo()._paused_template_ids(self.env.company.id)
+        for tmpl in self:
+            tmpl.ht_tam_het = tmpl.id in paused
+
+    def _inverse_ht_tam_het(self):
+        TamHet = self.env["hutieu.pos.tam.het"].sudo()
+        TamHet._set_paused(self.env.company, self.filtered("ht_tam_het"), True)
+        TamHet._set_paused(self.env.company, self.filtered(lambda t: not t.ht_tam_het), False)
+
+    def _search_ht_tam_het(self, operator, value):
+        paused = list(self.env["hutieu.pos.tam.het"].sudo()._paused_template_ids(self.env.company.id))
+        want = (operator in ("=", "in") and bool(value)) or (operator in ("!=", "not in") and not bool(value))
+        return [("id", "in" if want else "not in", paused)]
+
+    def _check_hutieu_tam_het_rights(self):
+        u = self.env.user
+        if not (u.has_group("hutieu_shop.group_hutieu_manager") or u.has_group("point_of_sale.group_pos_user")):
+            raise AccessError(_("Bạn không có quyền đổi trạng thái tạm hết của món."))
+        if self.env.company not in self.env.companies:
+            raise AccessError(_("Bạn không có quyền thao tác ở chi nhánh này."))
+
+    def action_hutieu_tam_het(self):
+        self._check_hutieu_tam_het_rights()
+        self.env["hutieu.pos.tam.het"].sudo()._set_paused(self.env.company, self, True)
+        return True
+
+    def action_hutieu_ban_lai(self):
+        self._check_hutieu_tam_het_rights()
+        self.env["hutieu.pos.tam.het"].sudo()._set_paused(self.env.company, self, False)
+        return True
 
     @api.model
     def _hutieu_update_kit_costs(self, include_broth=True):

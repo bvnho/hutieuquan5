@@ -7,4 +7,11 @@
         <field name="padding">4</field>
         <field name="company_id" eval="False"/>
     </record>
+    <record id="seq_hutieu_branch_transfer" model="ir.sequence">
+        <field name="name">Ship nội bộ chi nhánh</field>
+        <field name="code">hutieu.branch.transfer</field>
+        <field name="prefix">CN/%(year)s/</field>
+        <field name="padding">4</field>
+        <field name="company_id" eval="False"/>
+    </record>
 </odoo>

@@ -1,7 +1,11 @@
 from . import product_template
+from . import stock_expiry
+from . import supplier_management
 from . import broth_batch
+from . import branch_transfer
 from . import pos_order_line
 from . import pos_du_lieu
+from . import pos_ton_mon
 from . import mobile_pos
 from . import mobile_attendance
 from . import may_cham_cong
@@ -13,3 +17,4 @@ from . import ir_ui_menu
 from . import gia_von
 from . import don_huy
 from . import dong_ca
+from . import res_users_tour
